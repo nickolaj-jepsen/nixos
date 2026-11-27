@@ -2,7 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAgentTracker, parseSnapshot, type AgentLifecycle } from "../chrome/agents.ts";
+import { createAgentTracker, parseSnapshot, type AgentLifecycle } from "../hub.ts";
 
 type Run = (args: string[]) => Promise<string>;
 export type AgentContext = { task?: string; model?: string; cwd?: string };

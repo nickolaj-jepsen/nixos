@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { AGENTS_STATE_EVENT, AGENTS_STATE_REQUEST_EVENT } from "./chrome/agents.ts";
+import { AGENTS_STATE_EVENT, AGENTS_STATE_REQUEST_EVENT } from "./hub.ts";
 import { createHerdrBridge } from "./herdr/bridge.ts";
 import { createAgentContext } from "./herdr/context.ts";
 const exec = promisify(execFile);

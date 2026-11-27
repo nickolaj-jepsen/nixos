@@ -1,9 +1,10 @@
-import type { Part } from "./layout.ts";
-import type { Action } from "./state.ts";
-
-// Font Awesome "users". One space follows the glyph: these fonts draw it into
-// its own cells, so a second one reads as a gap.
-const ICON_AGENTS = "";
+/**
+ * pi-agents' child lifecycle: the protocol herdr's monitors follow, independent of any UI.
+ *
+ * This lived beside the chrome's footer, which drew the counts; the frame is an agents app now
+ * (`apps/chrome`), and this module stays for the parent's Herdr integration, which reads the same
+ * snapshots to label its read-only child monitors.
+ */
 
 /** Channels pi-agents publishes its child lifecycle on, independent of its UI. */
 export const AGENTS_STATE_EVENT = "pi-agents:state";
@@ -83,24 +84,6 @@ export const agentCounts = (agents: readonly AgentLifecycle[]): AgentCounts => {
   return { working, waiting };
 };
 
-/**
- * The agent footer segment: one glyph and the working and waiting tallies,
- * painted as a single part so it hovers and clicks as one control; `open` shows
- * the full list. Empty when no agent works or waits.
- */
-export const agentParts = (counts: AgentCounts, open: Action): Part[] => {
-  const { working, waiting } = counts;
-  if (working === 0 && waiting === 0) return [];
-  return [
-    {
-      id: "agents",
-      text: `${ICON_AGENTS} ${working}${waiting > 0 ? ` +${waiting}` : ""}`,
-      color: "dim",
-      action: open,
-    },
-  ];
-};
-
 export type AgentTracker = {
   /** Takes one event; false for a duplicate, stale, malformed or other-session snapshot. */
   accept(value: unknown): boolean;
@@ -146,35 +129,4 @@ export const createAgentTracker = (
       agents = [];
     },
   };
-};
-
-export type AgentStateSource = {
-  tracker: AgentTracker;
-  /** Forces a snapshot: load order and a listener attached mid-session both need it. */
-  request(): void;
-  dispose(): void;
-};
-
-type Events = {
-  on(channel: string, handler: (data: unknown) => void): () => void;
-  emit(channel: string, data: unknown): void;
-};
-
-/**
- * Listens for the package's snapshots and asks for one now. The request is
- * emitted outside the listener: pi-agents answers synchronously, so requesting
- * from inside it would re-enter the listener.
- */
-export const createAgentState = (
-  events: Events,
-  onChange: () => void,
-  sessionId: () => string | undefined = () => undefined,
-): AgentStateSource => {
-  const tracker = createAgentTracker(sessionId);
-  const unsubscribe = events.on(AGENTS_STATE_EVENT, (value) => {
-    if (tracker.accept(value)) onChange();
-  });
-  const request = () => events.emit(AGENTS_STATE_REQUEST_EVENT, { protocol: PROTOCOL });
-  request();
-  return { tracker, request, dispose: () => unsubscribe() };
 };

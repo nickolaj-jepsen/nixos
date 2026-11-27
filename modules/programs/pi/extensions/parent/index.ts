@@ -3,12 +3,12 @@
  * load this package. One entry, so the features share one copy of each module
  * they import, and what they share goes through `Services`.
  *
- * Spellfix, questions and worktree are agents plugins (`plugins/<name>/pi`)
- * rather than features here; the editor hooks this package publishes are how
- * spellfix still underlines chrome's prompt.
+ * Spellfix, questions and worktree are agents plugins (`apps/<name>`), and so is
+ * the frame around the prompt: `apps/chrome` owns the title, the editor's top
+ * border and the footer. This package keeps the parent-only features, and the
+ * `pi-agents` lifecycle protocol (`hub.ts`) Herdr's child monitors follow.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import chrome from "./chrome.ts";
 import peerRegistry from "./peer-registry.ts";
 import delegation from "./delegation.ts";
 import notify from "./notify.ts";
@@ -17,7 +17,6 @@ import { createServices, type Services } from "./services.ts";
 
 const FEATURES: [string, (pi: ExtensionAPI, services: Services) => void][] = [
   ["delegation", delegation],
-  ["chrome", chrome],
   ["peer-registry", peerRegistry],
   ["notify", notify],
   ["herdr", herdr],

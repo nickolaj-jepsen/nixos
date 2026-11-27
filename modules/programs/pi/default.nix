@@ -27,7 +27,7 @@
         ln -s ${pi}/lib/node_modules/pi-monorepo/node_modules/typebox node_modules/
         ln -s ${pi}/lib/node_modules/pi-monorepo/node_modules/@types/node node_modules/@types/
         tsc --noEmit
-        node --experimental-strip-types --test parent/*.test.ts parent/lib/*.test.ts parent/chrome/*.test.ts parent/herdr/*.test.*
+        node --experimental-strip-types --test parent/*.test.ts parent/lib/*.test.ts parent/herdr/*.test.*
         runHook postBuild
       '';
       installPhase = ''
@@ -63,6 +63,10 @@ in {
       inherit lib;
       colors = config.fireproof.theme.colors;
     }));
+    # The frame around the prompt is the `chrome` app from the agents input, and this
+    # file is what it reads for the part that is this machine's: the theme above is
+    # pi's, and the spending policy is here.
+    chromeConfig = pkgs.writeText "pi-chrome.json" (builtins.toJSON (import ./_chrome.nix));
     localModels = (import ../_llm-models.nix).${toString config.fireproof.dev.llm.vramGiB};
     localMaxTokens = 8192;
     thirdPartyPackages = piPackages.packageNames;
@@ -138,6 +142,7 @@ in {
     env =
       {
         PI_SKIP_VERSION_CHECK = "1";
+        PI_CHROME_CONFIG = "${chromeConfig}";
         # A path, so the key stays out of every tool's and MCP server's environment.
         PI_EXA_KEY_FILE = config.age.secrets.exa-api-key.path;
         PI_SPELLFIX_HUNSPELL = lib.getExe spellChecker;
