@@ -1,5 +1,155 @@
 # Always-on; the claude-work wrapper is gated by claude-code.work.enable.
-{fpLib, ...}: {
+{
+  fpLib,
+  inputs,
+  ...
+}: {
+  # Claude's status line, as this machine installs it: the configured command run on a fixture
+  # document, so the indicators the old line drew are shown to still come out — the neutral
+  # machine's row draws none of them, and the profile is chosen from the session's own
+  # `CLAUDE_CONFIG_DIR` rather than from the launcher that started it.
+  perSystem = {
+    pkgs,
+    lib,
+    system,
+    ...
+  }: let
+    footer = inputs.agents.packages.${system}.claude-footer;
+    # The command a session runs: the public one, with this machine's file chosen for it.
+    configs = import ./_footer.nix {
+      inherit pkgs;
+      command = lib.getExe footer;
+    };
+    command = lib.getExe configs.statusline;
+  in {
+    checks.claude-footer =
+      pkgs.runCommand "claude-footer-check" {
+        # GNU sed: the row's SGR sequences are stripped with `\x1b`, which BSD sed does not know.
+        nativeBuildInputs = [pkgs.git pkgs.gnugrep pkgs.gnused pkgs.jq];
+      } ''
+        export HOME=$(mktemp -d)
+        export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+        export GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
+        export GIT_COMMITTER_NAME=fixture GIT_COMMITTER_EMAIL=fixture@example.invalid
+
+        repo=$HOME/checkout
+        elsewhere=$HOME/elsewhere
+        mkdir -p "$repo" "$elsewhere"
+        git -C "$repo" init -q -b footer-fixture
+        git -C "$repo" commit -q --allow-empty -m init
+        touch "$repo/dirty.txt"
+
+        # Every reading the old line drew that the host can still supply: a priced session, fast
+        # mode on, plan windows filled past the warning, a path with a dirty branch.
+        document() {
+          cat >"$1" <<EOF
+        {"session_id":"fixture","model":{"id":"claude-opus-4-5-20251101","display_name":"Opus 4.5"},"effort":{"level":"high"},"fast_mode":true,"workspace":{"current_dir":"$2"},"context_window":{"used_percentage":42,"context_window_size":200000},"cost":{"total_cost_usd":0.42},"rate_limits":{"five_hour":{"used_percentage":82,"resets_at":1795880000},"seven_day":{"used_percentage":71,"resets_at":1796400000}}}
+        EOF
+        }
+        document repo.json "$repo"
+        document elsewhere.json "$elsewhere"
+        jq '.rate_limits = {"five_hour": {"used_percentage": 69, "resets_at": 1795880000}, "seven_day": {"used_percentage": 12}}' repo.json >under.json
+
+        strip() { sed -e 's/\x1b\[[0-9;]*m//g'; }
+        # A row as a session's status line draws it: no file named, the config dir decides.
+        row() { # $1 = config dir, `-` for none; $2 = COLUMNS; $3 = document; $4 = out
+          if [ "$1" = - ]; then
+            env -u CLAUDE_CONFIG_DIR -u CLAUDE_FOOTER_CONFIG COLUMNS=$2 ${command} <"$3"
+          else
+            env -u CLAUDE_FOOTER_CONFIG CLAUDE_CONFIG_DIR=$1 COLUMNS=$2 ${command} <"$3"
+          fi | strip >"$4"
+          cat "$4"
+          test "$(wc -l <"$4")" -eq 1
+        }
+
+        # The personal account, started without a config dir: fast mode and the plan's windows,
+        # and no badge, because it has no profile word. Speed stays out: it measured a
+        # transcript, not a live generation.
+        row - 160 repo.json personal.txt
+        grep -q '^Opus 4.5' personal.txt
+        grep -q 'fast' personal.txt
+        grep -Eq '5h 82% ↻[0-2][0-9]:[0-5][0-9]' personal.txt
+        grep -q '7d 71%' personal.txt
+        grep -q '42% / 200k' personal.txt
+        grep -q '\$0.42' personal.txt
+        grep -q 'checkout' personal.txt
+        grep -q 'footer-fixture' personal.txt
+        ! grep -q 't/s' personal.txt
+
+        # The work account, started straight from the binary with only the config dir set: the
+        # suffix the old line matched itself decides, so it leads with its own word.
+        row "$HOME/.claude-work" 160 repo.json work.txt
+        grep -q '^work ' work.txt
+        grep -q 'footer-fixture' work.txt
+
+        # Any other config dir is the personal account, as before.
+        row "$HOME/scratch-profile" 160 repo.json scratch.txt
+        ! grep -q '^work ' scratch.txt
+        grep -q 'fast' scratch.txt
+
+        # A session that names its own file keeps it, whatever its config dir says.
+        env CLAUDE_FOOTER_CONFIG=${configs.personal} CLAUDE_CONFIG_DIR=$HOME/.claude-work COLUMNS=160 ${command} <repo.json | strip >override-personal.txt
+        cat override-personal.txt
+        ! grep -q '^work ' override-personal.txt
+        grep -q 'fast' override-personal.txt
+        env -u CLAUDE_CONFIG_DIR CLAUDE_FOOTER_CONFIG=${configs.work} COLUMNS=160 ${command} <repo.json | strip >override-work.txt
+        grep -q '^work ' override-work.txt
+
+        # A window below the fill the machine calls worth a word is drawn as nothing.
+        row "$HOME/.claude-work" 160 under.json under.txt
+        ! grep -q '5h' under.txt
+        ! grep -q '7d' under.txt
+
+        # The public command with no file at all: its own row, with none of this machine's words.
+        env -u CLAUDE_CONFIG_DIR -u CLAUDE_FOOTER_CONFIG COLUMNS=160 ${footer}/bin/claude-footer <repo.json | strip >neutral.txt
+        cat neutral.txt
+        grep -q 'Opus 4.5' neutral.txt
+        ! grep -q 'work' neutral.txt
+        ! grep -q 'fast' neutral.txt
+        ! grep -q '5h' neutral.txt
+
+        # Outside a repository the row still says where the session is, and the model survives
+        # the narrow row: they are the last things the ladder gives way.
+        row "$HOME/.claude-work" 160 elsewhere.json elsewhere.txt
+        grep -q 'elsewhere' elsewhere.txt
+        ! grep -q 'footer-fixture' elsewhere.txt
+        row "$HOME/.claude-work" 70 repo.json narrow.txt
+        grep -q 'Opus 4.5' narrow.txt
+        grep -q 'checkout' narrow.txt
+        grep -q 'footer-fixture' narrow.txt
+        # Cells, not bytes, are the width's unit, so what the ladder dropped is the assertion: the
+        # secondary readings go and the model, the checkout and the branch stay.
+        ! grep -q '\$0.42' narrow.txt
+        ! grep -q '200k' narrow.txt
+
+        # What each session's command says it made of the file: the selector's choice is a
+        # configuration the command understands, with nothing refused.
+        checked() { # $1 = config dir, `-` for none
+          if [ "$1" = - ]; then
+            env -u CLAUDE_CONFIG_DIR -u CLAUDE_FOOTER_CONFIG ${command} --check-config
+          else
+            env -u CLAUDE_FOOTER_CONFIG CLAUDE_CONFIG_DIR=$1 ${command} --check-config
+          fi
+        }
+        checked - >checked-personal.json
+        checked "$HOME/.claude-work" >checked-work.json
+        checked "$HOME/scratch-profile" >checked-scratch.json
+        for file in checked-personal.json checked-work.json checked-scratch.json; do
+          grep -q '"problems": \[\]' "$file"
+          grep -q '"warn": 70' "$file"
+          grep -q '"fast": true' "$file"
+        done
+        grep -q '"profile": "work"' checked-work.json
+        ! grep -q '"profile"' checked-personal.json
+        ! grep -q '"profile"' checked-scratch.json
+        env CLAUDE_FOOTER_CONFIG=${configs.personal} CLAUDE_CONFIG_DIR=$HOME/.claude-work ${command} --check-config >checked-override.json
+        ! grep -q '"profile"' checked-override.json
+        cat checked-personal.json checked-work.json
+
+        touch $out
+      '';
+  };
+
   flake.modules.homeManager.claude-code = {
     pkgs,
     config,
@@ -12,15 +162,17 @@
     homeDir = config.home.homeDirectory;
     phoenix = import ../_phoenix-client.nix {inherit config;};
 
-    # Surfaces session state that settings.json can't pin (model, effort as
-    # changed by /effort, fast mode), git state and the last response's
-    # throughput, plus which profile is running — claude-work shares this
-    # file and CLAUDE.md by symlink, so nothing else distinguishes the two.
-    # ANSI codes only, so the terminal's Flexoki palette stays authoritative.
-    statusLine = pkgs.writeShellApplication {
-      name = "claude-statusline";
-      runtimeInputs = [pkgs.jq pkgs.git pkgs.gh pkgs.coreutils];
-      text = builtins.readFile ./statusline.sh;
+    # Claude Code's native status line: one command, `apps/claude-footer` in the agents input,
+    # which draws a row in the same words and the same priority as the pi chrome app. It is
+    # informational — it reaches no action and adds no band — and it is public and neutral:
+    # the profile badge, fast mode and the plan's warnings are this machine's, below.
+    claudeFooter = inputs.agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-footer;
+    # This machine's words for that row, and the command that picks the file for the profile a
+    # session is on (`_footer.nix`): not the launcher, because a session started straight from
+    # the binary carries only `CLAUDE_CONFIG_DIR`, and an explicit `CLAUDE_FOOTER_CONFIG` wins.
+    footer = import ./_footer.nix {
+      inherit pkgs;
+      command = lib.getExe claudeFooter;
     };
 
     # Loads the cwd's direnv/nix-direnv env into the Bash tool, which otherwise
@@ -474,8 +626,12 @@
         };
         statusLine = {
           type = "command";
-          command = lib.getExe statusLine;
-          # Event-driven updates miss what other sessions and editors do to the checkout.
+          # The public command behind this machine's selector: it names the profile's file from
+          # the session's own `CLAUDE_CONFIG_DIR` and prints nothing itself.
+          command = lib.getExe footer.statusline;
+          # Event-driven updates miss what other sessions and editors do to the checkout. The
+          # command reads its configuration file and the checkout's git on each refresh; git
+          # comes from the session's own PATH.
           refreshInterval = 2;
         };
         env = settingsEnv;
