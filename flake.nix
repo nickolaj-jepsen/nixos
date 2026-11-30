@@ -110,12 +110,14 @@
     dux-greeter.url = "github:duxlabs-dev/dux-greeter";
     dux-greeter.inputs.nixpkgs.follows = "nixpkgs";
 
-    # The umbriel-prototype branch adds an experimental Umbriel backend; niri is unchanged.
-    niri-dynamic-workspaces.url = "github:nickolaj-jepsen/niri-dynamic-workspaces/umbriel-prototype";
+    # The umbriel-improvements branch adds an experimental Umbriel backend; niri is unchanged.
+    niri-dynamic-workspaces.url = "github:nickolaj-jepsen/niri-dynamic-workspaces/umbriel-improvements";
     niri-dynamic-workspaces.inputs.nixpkgs.follows = "nixpkgs";
     niri-dynamic-workspaces.inputs.flake-parts.follows = "flake-parts";
     niri-dynamic-workspaces.inputs.home-manager.follows = "home-manager";
     niri-dynamic-workspaces.inputs.niri-flake.follows = "niri";
+    # Only its e2e dev shell uses umbriel.
+    niri-dynamic-workspaces.inputs.umbriel.follows = "umbriel";
 
     fnug.url = "github:nickolaj-jepsen/fnug";
     fnug.inputs.nixpkgs.follows = "nixpkgs";

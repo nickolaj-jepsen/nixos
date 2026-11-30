@@ -562,19 +562,22 @@
         ],
         "nixpkgs": [
           "nixpkgs"
+        ],
+        "umbriel": [
+          "umbriel"
         ]
       },
       "locked": {
-        "lastModified": 1795559525,
-        "narHash": "sha256-4OAUkqJ7R+W/GZZ3LFhFU4idUxlQV2YXIbEwvp+JLqo=",
+        "lastModified": 1796042426,
+        "narHash": "sha256-rynU5kRbfC4Unc2n0MrjV0Ww0bilx42+zZwhDMrVhMo=",
         "owner": "nickolaj-jepsen",
         "repo": "niri-dynamic-workspaces",
-        "rev": "1b2aa98c2fdf5a8fc20306600b6ea61cb331665e",
+        "rev": "319f965fc10a843854e4f62acaa161264637156d",
         "type": "github"
       },
       "original": {
         "owner": "nickolaj-jepsen",
-        "ref": "umbriel-prototype",
+        "ref": "umbriel-improvements",
         "repo": "niri-dynamic-workspaces",
         "type": "github"
       }
