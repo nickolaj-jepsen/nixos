@@ -1,13 +1,17 @@
 # What is filling the disk, biggest first, each with the command that clears it.
 # Read-only: it measures and prints, and never deletes anything itself.
 #
-# Every check runs in parallel; the nix store scan sets the pace (~45 s). Paths
-# other users own (/tmp, the journal) are counted only as far as they are readable.
+# Every check runs in parallel; the nix store scan sets the pace (~45 s).
 #
-# Sizes are bytes allocated on disk (du), not apparent size: a sparse VM image counts what
-# it uses, not what it declares. Data shared between files (reflinks) shows under each file,
-# so entries can overlap and add up to more than is used. On btrfs, the summary under the
-# header comes from `btrfs filesystem usage`, which also counts what no file shows: metadata.
+# Sizes are bytes allocated on disk, not apparent size: a sparse VM image counts what it
+# uses, not what it declares. On btrfs du cannot see compression, it reports a file stored
+# at a third of its size in full, and only root can read what is stored. So where sudo asks
+# no password the sizes come from compsize: after compression, data shared between files
+# (reflinks) counted once. Elsewhere they are du's: compression not counted, shared data
+# shown under each file so entries can overlap and add up to more than is used, and paths
+# other users own (/tmp) counted only as far as they are readable. On btrfs, the summary
+# under the header comes from `btrfs filesystem usage`, which also counts what no file
+# shows: metadata.
 
 # A check that fails reports less, it does not stop the others.
 set +e
@@ -17,22 +21,39 @@ trap 'rm -rf "$out"' EXIT
 
 # Bytes in the given paths, 0 when none exist.
 bytes() {
-  local p existing=()
+  local p existing=() size=
   for p in "$@"; do [ -e "$p" ] && existing+=("$p"); done
   [ "${#existing[@]}" -eq 0 ] && { echo 0; return; }
-  du -sc --block-size=1 "${existing[@]}" 2>/dev/null | tail -1 | cut -f1
+  # "TOTAL  44%  <stored>  <uncompressed>  <referenced>". compsize prints no total for
+  # paths holding no regular file, and stops at a mount that is not btrfs: du answers then.
+  [ -n "$compsize" ] && size=$(sudo -n "$compsize" -b "${existing[@]}" 2>/dev/null |
+    sed -n 's/^TOTAL[[:space:]]*[0-9]*%[[:space:]]*\([0-9]*\).*/\1/p')
+  [ -n "$size" ] || size=$(du -sc --block-size=1 "${existing[@]}" 2>/dev/null | tail -1 | cut -f1)
+  echo "$size"
 }
 
 human() { numfmt --to=iec-i --suffix=B --format=%.1f "$1"; }
 
-# The n biggest entries of a directory as "name size, name size".
-top() {
-  local dir=$1 n=${2:-3}
-  [ -d "$dir" ] || return 0
-  find "$dir" -mindepth 1 -maxdepth 1 -print0 2>/dev/null |
-    xargs -0r du -s --block-size=1 2>/dev/null | sort -rn | head -n "$n" |
+# The n biggest of the given paths as "name size, name size". du picks them, since one
+# compsize run per path is too slow for a directory like /tmp; only the n it names are
+# measured again, and ordered by that.
+biggest() {
+  local n=$1
+  shift
+  [ "$#" -eq 0 ] && return 0
+  printf '%s\0' "$@" | xargs -0r du -s --block-size=1 2>/dev/null | sort -rn | head -n "$n" |
+    while IFS=$'\t' read -r _ path; do printf '%s\t%s\n' "$(bytes "$path")" "${path%/}"; done |
+    sort -rn |
     while IFS=$'\t' read -r size path; do printf '%s %s, ' "${path##*/}" "$(human "$size")"; done |
     sed 's/, $//'
+}
+
+# The n biggest entries of a directory.
+top() {
+  local dir=$1 n=${2:-3} entries=()
+  [ -d "$dir" ] || return 0
+  mapfile -d '' entries < <(find "$dir" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
+  biggest "$n" "${entries[@]}"
 }
 
 # emit <key> <bytes> <label> <detail> <command>...: one entry, sorted by bytes.
@@ -69,15 +90,10 @@ check_nix_cache() {
     "rm -rf ~/.cache/nix"
 }
 
-check_agent_tmp() {
-  local root=${XDG_STATE_HOME:-$HOME/.local/state}/agents/tmp sessions
-  sessions=$(find "$root" -mindepth 2 -maxdepth 2 -type d 2>/dev/null | wc -l)
-  emit agent-tmp "$(bytes "$root")" "agent scratch" "$sessions sessions; biggest repos: $(top "$root")" \
-    "systemd-tmpfiles --user --clean   # sessions untouched for 3 days"
-}
-
 check_tmp() {
-  emit tmp "$(bytes /tmp)" "/tmp" "readable part; biggest: $(top /tmp)" \
+  local scope="readable part; "
+  [ -n "$compsize" ] && scope=
+  emit tmp "$(bytes /tmp)" "/tmp" "${scope}biggest: $(top /tmp)" \
     "sudo systemd-tmpfiles --clean     # entries older than 10 days" \
     "rm -rf /tmp/<name>"
 }
@@ -145,10 +161,7 @@ check_cache_other() {
     [[ $claimed == *" $name "* ]] || paths+=("$dir")
   done
   [ "${#paths[@]}" -eq 0 ] && return 0
-  local biggest
-  biggest=$(du -s --block-size=1 "${paths[@]}" 2>/dev/null | sort -rn | head -4 |
-    while IFS=$'\t' read -r size path; do path=${path%/}; printf '%s %s, ' "${path##*/}" "$(human "$size")"; done | sed 's/, $//')
-  emit cache-other "$(bytes "${paths[@]}")" "other ~/.cache" "biggest: $biggest" \
+  emit cache-other "$(bytes "${paths[@]}")" "other ~/.cache" "biggest: $(biggest 4 "${paths[@]}")" \
     "rm -rf ~/.cache/<name>            # caches refill themselves"
 }
 
@@ -232,7 +245,7 @@ check_btrfs_metadata() {
 }
 
 checks=(
-  check_nix_store check_nix_cache check_agent_tmp check_tmp check_docker
+  check_nix_store check_nix_cache check_tmp check_docker
   check_uv check_pnpm check_npm check_pip check_go check_cargo check_gradle
   check_cache_other check_build_dirs check_worktrees check_journal check_trash
   check_transcripts check_models check_vms check_steam check_downloads
@@ -244,6 +257,11 @@ btrfs_usage=
 if [ "$(stat -f -c %T /)" = btrfs ] && command -v btrfs >/dev/null; then
   btrfs_usage=$(btrfs filesystem usage -b / 2>/dev/null)
 fi
+
+# Set where bytes() can ask compsize: on btrfs, with a sudo that needs no password. By its
+# full path, which sudo's secure_path does not hold.
+compsize=
+if [ -n "$btrfs_usage" ] && sudo -n true 2>/dev/null; then compsize=$(command -v compsize); fi
 
 echo "measuring ${#checks[@]} places, the nix store takes longest..." >&2
 for c in "${checks[@]}"; do "$c" & done
@@ -267,6 +285,11 @@ if [ -n "$btrfs_usage" ]; then
     # New metadata chunks come out of the unallocated space, so writes can fail before df hits 0.
     [ "$unalloc" -lt $((2 * 1024 ** 3)) ] &&
       printf '%sunallocated is nearly gone: btrfs can refuse writes before df shows full%s\n' "$dim" "$reset"
+  fi
+  if [ -n "$compsize" ]; then
+    printf '%ssizes are what is stored, after compression%s\n' "$dim" "$reset"
+  else
+    printf '%ssizes are before compression (du): no passwordless sudo to ask compsize%s\n' "$dim" "$reset"
   fi
 fi
 echo
