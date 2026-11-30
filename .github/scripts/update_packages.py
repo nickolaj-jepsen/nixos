@@ -35,21 +35,9 @@ def fetch(url: str) -> bytes:
         return resp.read()
 
 
-def github_latest_release(repo: str) -> dict:
-    out = subprocess.run(
-        ["gh", "api", f"repos/{repo}/releases/latest"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    return json.loads(out)
-
-
-def prefetch(url: str, unpack: bool = False) -> str:
-    """SRI sha256 of `url`; with `unpack`, of the unpacked archive (what fetchzip/fetchFromGitHub pin)."""
+def prefetch(url: str) -> str:
+    """SRI sha256 of `url`."""
     cmd = ["nix", "store", "prefetch-file", "--json", "--hash-type", "sha256", url]
-    if unpack:
-        cmd.insert(3, "--unpack")
     out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
     return json.loads(out)["hash"]
 
@@ -203,24 +191,6 @@ def update_claude_desktop() -> tuple[str, str]:
     return old, new
 
 
-def update_github_release(name: str, repo: str) -> tuple[str, str]:
-    """For a package whose `version` is the release tag and whose src is fetchFromGitHub at it."""
-    path = PKGS / name / "package.nix"
-    text = path.read_text()
-    old = read_field(text, r'^\s*version = "([^"]+)";')
-    new = github_latest_release(repo)["tag_name"]
-    if new == old:
-        return old, new
-    text = replace_once(text, r'^\s*version = "([^"]+)";', new)
-    text = replace_once(
-        text,
-        r'^\s*hash = "([^"]+)";',
-        prefetch(f"https://github.com/{repo}/archive/{new}.tar.gz", unpack=True),
-    )
-    path.write_text(text)
-    return old, new
-
-
 def update_npm_tarball(name: str) -> tuple[str, str]:
     """For a package whose src is fetchurl of the npm tarball at `version`, pinned by npm's integrity."""
     path = PKGS / name / "package.nix"
@@ -280,11 +250,9 @@ def update_npm_lock(name: str, *, legacy_peer_deps: bool = False) -> tuple[str, 
 UPDATERS = {
     "claude-code": update_claude_code,
     "claude-desktop": update_claude_desktop,
-    "ha-bambulab": lambda: update_github_release("ha-bambulab", "greghesp/ha-bambulab"),
     "pi-coding-agent": update_pi_coding_agent,
     "pele": lambda: update_npm_tarball("pele"),
     "pi-packages": lambda: update_npm_lock("pi-packages", legacy_peer_deps=True),
-    "zwift-hass": lambda: update_github_release("zwift-hass", "snicker/zwift_hass"),
 }
 
 

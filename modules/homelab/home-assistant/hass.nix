@@ -99,8 +99,6 @@
         package = pkgs.unstable.home-assistant;
         customComponents = [
           pkgs.unstable.home-assistant-custom-components.adaptive_lighting
-          pkgs.zwift-hass
-          pkgs.ha-bambulab
         ];
         # Config-flow integrations (set up in the UI) still need their deps built in.
         # Only these: the module already adds every top-level `config` key below, plus its
@@ -115,8 +113,6 @@
           "sleep_as_android"
           "met"
           "mcp_server"
-          # ha-bambulab depends on ffmpeg; nixpkgs patches in the absolute binary path.
-          "ffmpeg"
         ];
         lovelaceConfig = import ./_dashboard.nix {inherit lib dev;};
         config = {
@@ -180,10 +176,6 @@
             entrance_manual = {
               name = "Entrance switched manually";
               icon = "mdi:hand-back-right";
-            };
-            zwift_ride = {
-              name = "Zwift ride";
-              icon = "mdi:bike";
             };
             watching_manual = {
               name = "Living room switched during playback";

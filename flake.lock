@@ -963,8 +963,7 @@
         "obsidian-skills": "obsidian-skills",
         "treefmt-nix": "treefmt-nix",
         "umbriel": "umbriel",
-        "walldye": "walldye",
-        "zwift-client": "zwift-client"
+        "walldye": "walldye"
       }
     },
     "rust-overlay": {
@@ -1127,22 +1126,6 @@
       "original": {
         "owner": "Supreeeme",
         "repo": "xwayland-satellite",
-        "type": "github"
-      }
-    },
-    "zwift-client": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1779809516,
-        "narHash": "sha256-c6v/D7JxF0xdg5YiHig6DZA2tcZdEUI2UIKZc22CDFY=",
-        "owner": "nickolaj-jepsen",
-        "repo": "zwift-client",
-        "rev": "fb8ec414ef8447b86881ce60da2bacb0c951d1b2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nickolaj-jepsen",
-        "repo": "zwift-client",
         "type": "github"
       }
     }

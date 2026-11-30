@@ -5,7 +5,7 @@
 }: let
   inherit (dev) light switch group slug actionTopic;
   inherit (dev) person spotify alSwitch alSleep alRooms;
-  inherit (dev.helpers) sleepMode guestMode zwiftRide watchingManual mqttTriggersArmed awaySimulation;
+  inherit (dev.helpers) sleepMode guestMode watchingManual mqttTriggersArmed awaySimulation;
   manual = room: dev.helpers."${room}Manual";
   shield = dev.jellyfinShield;
   bedroomCeiling = light "Bedroom - Ceiling light";
@@ -616,86 +616,6 @@ in {
           })
         ];
       }
-      # ---- ride mode (Zwift) -----------------------------------------------------
-      {
-        id = "zwift_ride_on";
-        alias = "Zwift: ride mode on";
-        mode = "single";
-        triggers = [
-          {
-            trigger = "state";
-            entity_id = dev.zwift.online;
-            to = "True";
-          }
-        ];
-        conditions = [(personIs "home")];
-        actions = [
-          (setBool zwiftRide true)
-          (plugOn kitchenFan)
-          (alManual "living_room" true)
-          (turnOn (group "living_room") {
-            brightness_pct = 100;
-            color_temp_kelvin = 3500;
-          })
-        ];
-      }
-      {
-        # No `from:` and a start trigger: after a restart the sensor goes unknown -> False, which an
-        # exact transition never catches. The latch keeps a hand-switched fan untouched.
-        id = "zwift_ride_off";
-        alias = "Zwift: ride mode off";
-        mode = "single";
-        triggers = [
-          {
-            trigger = "state";
-            entity_id = dev.zwift.online;
-            to = "False";
-            for = "00:10:00";
-          }
-          {
-            trigger = "homeassistant";
-            event = "start";
-          }
-        ];
-        conditions = [
-          (isOn zwiftRide)
-          (template "{{ not is_state('${dev.zwift.online}','True') }}")
-        ];
-        actions = [
-          (plugOff kitchenFan)
-          {
-            # A film still running keeps the room at the watching level; watching_stop hands it back later.
-            "if" = [(template "{{ states('${shield}') not in ['playing','paused'] }}")];
-            "then" = [(alManual "living_room" false) (alApply "living_room")];
-            "else" = [
-              (turnOn (group "living_room") {
-                brightness_pct = 20;
-                color_temp_kelvin = 2200;
-                transition = 2;
-              })
-            ];
-          }
-          (setBool zwiftRide false)
-        ];
-      }
-      {
-        id = "zwift_zone_tint";
-        alias = "Zwift: colour temperature follows the power zone";
-        mode = "single";
-        triggers = [
-          {
-            trigger = "state";
-            entity_id = dev.zwift.powerZone;
-          }
-        ];
-        conditions = [(isOn zwiftRide)];
-        actions = [
-          (turnOn (group "living_room") {
-            brightness_pct = 100;
-            color_temp_kelvin = "{{ 3000 if (states('${dev.zwift.powerZone}') | int(3)) <= 2 else (3500 if (states('${dev.zwift.powerZone}') | int(3)) == 3 else 4000) }}";
-          })
-        ];
-      }
       # ---- watching mode (Jellyfin on the Shield) --------------------------------
       {
         id = "watching_play";
@@ -708,7 +628,7 @@ in {
             to = "playing";
           }
         ];
-        conditions = [(sunBelow 3) (isOff sleepMode) (isOff watchingManual) (isOff zwiftRide)];
+        conditions = [(sunBelow 3) (isOff sleepMode) (isOff watchingManual)];
         actions = [
           (alManual "living_room" true)
           (turnOn (group "living_room") {
@@ -730,7 +650,7 @@ in {
             to = "paused";
           }
         ];
-        conditions = [(isOff watchingManual) (sunBelow 3) (isOff zwiftRide)];
+        conditions = [(isOff watchingManual) (sunBelow 3)];
         actions = [
           (turnOn (group "living_room") {
             brightness_pct = 50;
@@ -752,11 +672,8 @@ in {
         ];
         actions = [
           (setBool watchingManual false)
-          {
-            # Ride mode owns the room until the ride ends.
-            "if" = [(isOff zwiftRide)];
-            "then" = [(alManual "living_room" false) (alApply "living_room")];
-          }
+          (alManual "living_room" false)
+          (alApply "living_room")
         ];
       }
       # ---- office ----------------------------------------------------------------
@@ -872,45 +789,6 @@ in {
         ];
         actions = [
           (discord "⚠️ DMI warning: {{ state_attr('${dev.meteoalarm}','headline') }} ({{ state_attr('${dev.meteoalarm}','severity') }}) — {{ state_attr('${dev.meteoalarm}','description') | default('', true) | truncate(300) }}")
-        ];
-      }
-      # ---- printer (Bambu Lab) ---------------------------------------------------
-      {
-        id = "printer_finished";
-        alias = "Printer: print finished";
-        triggers = [
-          {
-            trigger = "state";
-            entity_id = dev.printer.status;
-            to = "finish";
-          }
-        ];
-        actions = [
-          (phone {
-            title = "Printer";
-            channel = "Printer";
-            tag = "printer";
-            message = "Print finished: {{ states('${dev.printer.taskName}') }}";
-          })
-        ];
-      }
-      {
-        id = "printer_failed";
-        alias = "Printer: print failed";
-        triggers = [
-          {
-            trigger = "state";
-            entity_id = dev.printer.status;
-            to = "failed";
-          }
-        ];
-        actions = [
-          (phone {
-            title = "Printer";
-            channel = "Printer";
-            tag = "printer";
-            message = "Print FAILED: {{ states('${dev.printer.taskName}') }}";
-          })
         ];
       }
       # ---- maintenance -----------------------------------------------------------

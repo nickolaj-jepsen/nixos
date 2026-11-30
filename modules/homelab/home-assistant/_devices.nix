@@ -140,16 +140,6 @@
   linkquality = n: "sensor.${slug n}_linkquality";
   linkqualityEntities = map linkquality (allLights ++ lib.attrValues outlets ++ lib.attrNames batteryDevices);
 
-  # zwift_hass 4.x names entities "Zwift <profile name> <sensor>"; verify on the device page after the config flow.
-  zwift = {
-    online = "sensor.zwift_nickolaj_jepsen_online";
-    powerZone = "sensor.zwift_nickolaj_jepsen_power_zone";
-    power = "sensor.zwift_nickolaj_jepsen_power";
-    heartRate = "sensor.zwift_nickolaj_jepsen_heart_rate";
-    cadence = "sensor.zwift_nickolaj_jepsen_cadence";
-    speed = "sensor.zwift_nickolaj_jepsen_speed";
-  };
-
   # Config-flow integrations: ids derive from device names in the UI; verify on the device page, correct here only.
   person = "person.nickolaj_jepsen";
   # The entity service takes no `data`; channels and actions need the legacy action.
@@ -166,17 +156,6 @@
     nextAlarm = "sensor.sleep_as_android_next_alarm";
     alarmLabel = "sensor.sleep_as_android_alarm_label";
   };
-  # ha-bambulab names the device <model>_<serial>, not after the printer's name in the cloud account.
-  printer = let
-    s = k: "sensor.a1_03919c470201008_${k}";
-  in {
-    status = s "print_status"; # idle | prepare | running | pause | finish | failed | offline
-    progress = s "print_progress";
-    remainingTime = s "remaining_time";
-    currentStage = s "current_stage";
-    endTime = s "end_time";
-    taskName = s "task_name";
-  };
   z2m = {
     bridgeState = "binary_sensor.zigbee2mqtt_bridge_connection_state";
     permitJoin = "switch.zigbee2mqtt_bridge_permit_join";
@@ -192,7 +171,6 @@
     guestMode = "input_boolean.guest_mode";
     stairsManual = "input_boolean.stairs_manual";
     entranceManual = "input_boolean.entrance_manual";
-    zwiftRide = "input_boolean.zwift_ride"; # set by ride mode; the fan-off path only acts while it is on
     watchingManual = "input_boolean.watching_manual"; # a Kitchen switch press during playback owns the room for the session
     mqttTriggersArmed = "input_boolean.mqtt_triggers_armed"; # cleared at start, set after a successful reload
     awaySimulation = "input_boolean.away_simulation"; # on after 24 h away

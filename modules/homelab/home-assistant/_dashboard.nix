@@ -107,17 +107,6 @@ in {
               })
             ])
           (section {
-              name = "Riding";
-              visibility = [(when dev.zwift.online "True")];
-            } [
-              (tile dev.zwift.power {name = "Power";})
-              (tile dev.zwift.heartRate {name = "Heart rate";})
-              (tile dev.zwift.cadence {name = "Cadence";})
-              (tile dev.zwift.speed {name = "Speed";})
-              (tile (switch dev.outlets.kitchenFan) {name = "Kitchen fan";})
-              (groupTile "living_room" "Living room")
-            ])
-          (section {
               name = "Now playing";
               visibility = [
                 (anyOf [
@@ -170,20 +159,6 @@ in {
                 state_content = ["state" "last_changed"];
                 time_format = "relative";
               })
-            ])
-          (section {
-              name = "Printer";
-              # finish/failed are resting states the printer holds until the next job.
-              visibility = [(unless dev.printer.status (unknownStates ++ ["idle" "offline" "finish" "failed"]))];
-            } [
-              (tile dev.printer.status {name = "Status";})
-              (tile dev.printer.progress {name = "Progress";})
-              (tile dev.printer.remainingTime {name = "Remaining";})
-              (tile dev.printer.endTime {
-                name = "Done at";
-                time_format = "relative";
-              })
-              (tile dev.printer.currentStage {name = "Stage";})
             ])
         ]
         ++ lib.mapAttrsToList roomSection dev.rooms
