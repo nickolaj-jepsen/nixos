@@ -1,9 +1,5 @@
 # Always-on; the claude-work wrapper is gated by claude-code.work.enable.
-{
-  fpLib,
-  inputs,
-  ...
-}: {
+{fpLib, ...}: {
   flake.modules.homeManager.claude-code = {
     pkgs,
     config,
@@ -16,18 +12,15 @@
     homeDir = config.home.homeDirectory;
     phoenix = import ../_phoenix-client.nix {inherit config;};
 
-    # Claude Code's native status line: one command, `apps/claude-footer` in the agents input,
-    # which draws a row in the same words and the same priority as the pi chrome app. It is
-    # informational — it reaches no action and adds no band — and it is public and neutral:
-    # the profile badge, fast mode and the plan's warnings are this machine's, below.
-    claudeFooter = inputs.agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-footer;
-    # This machine's words for that row, and the command that picks the file for the profile a
-    # session is on (`_footer.nix`): not the launcher, because a session started straight from
-    # the binary carries only `CLAUDE_CONFIG_DIR`, and an explicit `CLAUDE_FOOTER_CONFIG` wins.
-    footer = import ./_footer.nix {
-      inherit pkgs;
-      command = lib.getExe claudeFooter;
-    };
+    # This machine's words for the `footer` mod's row: the profile badge and the plan's warnings,
+    # one document per profile (`_footer.nix`). Claude Code draws that row itself now — the native
+    # `statusLine` this used to point at a command of its own is gone, because two rows under the
+    # prompt are one too many.
+    footer = import ./_footer.nix {inherit pkgs;};
+    # The mod reads the document from the environment once a session, so the profile's launcher is
+    # what names it, and an explicit `$CLAUDE_FOOTER_CONFIG` wins — a session started straight from
+    # the binary carries its own, and one that carries none draws no badge and no window.
+    footerEnv = document: ''export CLAUDE_FOOTER_CONFIG="''${CLAUDE_FOOTER_CONFIG:-${document}}"'';
 
     # Loads the cwd's direnv/nix-direnv env into the Bash tool, which otherwise
     # keeps the env of the shell claude was launched from.
@@ -93,8 +86,10 @@
     # its API (or drops the keybinding action spellfix borrows) fails the switch. A published
     # snapshot is validated the same way, against the same package (agent-skills.nix).
     baselinePlugins = config.fireproof.agents.updates.baseline.plugins;
-    # Every plugin of agents with a Claude half. linear-issue's button is spliced into the
-    # built-in you-should-know card by label; a card redesign only hides it, with a toast.
+    # Every plugin of agents with a Claude half: `footer` draws the line under the prompt here too,
+    # from the same shared status library as pi's, and reaches `/open` and `/git` for its controls.
+    # linear-issue's button is spliced into the built-in you-should-know card by label; a card
+    # redesign only hides it, with a toast.
     claudePlugins = lib.attrNames (lib.filterAttrs (_: plugin: plugin.claude != null) baselinePlugins);
     mods = lib.genAttrs claudePlugins (name: baselinePlugins.${name}.claude);
     # The band stacks each mod's row in load order: answer's offer first, spellfix's band
@@ -163,6 +158,8 @@
       CLAUDE_CODE_PLUGIN_DIRS = lib.concatMapStringsSep ":" (name: "${mods.${name}}") loadOrder;
       # hunspell's personal dictionary for the underline's checker too.
       WORDLIST = personalDictionary;
+      # CLAUDE_FOOTER_CONFIG is deliberately not here: this file is one document shared by both
+      # profiles, and the badge it names is per profile. The launchers export it instead.
     };
     settingsEnvJson = jsonFormat.generate "claude-agent-env.json" {env = settingsEnv;};
 
@@ -213,6 +210,7 @@
     # home-manager wrapper always prepends --plugin-dir.
     claudeEntry = pkgs.writeShellScript "claude" ''
       if [ "''${1:-}" = plugin ]; then exec -a "$0" ${lib.getExe ccfg.package} "$@"; fi
+      ${footerEnv footer.personal}
       ${launchSettings}
       ${tracingArgs {
         project = "claude-code";
@@ -245,6 +243,7 @@
         ${phoenix.clear}
         export CLAUDE_CONFIG_DIR="''${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
         mkdir -p "$CLAUDE_CONFIG_DIR"
+        ${footerEnv footer.work}
         ${launchSettings}
         ${tracingArgs {
           project = "claude-work";
@@ -456,16 +455,8 @@
           dictionaries = lib.concatStringsSep "," dictionaries;
           inherit personalDictionary;
         };
-        statusLine = {
-          type = "command";
-          # The public command behind this machine's selector: it names the profile's file from
-          # the session's own `CLAUDE_CONFIG_DIR` and prints nothing itself.
-          command = lib.getExe footer.statusline;
-          # Event-driven updates miss what other sessions and editors do to the checkout. The
-          # command reads its configuration file and the checkout's git on each refresh; git
-          # comes from the session's own PATH.
-          refreshInterval = 2;
-        };
+        # No `statusLine`: the `footer` mod draws the row below (`claudePlugins`), and a native
+        # command beside it would draw the same row twice.
         env = settingsEnv;
         # Private repo, so fetched by Claude Code at runtime with the user's git
         # credentials rather than as a flake input; no access just means no plugin.
