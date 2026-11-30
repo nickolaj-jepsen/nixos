@@ -57,26 +57,6 @@ let
         bambu-studio.enable = lib.mkEnableOption "Bambu Studio 3D printing slicer";
         jellyfin-media-player.enable = lib.mkEnableOption "Jellyfin Media Player desktop client";
         mullvad.enable = lib.mkEnableOption "Mullvad VPN client (daemon + CLI + desktop UI)";
-        windows-vm = {
-          enable = lib.mkEnableOption "the physical dual-boot Windows install as an on-demand libvirt VM (start-windows)";
-          disk = lib.mkOption {
-            type = lib.types.str;
-            description = "/dev/disk/by-id path of the disk Windows boots from. The guest never sees it whole: it gets a same-size copy holding only `partitions` and `esp`.";
-          };
-          partitions = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            description = "PARTUUIDs (lowercase) of the Windows data and recovery partitions on `disk` mapped into the guest at their real offsets; anything else reads as zeros.";
-          };
-          esp = lib.mkOption {
-            type = lib.types.str;
-            description = "PARTUUID (lowercase) of the mounted EFI system partition; the guest gets a copy of its EFI/Microsoft with Hyper-V switched off.";
-          };
-          extraDisks = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [];
-            description = "Further whole disks (/dev/disk/by-id paths) attached to the VM, such as a games drive.";
-          };
-        };
       };
 
       herdr-core.enable = cascade config.fireproof.desktop.enable "herdr-core and its `hc` CLI, so agents run in terminals that outlive the client and Herdr can reach this host as a machine";

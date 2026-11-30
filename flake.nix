@@ -130,9 +130,5 @@
     # Keep agents' build toolchain pinned: following ours changes plugin store paths and misses Cachix.
     agents.inputs.flake-parts.follows = "flake-parts";
     agents.inputs.treefmt-nix.follows = "treefmt-nix";
-
-    # Declarative libvirt domains (the windows-vm leaf).
-    nixvirt.url = "github:AshleyYakeley/NixVirt";
-    nixvirt.inputs.nixpkgs.follows = "nixpkgs";
   };
 }

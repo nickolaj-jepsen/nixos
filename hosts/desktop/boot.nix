@@ -21,7 +21,6 @@
         }
       else nvidia.${config.hardware.nvidia.branch};
   in {
-    # Latest rather than LTS: nested Hyper-V in the windows-vm guest needs the newest KVM.
     boot.kernelPackages = pkgs.linuxPackages_latest;
 
     # Limine reads and hashes the whole initrd under Secure Boot, so its size is loader time.

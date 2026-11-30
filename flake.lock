@@ -777,26 +777,6 @@
         "type": "github"
       }
     },
-    "nixvirt": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794607646,
-        "narHash": "sha256-FCU6uzL+1+35aOjf4CWUHUrC11wxGjWT2/xSat9u+A0=",
-        "owner": "AshleyYakeley",
-        "repo": "NixVirt",
-        "rev": "b9489f0e4b1cef1d5fe5dcc48f705c1cdfc9e7a8",
-        "type": "github"
-      },
-      "original": {
-        "owner": "AshleyYakeley",
-        "repo": "NixVirt",
-        "type": "github"
-      }
-    },
     "nvf": {
       "inputs": {
         "flake-compat": "flake-compat_5",
@@ -957,7 +937,6 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-cuda": "nixpkgs-cuda",
         "nixpkgs-unstable": "nixpkgs-unstable",
-        "nixvirt": "nixvirt",
         "nvf": "nvf",
         "obsidian-extensions": "obsidian-extensions",
         "obsidian-skills": "obsidian-skills",
