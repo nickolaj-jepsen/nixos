@@ -176,38 +176,6 @@ def update_pi_coding_agent() -> tuple[str, str]:
     return old, new
 
 
-def update_bambu_studio() -> tuple[str, str]:
-    path = PKGS / "bambu-studio" / "package.nix"
-    text = path.read_text()
-    old = read_field(text, r'^\s*version = "([^"]+)";')
-    release = github_latest_release("bambulab/BambuStudio")
-    new = release["tag_name"].removeprefix("v")
-    if new == old:
-        return old, new
-    assets = [
-        a for a in release["assets"] if re.fullmatch(r"BambuStudio_ubuntu24\.04-.+\.AppImage", a["name"])
-    ]
-    if len(assets) != 1:
-        names = ", ".join(a["name"] for a in release["assets"])
-        raise RuntimeError(f"no unique Ubuntu 24.04 AppImage in {new}: {names}")
-    asset = assets[0]
-    ubuntu_version = asset["name"].removeprefix("BambuStudio_ubuntu").removesuffix(".AppImage")
-    # The package builds the URL from a template; fail rather than ship a 404.
-    expected = (
-        f"https://github.com/bambulab/BambuStudio/releases/download/v{new}/"
-        f"BambuStudio_ubuntu{ubuntu_version}.AppImage"
-    )
-    if asset["browser_download_url"] != expected:
-        raise RuntimeError(
-            f"asset URL {asset['browser_download_url']} no longer matches the package's template"
-        )
-    text = replace_once(text, r'^\s*version = "([^"]+)";', new)
-    text = replace_once(text, r'^\s*ubuntuVersion = "([^"]+)";', ubuntu_version)
-    text = replace_once(text, r'^\s*hash = "([^"]+)";', prefetch(expected))
-    path.write_text(text)
-    return old, new
-
-
 def update_claude_desktop() -> tuple[str, str]:
     path = PKGS / "claude-desktop" / "package.nix"
     text = path.read_text()
@@ -311,7 +279,6 @@ def update_npm_lock(name: str, *, legacy_peer_deps: bool = False) -> tuple[str, 
 # pkgs/<name> -> updater; update_bot.py holds one back by reverting that directory.
 UPDATERS = {
     "claude-code": update_claude_code,
-    "bambu-studio": update_bambu_studio,
     "claude-desktop": update_claude_desktop,
     "ha-bambulab": lambda: update_github_release("ha-bambulab", "greghesp/ha-bambulab"),
     "pi-coding-agent": update_pi_coding_agent,
