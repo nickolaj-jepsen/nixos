@@ -41,14 +41,11 @@
       programs.dank-material-shell = {
         enable = true;
 
-        # Lock-screen wallpaper blur is a hardcoded Theme constant with no setting.
         # The wallpaper maps in one frame once loaded; fade it in over niri's matching background instead.
         package = inputs.dank-material-shell.packages.${pkgs.stdenv.hostPlatform.system}.dms-shell.overrideAttrs (old: {
           postInstall =
             (old.postInstall or "")
             + ''
-              substituteInPlace $out/share/quickshell/dms/Common/Theme.qml \
-                --replace-fail "lockScreenBlur: 0.8" "lockScreenBlur: 0"
               substituteInPlace $out/share/quickshell/dms/Modules/WallpaperBackground.qml \
                 --replace-fail "id: root" "id: root
                           opacity: contentReady ? 1 : 0
@@ -78,6 +75,7 @@
           firstDayOfWeek = 1; # Monday; -1 means "follow locale"
           showWeekNumber = true;
 
+          lockScreenBlurStrength = 0;
           loginctlLockIntegration = true;
           fadeToLockEnabled = true;
           fadeToLockGracePeriod = 5;
