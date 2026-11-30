@@ -28,7 +28,20 @@
       visible = true;
       popupGapsAuto = true;
       maximizeDetection = true;
+      # Keep the bars' own transparency instead of taking popupTransparency.
+      followInterfaceStyle = false;
     };
+
+    # A per-metric system monitor; DMS fills each metric's graph/on defaults.
+    sysmon = device: extra:
+      {
+        id = "sysmon";
+        enabled = true;
+        popout = "processes";
+        label = "icon";
+        metrics = [({inherit device;} // extra.metric)];
+      }
+      // removeAttrs extra ["metric"];
 
     primaryMonitor = fpLib.primaryMonitor monitors;
     primaryX = primaryMonitor.position.x or 0;
@@ -53,29 +66,58 @@
         screenPreferences = [{name = primaryMonitor.name or "";}];
         showOnLastDisplay = true;
         leftWidgets = [
-          "launcherButton"
+          {
+            id = "launcherButton";
+            enabled = true;
+            launcherLogoMode = "os";
+            launcherLogoContrast = 1;
+          }
           "clock"
           "workspaceSwitcher"
           "dankActions:variant_ndw"
-          "runningApps"
+          {
+            id = "runningApps";
+            enabled = true;
+            runningAppsGroupByApp = true;
+            runningAppsCurrentWorkspace = true;
+            runningAppsCurrentMonitor = true;
+          }
         ];
-        centerWidgets = ["focusedWindow"];
+        centerWidgets = [
+          {
+            id = "focusedWindow";
+            enabled = true;
+            focusedWindowShowAppName = false;
+          }
+        ];
         rightWidgets =
           [
-            "music"
+            {
+              id = "music";
+              enabled = true;
+              mediaSmoothLyrics = true;
+            }
             "systemTray"
           ]
           ++ lib.optional config.fireproof.dev.ai-usage.enable "aiUsage"
           ++ [
-            "cpuUsage"
+            (sysmon "cpu" {
+              metric.vals = ["usage"];
+              style = "graph";
+            })
             # RAM% · swap%: a zram near 100% is when the desktop starts to thrash.
-            {
-              id = "memUsage";
-              showSwap = true;
-            }
-          ]
-          ++ [
-            "diskUsage"
+            (sysmon "memory" {
+              metric.vals = ["used" "swap"];
+              style = "ring";
+            })
+            (sysmon "disk" {
+              metric = {
+                vals = ["space"];
+                mount = "/";
+                diskMode = 2; # free space, not percent used
+              };
+              style = "meter";
+            })
             "controlCenterButton"
           ]
           ++ lib.optional config.fireproof.hardware.battery "battery"
@@ -100,16 +142,11 @@
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
       programs.dank-material-shell.settings = {
         launcherStyle = "spotlight";
-        launcherLogoMode = "os";
-        launcherLogoContrast = 1;
 
         # Bar draws its own background; the global drop shadow just muddies the edge.
         barElevationEnabled = false;
 
         centeringMode = "geometric";
-
-        runningAppsCurrentWorkspace = true;
-        runningAppsGroupByApp = true;
 
         barConfigs = [primaryBar] ++ secondaryBar "Left" (x: x <= primaryX) ++ secondaryBar "Right" (x: x > primaryX);
       };

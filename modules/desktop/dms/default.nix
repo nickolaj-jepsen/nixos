@@ -33,6 +33,49 @@
         # Unlisted monitors fall back to wallpaperPath.
         monitorWallpapers = lib.genAttrs (map (m: m.name) portraitMonitors) (_: wallpaper "backgrounds-portrait");
       });
+
+    # DMS's lockWidgetDefaults with the clock pinned, the date shown and a bare password field.
+    lockWidget = id: widgetType: enabled: config: {
+      inherit id widgetType enabled;
+      config =
+        {
+          displayPreferences = ["all"];
+          syncPositionAcrossScreens = true;
+        }
+        // config;
+    };
+    tint = {
+      colorMode = "default";
+      customColor = "#ffffff";
+    };
+    lockScreenWidgetInstances = [
+      (lockWidget "lock_clock" "desktopClock" true ({
+          style = "expressive";
+          transparency = 0;
+          weight = 0;
+          twoTone = true;
+          showDate = false;
+          showDigitalSeconds = false;
+          showAnalogNumbers = false;
+          showAnalogSeconds = true;
+          autoPosition = false;
+        }
+        // tint)
+      // {name = "Clock";})
+      (lockWidget "lock_date" "lockDate" true ({format = "short";} // tint))
+      (lockWidget "lock_auth" "lockAuth" true {
+        style = "minimal";
+        profileVisibility = "never";
+        passwordVisibility = "typing";
+      })
+      (lockWidget "lock_notifications" "lockNotifications" true {mode = 2;})
+      (lockWidget "lock_status" "lockStatus" true {
+        showMediaPlayer = true;
+        showWeather = true;
+        background = false;
+      })
+      (lockWidget "lock_power" "lockPower" false {shape = "round";})
+    ];
   in {
     imports = [
       inputs.dank-material-shell.homeModules.dank-material-shell
@@ -62,7 +105,16 @@
 
         settings = {
           # Must match SettingsData.qml schema version, else a per-start migration runs silently; re-pin after `just update`.
-          configVersion = 16;
+          configVersion = 49;
+
+          # Schema 49's default is one enabled dock; DMS fills the rest of this entry from its defaults.
+          dockConfigs = [
+            {
+              id = "dock";
+              name = "Dock";
+              enabled = false;
+            }
+          ];
 
           # Blur only shows through translucency; the default popupTransparency of 1 hides it.
           blurEnabled = true;
@@ -76,6 +128,12 @@
           showWeekNumber = true;
 
           lockScreenBlurStrength = 0;
+          lockScreenScrimOpacity = 39;
+          inherit lockScreenWidgetInstances;
+          # The greeter mirrors the lock widgets it can draw, plus its session picker (DMS's greeterWidgetsFromLock).
+          greeterWidgetInstances =
+            lib.filter (w: w.widgetType != "lockNotifications") lockScreenWidgetInstances
+            ++ [(lockWidget "greeter_session" "greeterSession" true {})];
           loginctlLockIntegration = true;
           fadeToLockEnabled = true;
           fadeToLockGracePeriod = 5;

@@ -42,7 +42,8 @@
         # colors.json is dark-only; a portal light/dark flip would mislabel the dark colors as "light"
         syncModeWithPortal = false;
 
-        cornerRadius = 8;
+        # DMS's own conversion of the former cornerRadius = 8.
+        radiusStrength = 25;
 
         fontFamily = "Inter Variable";
         monoFontFamily = config.fireproof.theme.font.monoFamily;
@@ -51,6 +52,7 @@
         textRenderType = 1; # Native (FreeType) — matches the rest of the desktop's hinting
 
         motionEffect = 2; # Depth: panels scale up as they slide in
+        motionDuration = 0; # 250 ms, the step DMS kept from the old default
       };
     };
   };
