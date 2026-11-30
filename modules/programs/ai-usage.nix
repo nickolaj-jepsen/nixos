@@ -22,6 +22,16 @@
           clientVersion = pkgs.claude-code.version;
         }
       ]
+      ++ lib.optional fp.dev.pi.enable {
+        id = "anthropic";
+        kind = "anthropic-credits";
+        # The Max plan's API credit: a row and a ring on the Claude entry, not an
+        # entry of its own. The name only prefixes its errors there.
+        partOf = "claude";
+        name = "API credit";
+        sessionKeyFile = config.age.secrets.anthropic-console-session.path;
+        orgId = "16cf6a94-7fae-421d-9ea6-29787833a032";
+      }
       ++ lib.optional fp.claude-code.work.enable {
         id = "claude-work";
         kind = "claude";
@@ -41,15 +51,6 @@
         # pi's ChatGPT OAuth credential, which a `/login openai` writes and pi
         # refreshes; read here, never refreshed.
         authFile = "${home}/.pi/agent/auth.json";
-      }
-      ++ lib.optional fp.dev.pi.enable {
-        id = "anthropic";
-        kind = "anthropic-credits";
-        name = "Anthropic";
-        short = "A";
-        icon = "anthropic";
-        sessionKeyFile = config.age.secrets.anthropic-console-session.path;
-        orgId = "16cf6a94-7fae-421d-9ea6-29787833a032";
       }
       ++ lib.optional hasAgentKeys {
         id = "opencode-go";

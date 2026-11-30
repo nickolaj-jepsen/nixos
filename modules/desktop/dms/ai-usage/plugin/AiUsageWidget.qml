@@ -1,4 +1,5 @@
-// Bar pill: provider icon + concentric pace rings (short window outside, long inside).
+// Bar pill: provider icon + concentric pace rings (short window outside, long inside),
+// one ring pair per entry of the provider's `rings`.
 // Popout: every window with its projection. Data and pace come from `ai-usage --json`;
 // pluginData.command is its store path.
 import QtQuick
@@ -47,19 +48,11 @@ PluginComponent {
         }, 0, 30000);
     }
 
-    function ringWindow(p, ring) {
-        return p.windows.find(w => w.ring === ring) || null;
-    }
-
     // Neutral while on pace, like the other bar monitors; color only flags trouble.
     function paceColor(w) {
         if (!w)
             return Theme.surfaceVariantText;
         return w.pace === "exhausted" ? Theme.error : w.pace === "over" ? Theme.warning : Theme.widgetIconColor;
-    }
-
-    function dimmed(p) {
-        return p.stale || (!!p.error && !p.windows.length);
     }
 
     function clock(ms) {
@@ -153,15 +146,16 @@ PluginComponent {
     }
 
     component ProviderRings: UsageRings {
-        required property var provider
+        required property var rings
         required property var widget
 
-        outer: widget.ringWindow(provider, "outer")
-        inner: widget.ringWindow(provider, "inner")
+        outer: rings.outer
+        inner: rings.inner
         outerColor: widget.paceColor(outer)
         innerColor: widget.paceColor(inner)
         diameter: widget.iconSize + 2
-        opacity: widget.dimmed(provider) ? 0.45 : 1
+        // Its fetch failed: the numbers are old, or missing.
+        opacity: rings.failed ? 0.45 : 1
     }
 
     horizontalBarPill: Component {
@@ -180,20 +174,26 @@ PluginComponent {
                 model: root.barProviders
 
                 Row {
+                    id: barProvider
                     required property var modelData
                     spacing: Theme.spacingXS + 2
                     anchors.verticalCenter: parent.verticalCenter
 
                     ProviderIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        provider: parent.modelData
+                        provider: barProvider.modelData
                         widget: root
                     }
 
-                    ProviderRings {
-                        anchors.verticalCenter: parent.verticalCenter
-                        provider: parent.modelData
-                        widget: root
+                    Repeater {
+                        model: barProvider.modelData.rings
+
+                        ProviderRings {
+                            required property var modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            rings: modelData
+                            widget: root
+                        }
                     }
                 }
             }
@@ -208,20 +208,26 @@ PluginComponent {
                 model: root.barProviders
 
                 Column {
+                    id: barProvider
                     required property var modelData
                     spacing: Theme.spacingXS
                     anchors.horizontalCenter: parent.horizontalCenter
 
                     ProviderIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        provider: parent.modelData
+                        provider: barProvider.modelData
                         widget: root
                     }
 
-                    ProviderRings {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        provider: parent.modelData
-                        widget: root
+                    Repeater {
+                        model: barProvider.modelData.rings
+
+                        ProviderRings {
+                            required property var modelData
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            rings: modelData
+                            widget: root
+                        }
                     }
                 }
             }

@@ -71,6 +71,11 @@ def month_before(t):
     return t.replace(year=year, month=month, day=min(t.day, calendar.monthrange(year, month)[1]))
 
 
+def month_after(t):
+    year, month = (t.year, t.month + 1) if t.month < 12 else (t.year + 1, 1)
+    return t.replace(year=year, month=month, day=min(t.day, calendar.monthrange(year, month)[1]))
+
+
 def money(amount, currency):
     text = f"{amount:.2f}".removesuffix(".00")
     symbol = CURRENCY_SYMBOLS.get(currency)
@@ -228,18 +233,27 @@ def fetch_anthropic_credits(p):
         if str(e) in ("HTTP 401", "HTTP 403"):
             raise FetchError(f"console session rejected ({e}); refresh the sessionKey secret") from e
         raise
-    grants = data.get("promo_tranches") or []
+    grants = [g for g in data.get("promo_tranches") or [] if parse_time(g["expires_at"]) > now()]
     if not grants:
         raise FetchError("no credit grant")
+    # Each renewal grants a month's credit, and the last grant lives a few days into
+    # the next. The newest is this month's allowance; summing them would double it.
+    current = max(grants, key=lambda g: parse_time(g["granted_at"]))
     # Minor units, like the top-level `amount`.
-    allowance = sum(g["granted_amount_minor_units"] for g in grants) / 100
+    allowance = current["granted_amount_minor_units"] / 100
+    spent = allowance - current["remaining_amount_minor_units"] / 100
     remaining = sum(g["remaining_amount_minor_units"] for g in grants) / 100
-    currency = grants[0].get("currency") or "USD"
-    starts = min(parse_time(g["granted_at"]) for g in grants)
-    resets = min(parse_time(g["expires_at"]) for g in grants)
-    spent = allowance - remaining
+    currency = current.get("currency") or "USD"
+    starts = parse_time(current["granted_at"])
+    # The next grant lands a month after this one. `expires_at` is days later, and
+    # `shown_expires_at` an hour early.
+    resets = min(month_after(starts), parse_time(current["expires_at"]))
     used = spent / allowance * 100 if allowance else 0
     detail = f"{money(spent, currency)} of {money(allowance, currency)} spent"
+    # What an older grant still holds is spent first, on top of the allowance.
+    left_over = remaining - (allowance - spent)
+    if left_over > 0:
+        detail += f", {money(left_over, currency)} left over"
     return {
         "windows": [window("credit", used, resets, "month", "outer", detail, starts)],
         "overage": None,
@@ -679,28 +693,60 @@ def pace(w, t):
     }
 
 
+def shape(p, e, t):
+    """Provider `p`'s output entry from its cache entry `e`.
+
+    `rings` is what a bar draws beside the icon: one outer/inner pair per fetch.
+    """
+    windows = [pace(w, t) for w in e.get("windows", [])]
+    error = e.get("error")
+    pair = {ring: next((w for w in windows if w["ring"] == ring), None) for ring in ("outer", "inner")}
+    return {
+        "id": p["id"],
+        "name": p["name"],
+        "short": p.get("short", p["name"][:2]),
+        "icon": p.get("icon"),
+        "badge": p.get("badge"),
+        "fetchedAt": e.get("fetchedAt"),
+        # Stale: last good data served because the latest fetch failed.
+        "stale": bool(error) and bool(windows),
+        "error": error,
+        "windows": windows,
+        "rings": [{**pair, "failed": bool(error)}],
+        "overage": e.get("overage"),
+        "credit": e.get("credit"),
+    }
+
+
+def fold(host, part):
+    """Merge a `partOf` provider into its host: one entry, its windows after the host's.
+
+    The two are still fetched and cached apart, so one failing leaves the other's
+    numbers fresh; the part keeps its own ring pair to show which side failed.
+    """
+    if part["stale"]:
+        # The age shown with the error is that of the oldest numbers on the entry.
+        host["fetchedAt"] = min((x["fetchedAt"] for x in (host, part) if x["stale"]), key=parse_time)
+        host["stale"] = True
+    if part["error"]:
+        host["error"] = "; ".join(filter(None, [host["error"], f"{part['name']}: {part['error']}"]))
+    host["windows"] += part["windows"]
+    host["rings"] += part["rings"]
+    host["overage"] = host["overage"] or part["overage"]
+    host["credit"] = host["credit"] or part["credit"]
+
+
 def collect(config, refresh):
     providers = config.get("providers", [])
     with ThreadPoolExecutor(max_workers=max(1, len(providers))) as pool:
         entries = list(pool.map(lambda p: resolve(p, refresh), providers))
     t = now()
-    out = []
-    for p, e in zip(providers, entries):
-        out.append({
-            "id": p["id"],
-            "name": p["name"],
-            "short": p.get("short", p["name"][:2]),
-            "icon": p.get("icon"),
-            "badge": p.get("badge"),
-            "fetchedAt": e.get("fetchedAt"),
-            # Stale: last good data served because the latest fetch failed.
-            "stale": bool(e.get("error")) and bool(e.get("windows")),
-            "error": e.get("error"),
-            "windows": [pace(w, t) for w in e.get("windows", [])],
-            "overage": e.get("overage"),
-            "credit": e.get("credit"),
-        })
-    return {"generatedAt": t.isoformat(), "providers": out}
+    out = {p["id"]: shape(p, e, t) for p, e in zip(providers, entries)}
+    for p in providers:
+        # Without its host in this run (`--provider <part>`), a part stands alone.
+        if p.get("partOf") in out:
+            fold(out[p["partOf"]], out.pop(p["id"]))
+    return {"generatedAt": t.isoformat(), "providers": list(out.values())}
 
 
 def human_delta(seconds):
@@ -761,7 +807,7 @@ def main():
         sys.exit(f"ai-usage: no config at {args.config}")
     if args.provider:
         wanted = set(args.provider)
-        config["providers"] = [p for p in config.get("providers", []) if p["id"] in wanted]
+        config["providers"] = [p for p in config.get("providers", []) if p["id"] in wanted or p.get("partOf") in wanted]
     result = collect(config, args.refresh)
     if args.json:
         json.dump(result, sys.stdout)
