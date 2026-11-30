@@ -16,7 +16,7 @@
         overrideStrategy = "asDropin";
         sliceConfig.CPUWeight = 1000;
       };
-      # Daemons nobody waits on (agent-hub, llama-swap, devmon) yield to the apps under load.
+      # Daemons nobody waits on (llama-swap, devmon) yield to the apps under load.
       systemd.user.slices.background = lib.mkIf config.fireproof.desktop.enable {
         overrideStrategy = "asDropin";
         sliceConfig.CPUWeight = 20;

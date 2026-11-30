@@ -52,15 +52,13 @@
 
         screenPreferences = [{name = primaryMonitor.name or "";}];
         showOnLastDisplay = true;
-        leftWidgets =
-          [
-            "launcherButton"
-            "clock"
-            "workspaceSwitcher"
-            "dankActions:variant_ndw"
-          ]
-          ++ lib.optional config.fireproof.dev.agent-hub.enable "agentHub"
-          ++ ["runningApps"];
+        leftWidgets = [
+          "launcherButton"
+          "clock"
+          "workspaceSwitcher"
+          "dankActions:variant_ndw"
+          "runningApps"
+        ];
         centerWidgets = ["focusedWindow"];
         rightWidgets =
           [

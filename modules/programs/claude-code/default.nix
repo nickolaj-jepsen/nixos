@@ -405,7 +405,7 @@
     # output-styles) would otherwise silently never reach the work profile.
     # `plugins` and `sessions` are shared mutable state, so they are always
     # mirrored; one session registry lets both profiles' sessions see each other
-    # as peers and reach agent-hub. settings.json and keybindings.json are not:
+    # as peers. settings.json and keybindings.json are not:
     # Claude writes them, so each profile gets its own writable copy (below).
     mirroredNames =
       ["CLAUDE.md" "plugins" "sessions"]
@@ -489,7 +489,7 @@
         # Transcripts are training/eval data for the pi auto-gate judge; the
         # default prunes them after 30 days.
         cleanupPeriodDays = 3650;
-        # Drives niri's urgency hint; the bar's dots come from agent-hub.
+        # Drives niri's urgency hint.
         preferredNotifChannel = "terminal_bell";
         # /effort saves per model under modelSettings, but settings.json is a
         # read-only store symlink, so those picks only last the session. Keys are
@@ -503,54 +503,32 @@
           fable.effortLevel = "xhigh";
           sonnet.effortLevel = "medium";
         };
-        hooks = let
-          hub = config.fireproof.dev.agent-hub.enable;
-          # Fire and forget: the hub reads the rest of the session on its own time.
-          hubHook = [
-            {
+        hooks = {
+          SessionStart =
+            direnvHooks
+            ++ lib.optional updates.enable {
               hooks = [
                 {
                   type = "command";
-                  command = "${lib.getExe pkgs.agent-hub} hook";
-                  async = true;
+                  command = lib.getExe agentCheck;
+                }
+              ];
+            };
+          CwdChanged = direnvHooks;
+          WorktreeCreate = worktreeLifecycle;
+          WorktreeRemove = worktreeLifecycle;
+          PreToolUse = [
+            {
+              matcher = "Skill";
+              hooks = [
+                {
+                  type = "command";
+                  command = lib.getExe skillGuard;
                 }
               ];
             }
           ];
-        in
-          {
-            SessionStart =
-              direnvHooks
-              ++ lib.optional updates.enable {
-                hooks = [
-                  {
-                    type = "command";
-                    command = lib.getExe agentCheck;
-                  }
-                ];
-              };
-            CwdChanged = direnvHooks;
-            WorktreeCreate = worktreeLifecycle;
-            WorktreeRemove = worktreeLifecycle;
-            PreToolUse = [
-              {
-                matcher = "Skill";
-                hooks = [
-                  {
-                    type = "command";
-                    command = lib.getExe skillGuard;
-                  }
-                ];
-              }
-            ];
-          }
-          # Only a turn's start and its two endings: the closing words and tasks still out come with Stop,
-          # the API error with StopFailure.
-          // lib.optionalAttrs hub {
-            UserPromptSubmit = hubHook;
-            Stop = hubHook;
-            StopFailure = hubHook;
-          };
+        };
         # Context for the auto-mode classifier, adapted from /auto-mode-setup
         # (run per-project) to every project and host. Replaces the built-in
         # environment wholesale, like the setup's own output: no "$defaults".

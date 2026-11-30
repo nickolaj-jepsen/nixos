@@ -83,23 +83,9 @@
           hotkey-overlay.title = "Toggle Power Menu";
         };
         # Mod+D / Mod+Ctrl+D / Mod+Shift+D are taken by niri-dynamic-workspaces.
-        "Mod+B" =
-          if config.fireproof.dev.agent-hub.enable
-          then {
-            action.spawn = ["dms" "ipc" "widget" "toggle" "agentHub"];
-            hotkey-overlay.title = "Toggle Agent Hub";
-          }
-          else {
-            action.spawn = ["dms" "ipc" "dash" "toggle" ""];
-            hotkey-overlay.title = "Toggle Dashboard";
-          };
-        "Mod+Shift+B" = lib.mkIf config.fireproof.dev.agent-hub.enable {
-          action.spawn = [(lib.getExe pkgs.agent-hub) "focus-next"];
-          hotkey-overlay.title = "Focus the Next Agent That Wants You";
-        };
-        "Mod+Ctrl+B" = lib.mkIf config.fireproof.dev.agent-hub.enable {
-          action.spawn = [(lib.getExe pkgs.agent-hub) "toggle"];
-          hotkey-overlay.title = "Dismiss or Bring Back the Focused Agent's Turn";
+        "Mod+B" = {
+          action.spawn = ["dms" "ipc" "dash" "toggle" ""];
+          hotkey-overlay.title = "Toggle Dashboard";
         };
         "Mod+Shift+Comma" = {
           action.spawn = ["dms" "ipc" "settings" "focusOrToggle"];

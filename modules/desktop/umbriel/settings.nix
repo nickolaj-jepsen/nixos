@@ -305,11 +305,7 @@
               "Mod+Space" = "spawn dms ipc spotlight toggle";
               "Mod+Semicolon" = "spawn dms ipc spotlight toggleQuery :";
               "Mod+P" = "spawn dms ipc powermenu toggle";
-              "Mod+B" =
-                if config.fireproof.dev.agent-hub.enable
-                then "spawn dms ipc widget toggle agentHub"
-                else "spawn dms ipc dash toggle \"\"";
-              # Mod+Shift+B / Mod+Ctrl+B (agent-hub) read niri's IPC.
+              "Mod+B" = "spawn dms ipc dash toggle \"\"";
               "Mod+Shift+Comma" = "spawn dms ipc settings focusOrToggle";
               "Mod+Shift+Escape" = "spawn dms ipc processlist focusOrToggle";
               "Mod+Shift+I" = "spawn dms ipc inhibit toggle";

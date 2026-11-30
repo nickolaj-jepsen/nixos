@@ -35,7 +35,6 @@ must be `git add`ed or flake eval ignores them.
 
 - `nickolaj-jepsen/agents` (checked out at `fireproof.agents.devCheckout`) has
   the skills, plugins and UI kits, with its own AGENTS.md and README.md.
-- `pkgs/agent-hub/README.md` describes the hub's states and links.
 
 ## Comments
 
