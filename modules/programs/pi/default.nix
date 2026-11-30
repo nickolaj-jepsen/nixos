@@ -82,9 +82,7 @@ in {
     # headless-safe tool packages explicitly shared with their tool twin.
     piPlugins = lib.filterAttrs (_: plugin: plugin.pi != null) baselinePlugins;
     pluginNames = lib.attrNames piPlugins;
-    pluginPath = name:
-      assert lib.assertMsg (piPlugins ? claude-peers) "Update the agents input to a revision containing claude-peers before using this Pi configuration.";
-        piPlugins.${name}.pi;
+    pluginPath = name: piPlugins.${name}.pi;
     # A published snapshot replaces a pinned path at launch and on reload (agents-refresh);
     # nothing links the checkout, and no build runs at startup.
     # Validate against the pinned plugin's actual parser: unknown legacy keys

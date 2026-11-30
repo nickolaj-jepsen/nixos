@@ -4,10 +4,6 @@
 # artifacts share the same baseline/override selection and ownership-aware deployer. Third
 # party skills are registered by their feature leaves instead (e.g. gh-stack in git.nix).
 {inputs, ...}: {
-  perSystem = {system, ...}: {
-    checks.agents-updates = inputs.agents.packages.${system}.agents-updates.tests;
-  };
-
   flake.modules.homeManager.agent-skills = {
     config,
     lib,

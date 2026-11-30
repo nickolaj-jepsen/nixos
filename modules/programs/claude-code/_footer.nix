@@ -19,8 +19,16 @@
     # The old line's threshold: a window below this much used is drawn as nothing.
     limits.warn = 70;
   };
-  personal = jsonFormat.generate "claude-footer-personal.json" shared;
-  work = jsonFormat.generate "claude-footer-work.json" (shared // {profile = "work";});
+  # Validated against the pinned command's own parser: an unknown key is only ignored at runtime.
+  generate = name: settings: let
+    file = jsonFormat.generate "claude-footer-${name}.json" settings;
+  in
+    pkgs.runCommand "claude-footer-${name}.json" {} ''
+      CLAUDE_FOOTER_CONFIG=${file} ${command} --check-config >/dev/null
+      cp ${file} $out
+    '';
+  personal = generate "personal" shared;
+  work = generate "work" (shared // {profile = "work";});
 in {
   inherit personal work;
   # The configured `statusLine` command. A session may name its own file (an explicit
