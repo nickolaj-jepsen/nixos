@@ -1,7 +1,7 @@
 # Agent support for the notes vault: the official CLI, a /notes skill for other repos,
 # and vault-scoped skills plus git snapshot hooks for sessions run inside the vault.
 # Conventions live in the vault's own AGENTS.md.
-{inputs, ...}: {
+{
   flake.modules.homeManager.obsidian-agents = {
     config,
     lib,
@@ -78,9 +78,7 @@
       };
     };
 
-    vaultSkills =
-      lib.genAttrs ["inbox" "check" "meeting"] (name: ./skills + "/${name}")
-      // lib.genAttrs ["obsidian-markdown" "obsidian-bases" "obsidian-cli"] (name: "${inputs.obsidian-skills}/skills/${name}");
+    vaultSkills = lib.genAttrs ["inbox" "check" "meeting"] (name: ./skills + "/${name}");
   in {
     config = lib.mkIf config.fireproof.desktop.enable {
       programs.obsidian.cli.enable = true;

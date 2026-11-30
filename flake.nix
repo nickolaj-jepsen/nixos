@@ -86,9 +86,6 @@
     obsidian-extensions.url = "github:karaolidis/nix-obsidian-extensions";
     obsidian-extensions.inputs.nixpkgs.follows = "nixpkgs";
     obsidian-extensions.inputs.treefmt-nix.follows = "treefmt-nix";
-    # Obsidian vault agent skills, tracked at HEAD.
-    obsidian-skills.url = "github:kepano/obsidian-skills";
-    obsidian-skills.flake = false;
 
     nvf.url = "github:NotAShelf/nvf";
     nvf.inputs.nixpkgs.follows = "nixpkgs";
