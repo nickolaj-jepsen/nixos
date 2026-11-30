@@ -32,6 +32,16 @@
         configDir = "${home}/.claude-work";
         clientVersion = pkgs.claude-code.version;
       }
+      ++ lib.optional hasAgentKeys {
+        id = "codex";
+        kind = "codex";
+        name = "Codex";
+        short = "CX";
+        icon = "openai";
+        # pi's ChatGPT OAuth credential, which a `/login openai` writes and pi
+        # refreshes; read here, never refreshed.
+        authFile = "${home}/.pi/agent/auth.json";
+      }
       ++ lib.optional fp.dev.pi.enable {
         id = "anthropic";
         kind = "anthropic-credits";
@@ -51,23 +61,6 @@
         # All three bite at different burst lengths, and weekly runs hotter than
         # monthly in practice, so none of them is noise.
         windows = ["rolling" "weekly" "monthly"];
-      }
-      ++ lib.optional hasAgentKeys {
-        id = "codex";
-        kind = "codex";
-        name = "Codex";
-        short = "CX";
-        icon = "openai";
-        # pi's ChatGPT OAuth credential, which a `/login openai` writes and pi
-        # refreshes; read here, never refreshed.
-        authFile = "${home}/.pi/agent/auth.json";
-      }
-      ++ lib.optional hasAgentKeys {
-        id = "kimi-coding";
-        kind = "kimi-coding";
-        name = "Kimi Code";
-        short = "KC";
-        keyFile = config.age.secrets.kimi-coding-api-key.path;
       }
       ++ lib.optional hasAgentKeys {
         id = "command-code";
