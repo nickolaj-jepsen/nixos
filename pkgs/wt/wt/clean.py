@@ -3,6 +3,9 @@
 Committed work is safe on the branch whatever its state, so the only thing that keeps a folder is
 what is not committed yet. Removing goes through `close`, so a branch whose commits are all in the
 default branch, or whose pull request merged at its tip, goes too and every other branch stays.
+Clean also sweeps: with --yes, or in a terminal, it deletes the finished branches of closed
+worktrees, which `close` and `land` leave alone, and prints each with its tip; otherwise (--dry-run,
+or no terminal and no --yes) it only prints which it would delete.
 The picker starts with exactly those worktrees ticked: closing them leaves nothing behind.
 """
 
@@ -13,7 +16,7 @@ import os
 import sys
 from dataclasses import dataclass
 
-from .commands import close_entry, format_age
+from .commands import close_entry, format_age, prune
 from .gh import pr_merged
 from .git import ProbeError, info, is_within, probe
 from .repo import Located, Repo, RepoLock, current_repo, discover_common, repos_under_root
@@ -57,6 +60,27 @@ def _finished(repo: Repo, entry: Entry, row: Row) -> str:
 def everywhere(args: argparse.Namespace) -> bool:
     """Whether clean covers every repository under the root: asked to, or outside any repository."""
     return args.all or discover_common(os.getcwd()) is None
+
+
+def sweep(args: argparse.Namespace, dry_run: bool) -> tuple[int, int]:
+    """Delete the finished branches of closed worktrees in every repository clean looks at.
+
+    Runs whether or not anything else is closed, and says each branch and its tip. With `dry_run`
+    it only says which it would delete. Returns how many it would delete and how many it failed to.
+    """
+    would = failed = 0
+    scope = repos_under_root() if everywhere(args) else [Located(name="", repo=current_repo(create=False))]
+    for item in scope:
+        if item.repo is None:
+            continue
+        try:
+            with RepoLock(item.repo):
+                more, bad = prune(item.repo, dry_run)
+                would, failed = would + more, failed + bad
+        except (ProbeError, SystemExit):
+            # die() already said why; a repository that refuses must not stop the rest.
+            continue
+    return would, failed
 
 
 def gather(args: argparse.Namespace) -> tuple[list[Candidate], list[str]]:
@@ -417,25 +441,38 @@ def remove(candidates: list[Candidate]) -> int:
 
 
 def cmd_clean(args: argparse.Namespace) -> None:
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    # --dry-run wins over --yes and over a terminal: it deletes and closes nothing.
+    acting = not args.dry_run and (args.yes or interactive)
+    would, swept_failed = sweep(args, dry_run=not acting)
     candidates, left = gather(args)
     with_repo = everywhere(args)
     for line in left:
         info(f"left {line}")
+    failed = swept_failed > 0
     if not candidates:
         info("nothing to clean")
+        if would and not args.dry_run:
+            info("nothing deleted: pass --yes to delete the branches named above, or run it in a terminal")
+        if failed:
+            raise SystemExit(1)
         return
-    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    if args.dry_run:
+        print("\n".join(_table(candidates, with_repo)))
+        return
     if args.yes:
         chosen = candidates
-    elif not args.dry_run and interactive:
+    elif interactive:
         chosen = pick(candidates, with_repo)
         if not chosen:
             info("nothing removed")
+            if failed:
+                raise SystemExit(1)
             return
     else:
         print("\n".join(_table(candidates, with_repo)))
-        if not args.dry_run:
-            info("nothing removed: pass --yes to remove these folders, or run it in a terminal to pick")
+        info("nothing removed: pass --yes to remove these folders and delete the branches named "
+             "above, or run it in a terminal to pick")
         return
-    if remove(chosen):
+    if remove(chosen) or failed:
         raise SystemExit(1)

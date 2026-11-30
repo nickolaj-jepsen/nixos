@@ -30,7 +30,8 @@ def build_parser() -> argparse.ArgumentParser:
             "  wt land [name]    put it in <default>, locally or through a PR, then close it\n"
             "  wt close [name]   commit what is uncommitted as a wip commit, remove the folder,\n"
             "                    and delete the branch once its work is in <default>\n"
-            "  wt clean          pick which worktrees with nothing uncommitted to close\n"
+            "  wt clean          pick which worktrees with nothing uncommitted to close, and delete\n"
+            "                    the finished branches of worktrees already closed\n"
             "\n"
             "Closing never loses work, and nothing closes a worktree on its own.\n"
             "<default> is the branch origin/HEAD names, else main, else master."
@@ -77,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
         "on, never forced. gh fills the title and body from the commits unless --title/--body-file.\n"
         "A worktree holding a gh stack submits the whole stack, and --green merges it once every\n"
         "layer's checks pass. The worktree closes afterwards; its branch stays until the PR\n"
-        "merges, and the next `wt close` anywhere in the repo deletes it then.\n"
+        "merges, and the next `wt clean` deletes it then.\n"
         "\n"
         "From the primary checkout (`.` there, or the branch it has checked out), uncommitted\n"
         "changes are left alone unless a step would overwrite one:\n"
@@ -117,7 +118,8 @@ def build_parser() -> argparse.ArgumentParser:
         "A kept branch reopens with `wt new <name>`, wip commit undone. Refuses mid-rebase, merge\n"
         "or conflict, with unsaved work in a submodule, and from inside the folder. Gitignored\n"
         "files (.env, build output, result links) go with the folder; `wt new` copies back the\n"
-        "paths in the primary checkout's .worktreeinclude.",
+        "paths in the primary checkout's .worktreeinclude. Only this worktree's branch and stack layers\n"
+        "are deleted; `wt clean` sweeps the finished branches of other closed worktrees.",
     )
     close.add_argument("target", nargs="?", help="worktree name, path, or . (default) for the current one")
     close.set_defaults(func=cmd_close)
@@ -145,7 +147,15 @@ def build_parser() -> argparse.ArgumentParser:
         "under the highlighted row. Worktrees with uncommitted changes, a lock, or this shell in\n"
         "them are left, and named on stderr.\n"
         "\n"
-        "Without a terminal it only lists them; --yes closes every one listed. Outside a\n"
+        "Every run, in each repository it covers, also sweeps the branches of worktrees closed\n"
+        "earlier that have finished since (`wt close` and `wt land` touch only their own worktree).\n"
+        "With --yes or in a terminal it deletes them, printing each with the commit its tip was at;\n"
+        "with --dry-run (which wins over --yes), or without a terminal and without --yes, it only\n"
+        "prints which it would delete, and a branch that is checked out somewhere is listed as\n"
+        "kept. A branch that cannot be deleted is kept with the reason, the sweep goes on, and\n"
+        "clean exits non-zero.\n"
+        "\n"
+        "Without a terminal it only lists them; --yes closes every one listed and deletes the swept branches. Outside a\n"
         "repository it covers every repository under the root, as --all does.",
     )
     clean.add_argument("--all", action="store_true", help="every repository under the root")

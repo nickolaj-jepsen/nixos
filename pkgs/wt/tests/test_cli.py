@@ -498,6 +498,83 @@ class Local(Base):
         self.assertFalse(self.has_branch("done"))
         self.assertEqual(self.wt("list", "--name").stdout.split(), [])
 
+    def test_close_leaves_the_finished_branch_of_another_closed_worktree(self) -> None:
+        self.feature("old")
+        self.wt("close", "old")
+        self.git("merge", "-q", "--ff-only", "old")
+        self.feature("mine")
+        closed = self.wt("close", "mine")
+        self.assertTrue(self.has_branch("old"))
+        self.assertNotIn("old", closed.stderr)
+        self.assertFalse(self.entry("old")["open"])
+
+    def test_clean_deletes_the_finished_branch_of_a_closed_worktree_and_prints_its_tip(self) -> None:
+        self.feature("old")
+        self.wt("close", "old")
+        tip = self.git("rev-parse", "old").strip()
+        self.git("merge", "-q", "--ff-only", "old")
+        self.feature("pending")
+        self.wt("close", "pending")
+        cleaned = self.wt("clean", "--yes")
+        self.assertFalse(self.has_branch("old"))
+        self.assertIn(tip, cleaned.stderr)
+        self.assertTrue(self.has_branch("pending"))
+        self.assertEqual(self.wt("list", "--name").stdout.split(), ["pending"])
+
+    def test_clean_without_yes_only_lists_the_finished_branch_of_a_closed_worktree(self) -> None:
+        self.feature("old")
+        self.wt("close", "old")
+        tip = self.git("rev-parse", "old").strip()
+        self.git("merge", "-q", "--ff-only", "old")
+        listed = self.wt("clean")
+        self.assertTrue(self.has_branch("old"))
+        self.assertIn(f"would delete old at {tip}", listed.stderr)
+        self.assertIn("--yes", listed.stderr)
+
+    def test_clean_dry_run_only_lists_the_finished_branch_of_a_closed_worktree(self) -> None:
+        self.feature("old")
+        self.wt("close", "old")
+        tip = self.git("rev-parse", "old").strip()
+        self.git("merge", "-q", "--ff-only", "old")
+        listed = self.wt("clean", "--dry-run")
+        self.assertTrue(self.has_branch("old"))
+        self.assertIn(f"would delete old at {tip}", listed.stderr)
+
+    def test_clean_dry_run_with_yes_deletes_and_closes_nothing(self) -> None:
+        self.feature("old")
+        self.wt("close", "old")
+        self.git("merge", "-q", "--ff-only", "old")
+        open_path = self.new("idle")
+        self.wt("clean", "--dry-run", "--yes")
+        self.assertTrue(self.has_branch("old"))
+        self.assertTrue(open_path.is_dir())
+        self.assertTrue(self.entry("idle")["open"])
+
+    def two_closed_with_x_checked_out(self) -> None:
+        for name in ("x", "y"):
+            self.feature(name, f"{name}.txt")
+            self.wt("close", name)
+        self.git("merge", "-q", "--no-edit", "x")
+        self.git("merge", "-q", "--no-edit", "y")
+        self.git("switch", "-q", "x")
+
+    def test_clean_keeps_a_branch_git_refuses_to_delete_and_sweeps_the_rest(self) -> None:
+        self.two_closed_with_x_checked_out()
+        cleaned = self.wt("clean", "--yes", check=False)
+        self.assertFalse(self.has_branch("y"))
+        self.assertTrue(self.has_branch("x"))
+        self.assertIn("kept x", cleaned.stderr)
+        self.assertIn("checked out", cleaned.stderr)
+        self.assertNotEqual(cleaned.returncode, 0)
+
+    def test_clean_listing_names_a_checked_out_branch_as_kept(self) -> None:
+        self.two_closed_with_x_checked_out()
+        listed = self.wt("clean", "--dry-run")
+        self.assertIn("kept x", listed.stderr)
+        self.assertNotIn("would delete x", listed.stderr)
+        self.assertIn("would delete y", listed.stderr)
+        self.assertTrue(self.has_branch("y"))
+
     def test_close_deletes_a_branch_with_no_commits(self) -> None:
         self.new("empty")
         self.wt("close", "empty")
@@ -583,9 +660,12 @@ class Local(Base):
         self.feature("closing")
         closed = self.wt("close", "closing", check=False)
         self.assertEqual(closed.returncode, 0, closed.stderr)
-        # The stale registration on a landed branch is repaired, and the close reports it.
+        self.assertTrue(self.has_branch("gone"))
+        # The stale registration on a landed branch is repaired by the sweep, which reports it.
+        cleaned = self.wt("clean", "--yes", check=False)
+        self.assertEqual(cleaned.returncode, 0, cleaned.stderr)
         self.assertFalse(self.has_branch("gone"))
-        self.assertIn("deleted gone", closed.stderr)
+        self.assertIn("deleted gone", cleaned.stderr)
 
     def test_new_names_the_unlock_command_for_a_locked_registration(self) -> None:
         gone = self.new("gone")
@@ -603,8 +683,10 @@ class Local(Base):
         self.feature("closing")
         closed = self.wt("close", "closing", check=False)
         self.assertEqual(closed.returncode, 0, closed.stderr)
+        cleaned = self.wt("clean", "--yes", check=False)
+        self.assertEqual(cleaned.returncode, 0, cleaned.stderr)
         self.assertTrue(self.has_branch("gone"))
-        self.assertIn("worktree unlock", closed.stderr)
+        self.assertIn("worktree unlock", cleaned.stderr)
 
     def test_drop_keeps_a_branch_a_locked_registration_claims(self) -> None:
         gone = self.new("gone")
@@ -1102,6 +1184,8 @@ class GitHub(Base):
         self.set_state("merged.json", [["proposal", self.sha("proposal")]])
         self.new("other")
         self.wt("close", "other")
+        self.assertTrue(self.has_branch("proposal"))
+        self.wt("clean", "--yes")
         self.assertFalse(self.has_branch("proposal"))
         self.assertEqual(self.wt("list", "--name").stdout.split(), [])
 
@@ -1111,6 +1195,7 @@ class GitHub(Base):
         self.set_state("merged.json", [["reused", "0" * 40]])
         self.new("other")
         self.wt("close", "other")
+        self.wt("clean", "--yes")
         self.assertTrue(self.has_branch("reused"))
 
     def test_draft_opens_a_draft(self) -> None:

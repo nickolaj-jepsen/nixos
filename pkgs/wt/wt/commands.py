@@ -13,7 +13,7 @@ from typing import NoReturn, Optional
 
 from .gh import has_origin, pr_merged, stack_layers
 from .git import ProbeError, die, git, git_ok, info, inspect, is_within, normpath, probe, run
-from .repo import Located, Repo, RepoLock, current_repo, repos_under_root, stale_worktrees
+from .repo import Located, Repo, RepoLock, current_repo, registered_worktrees, repos_under_root, stale_worktrees
 from .worktrees import (
     WIP_TRAILER,
     Entry,
@@ -362,6 +362,25 @@ def _finished(repo: Repo, branch: str) -> Optional[str]:
     return None
 
 
+def _checked_out(repo: Repo, branch: str) -> Optional[str]:
+    """Where `branch` is checked out, as a reason git would refuse to delete it; None when nowhere."""
+    for item in registered_worktrees(repo.common):
+        if item["branch"] == branch and os.path.isdir(item["path"]):
+            return f"it is checked out at {item['path']}"
+    return None
+
+
+def _locked(repo: Repo, branch: str) -> Optional[str]:
+    """Why git would refuse to delete `branch` when a locked registration claims it."""
+    for item in stale_worktrees(repo.common):
+        if item["branch"] == branch and item["locked"]:
+            return (
+                f"a locked registration at {item['path']} claims it; git -C '{repo.main}' worktree "
+                f"unlock '{item['path']}' && git -C '{repo.main}' worktree prune"
+            )
+    return None
+
+
 def _free_branch(repo: Repo, branch: str) -> Optional[str]:
     """Prune stale registrations still claiming `branch`, which `git branch -d` refuses past.
 
@@ -369,29 +388,53 @@ def _free_branch(repo: Repo, branch: str) -> Optional[str]:
     lost, while a stale registration with no branch is the only name its commit has. Returns why the
     branch stays when a locked registration claims it, since git refuses to delete past that.
     """
+    blocked = _locked(repo, branch)
+    if blocked:
+        return blocked
     for item in stale_worktrees(repo.common):
-        if item["branch"] != branch:
-            continue
-        if item["locked"]:
-            return (
-                f"a locked registration at {item['path']} claims it; git -C '{repo.main}' worktree "
-                f"unlock '{item['path']}' && git -C '{repo.main}' worktree prune"
-            )
-        prune_registration(repo, item["path"])
+        if item["branch"] == branch:
+            prune_registration(repo, item["path"])
     return None
 
 
-def settle_branches(repo: Repo, name: str, branches: list[str]) -> None:
-    """Delete each of `branches` that is finished; forget `name` once none of its branches is left."""
+def settle_branches(repo: Repo, name: str, branches: list[str], dry_run: bool = False) -> tuple[int, int]:
+    """Delete each of `branches` that is finished; forget `name` once none of its branches is left.
+
+    A branch that cannot be deleted is reported as kept with the reason, and the rest go on. With
+    `dry_run` it only says what it would delete, and changes nothing. Returns how many it would
+    delete (dry run) and how many finished branches it could not delete (acting run).
+    """
+    would = 0
+    failed = 0
     for branch in branches:
         why = _finished(repo, branch)
-        if why:
-            blocked = _free_branch(repo, branch)
+        if not why:
+            continue
+        sha = git(repo.main, "rev-parse", f"refs/heads/{branch}").strip()
+        if dry_run:
+            blocked = _checked_out(repo, branch) or _locked(repo, branch)
             if blocked:
-                info(f"kept {branch}: {blocked}")
+                info(f"kept {branch} at {sha}: {blocked}")
+            else:
+                info(f"would delete {branch} at {sha}: {why}")
+                would += 1
+            continue
+        blocked = _free_branch(repo, branch)
+        if blocked:
+            # A locked registration is a deliberate keep, as `close` has always treated it.
+            info(f"kept {branch} at {sha}: {blocked}")
+            continue
+        blocked = _checked_out(repo, branch)
+        if not blocked:
+            proc = run(["git", "-C", repo.main, "branch", "--quiet", "-D", branch], check=False)
+            if proc.returncode == 0:
+                info(f"deleted {branch} at {sha}: {why}")
                 continue
-            run(["git", "-C", repo.main, "branch", "--quiet", "-D", branch])
-            info(f"deleted {branch}: {why}")
+            blocked = (proc.stderr or proc.stdout).strip() or "git refused"
+        info(f"kept {branch} at {sha}: {blocked}")
+        failed += 1
+    if dry_run:
+        return would, failed
     record = records(repo).get(name)
     remaining = [branch for branch in [record or "", *layers(repo, name)] if branch_exists(repo, branch)]
     if not remaining:
@@ -399,14 +442,23 @@ def settle_branches(repo: Repo, name: str, branches: list[str]) -> None:
     elif record and not branch_exists(repo, record):
         # The head went but other layers stay: reopen on the topmost one left.
         set_record(repo, name, remaining[-1])
+    return would, failed
 
 
-def prune(repo: Repo) -> None:
-    """Delete the branches of closed worktrees that finished since they were closed."""
+def prune(repo: Repo, dry_run: bool = False) -> tuple[int, int]:
+    """Delete the branches of closed worktrees that finished since they were closed.
+
+    Only `wt clean` calls this: `close` and `land` settle the one worktree they were asked about.
+    With `dry_run` it names the branches it would delete and deletes none. Returns how many it
+    would delete and how many it failed to delete (see `settle_branches`).
+    """
     open_names = {entry.name for entry in entries(repo) if entry.open}
-    for name, head in records(repo).items():
+    would = failed = 0
+    for name, head in list(records(repo).items()):
         if name not in open_names:
-            settle_branches(repo, name, [*layers(repo, name), head])
+            more, bad = settle_branches(repo, name, [*layers(repo, name), head], dry_run)
+            would, failed = would + more, failed + bad
+    return would, failed
 
 
 def close_entry(repo: Repo, entry: Entry) -> None:
@@ -435,7 +487,6 @@ def close_entry(repo: Repo, entry: Entry) -> None:
                  f"'wt new {entry.name}' reopens it")
         except ProbeError:
             info(f"{entry.branch} is kept; 'wt new {entry.name}' reopens it")
-    prune(repo)
 
 
 def cmd_close(args: argparse.Namespace) -> None:
