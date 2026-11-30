@@ -63,10 +63,11 @@ in {
       inherit lib;
       colors = config.fireproof.theme.colors;
     }));
-    # The frame around the prompt is the `chrome` app from the agents input, and this
-    # file is what it reads for the part that is this machine's: the theme above is
-    # pi's, and the spending policy is here.
-    chromeConfig = pkgs.writeText "pi-chrome.json" (builtins.toJSON (import ./_chrome.nix));
+    # The line under the editor is the `footer` app from the agents input, and this file is
+    # what it reads for the part that is this machine's: the theme above is pi's, and the
+    # spending policy is here. The frame around the prompt stays `chrome`'s, and reads no
+    # configuration file: it takes the readings from this row when both are installed.
+    footerConfig = pkgs.writeText "pi-footer.json" (builtins.toJSON (import ./_footer.nix));
     localModels = (import ../_llm-models.nix).${toString config.fireproof.dev.llm.vramGiB};
     localMaxTokens = 8192;
     thirdPartyPackages = piPackages.packageNames;
@@ -140,7 +141,7 @@ in {
     env =
       {
         PI_SKIP_VERSION_CHECK = "1";
-        PI_CHROME_CONFIG = "${chromeConfig}";
+        PI_FOOTER_CONFIG = "${footerConfig}";
         # A path, so the key stays out of every tool's and MCP server's environment.
         PI_EXA_KEY_FILE = config.age.secrets.exa-api-key.path;
         PI_SPELLFIX_HUNSPELL = lib.getExe spellChecker;
