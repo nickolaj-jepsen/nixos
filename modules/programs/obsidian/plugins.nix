@@ -179,6 +179,8 @@
           settings = {
             # Otherwise the plugin "migrates" these key-based rule configs on load.
             settingsConvertedToConfigKeyValues = true;
+            # Since 1.35 list settings are arrays; a newline-joined string crashes the rule ("….filter is not a function") and hangs renames.
+            textAreaSettingsConvertedToListItemSettings = true;
             lintOnSave = true;
             displayChanged = false;
             foldersToIgnore = ["Templates" "Attachments"];
@@ -195,7 +197,7 @@
               };
               yaml-key-sort = {
                 enabled = true;
-                yaml-key-priority-sort-order = lib.concatStringsSep "\n" (import ./_key-order.nix);
+                yaml-key-priority-sort-order = import ./_key-order.nix;
                 priority-keys-at-start-of-yaml = true;
                 yaml-sort-order-for-other-keys = "None";
               };
