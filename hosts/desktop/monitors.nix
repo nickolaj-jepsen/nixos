@@ -1,8 +1,8 @@
 {
   shared.fireproof.monitors = [
+    # Left: Gigabyte M27Q.
     {
-      name = "DP-3";
-      primary = true;
+      name = "DP-2";
       resolution = {
         width = 2560;
         height = 1440;
@@ -10,32 +10,35 @@
       refreshRateNiri = 170.001;
       vrr = true;
       position = {
-        x = 1920;
+        x = 0;
         y = 0;
       };
     }
+    # Center: Gigabyte GO27Q24A.
     {
-      name = "DP-2";
+      name = "DP-3";
+      primary = true;
       resolution = {
         width = 2560;
         height = 1440;
       };
-      refreshRateNiri = 165.000;
+      refreshRateNiri = 239.970;
       vrr = true;
       position = {
-        x = 4480;
+        x = 2560;
         y = 0;
       };
     }
+    # Right: Acer XB271HU. Its HDMI input tops out at 60 Hz for 1440p.
     {
       name = "HDMI-A-1";
       resolution = {
-        width = 1920;
-        height = 1080;
+        width = 2560;
+        height = 1440;
       };
-      refreshRateNiri = 60.000;
+      refreshRateNiri = 59.951;
       position = {
-        x = 0;
+        x = 5120;
         y = 0;
       };
     }
