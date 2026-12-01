@@ -61,6 +61,7 @@
 
     # The kernel, Plymouth and niri then agree on each mode, so niri's first commit needs no
     # blanking modeset; DRM only matches a whole-number refresh. A disabled output stays dark.
+    # `:d` forces the connector off in DRM, so it reads "disconnected" whatever is plugged in, until a reboot drops it.
     videoParam = m:
       if !m.enable
       then "video=${m.name}:d"

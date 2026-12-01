@@ -2,7 +2,7 @@
   shared.fireproof.monitors = [
     # Left: Gigabyte M27Q.
     {
-      name = "DP-2";
+      name = "DP-1";
       resolution = {
         width = 2560;
         height = 1440;
@@ -29,14 +29,15 @@
         y = 0;
       };
     }
-    # Right: Acer XB271HU. Its HDMI input tops out at 60 Hz for 1440p.
+    # Right: Acer XB271HU.
     {
-      name = "HDMI-A-1";
+      name = "DP-2";
       resolution = {
         width = 2560;
         height = 1440;
       };
-      refreshRateNiri = 59.951;
+      refreshRateNiri = 165.000;
+      vrr = true;
       position = {
         x = 5120;
         y = 0;
