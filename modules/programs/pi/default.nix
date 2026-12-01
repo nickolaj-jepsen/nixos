@@ -55,6 +55,7 @@ in {
     ...
   }: let
     phoenix = import ../_phoenix-client.nix {inherit config;};
+    agentScope = import ../_agent-scope.nix {inherit pkgs lib;};
     phoenixTelemetry = "${piPackages}/node_modules/@amaster.ai/pi-telemetry/dist/index.js";
     pi = pkgs.pi-coding-agent;
     piPackages = pkgs.pi-packages;
@@ -270,6 +271,7 @@ in {
           ${lib.getExe updates.helper} || echo "agents updates: could not apply the published paths" >&2
           ${lib.getExe updates.cli} check >&2 || true
         ''}
+        ${agentScope name}
         exec ${lib.getExe pi} "$@"
       '';
     # The personal profile loads telemetry from core/. Its pi-agents event bridge

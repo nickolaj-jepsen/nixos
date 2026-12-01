@@ -11,6 +11,7 @@
     hmLib = config.lib;
     homeDir = config.home.homeDirectory;
     phoenix = import ../_phoenix-client.nix {inherit config;};
+    agentScope = import ../_agent-scope.nix {inherit pkgs lib;};
 
     # This machine's words for the `footer` mod's row: the profile badge and the plan's warnings,
     # one document per profile (`_footer.nix`). Claude Code draws that row itself now — the native
@@ -216,6 +217,7 @@
         project = "claude-code";
         profileCheck = ''[ -z "''${CLAUDE_CONFIG_DIR:-}" ]'';
       }}
+      ${agentScope "claude"}
       exec -a "$0" ${ccfg.finalPackage}/bin/claude "''${settings_args[@]}" "''${tracing_args[@]}" "$@"
     '';
 
@@ -249,6 +251,7 @@
           project = "claude-work";
           profileCheck = ''[ "$CLAUDE_CONFIG_DIR" = "$HOME/.claude-work" ]'';
         }}
+        ${agentScope "claude-work"}
         exec ${ccfg.finalPackage}/bin/claude "''${settings_args[@]}" ${lib.escapeShellArgs workMcpArgs} "''${tracing_args[@]}" "$@"
       '';
     };
