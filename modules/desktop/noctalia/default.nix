@@ -30,6 +30,8 @@
             polkit_agent = true;
             # Apps run as app-<desktop-id>@<uuid>.service, outliving a shell restart on switch.
             launch_apps_as_systemd_services = true;
+            # Its palette and wallpaper picks would land in the state file and outrank this config.
+            setup_wizard_enabled = false;
           };
 
           # Feeds weather and night light's sunrise/sunset schedule.

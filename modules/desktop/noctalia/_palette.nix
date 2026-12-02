@@ -23,6 +23,35 @@ in rec {
     on_hover = hex "whiteAlt";
   };
 
+  # Required, though the docs call it optional: without it the shell rejects the whole palette
+  # ("not found or invalid") and falls back to its builtin one.
+  terminal = let
+    ansi = suffix: {
+      black = hex "black";
+      red = hex "red${suffix}";
+      green = hex "green${suffix}";
+      yellow = hex "yellow${suffix}";
+      blue = hex "blue${suffix}";
+      magenta = hex "magenta${suffix}";
+      cyan = hex "cyan${suffix}";
+      white = hex "fgAlt";
+    };
+  in {
+    background = hex "bg";
+    foreground = hex "fg";
+    cursor = hex "fg";
+    cursor_text = hex "bg";
+    selection_bg = hex "ui";
+    selection_fg = hex "fg";
+    normal = ansi "Alt";
+    bright =
+      ansi ""
+      // {
+        black = hex "muted";
+        white = hex "whiteAlt";
+      };
+  };
+
   greeter =
     removeAttrs shell ["surface_container" "outline_variant"]
     // {

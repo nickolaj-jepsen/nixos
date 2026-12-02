@@ -12,7 +12,7 @@
         # Dark only: without a light variant the shell uses this one for both modes.
         customPalettes.fireproof = {
           version = 2;
-          dark = palette.shell;
+          dark = palette.shell // {inherit (palette) terminal;};
         };
         settings.theme = {
           mode = "dark";
