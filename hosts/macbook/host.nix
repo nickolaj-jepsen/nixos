@@ -22,18 +22,29 @@
   };
 
   darwin.system.stateVersion = 7;
-  homeManager = {lib, ...}: {
+  homeManager = {lib, ...}: let
+    # bastion.ao's public IP doesn't answer SSH from here, so reach each box
+    # straight over the work tailnet. The alias keeps the known_hosts entry of
+    # the address the shared config uses (same host key).
+    viaTailnet = device: alias: {
+      HostName = lib.mkForce "${device}.tailb0b287.ts.net";
+      HostKeyAlias = alias;
+      ProxyJump = lib.mkForce null;
+    };
+  in {
     home.stateVersion = "24.11";
     # Real app copies Spotlight indexes (vscode); the default only from stateVersion 25.11.
     targets.darwin.copyApps.enable = true;
     targets.darwin.linkApps.enable = false;
 
-    # bastion.ao's public IP doesn't answer SSH from here; reach dev-01 straight
-    # over the work tailnet. The alias reuses the known_hosts entry (same host key).
-    programs.ssh.settings."dev.ao" = {
-      HostName = lib.mkForce "dev-01.tailb0b287.ts.net";
-      HostKeyAlias = "192.168.2.28";
-      ProxyJump = lib.mkForce null;
+    programs.ssh.settings = {
+      "dev.ao" = viaTailnet "dev-01" "192.168.2.28";
+      "flex.ao" = viaTailnet "flex-app-v01" "192.168.2.5";
+      "staging.ao" = viaTailnet "staging-v01" "172.16.2.102";
+      # The tailnet device named "bastion" is scw.ao, not bastion.ao.
+      "scw.ao" = viaTailnet "bastion" "51.15.81.1";
+      # ClickHouse only takes SSH from allowlisted IPs; scw.ao is one.
+      "clickhouse.ao".ProxyJump = "scw.ao";
     };
   };
 }
