@@ -49,7 +49,8 @@
     esac
 
     export PYTHONPATH="$root''${PYTHONPATH:+:$PYTHONPATH}"
-    exec ${lib.getExe python3} -c "from hooks.handlers import $handler; $handler()"
+    # -P keeps the session's cwd off sys.path: a project's own core/ or hooks/ would shadow the plugin's.
+    exec ${lib.getExe python3} -P -c "from hooks.handlers import $handler; $handler()"
   '';
 in
   runCommand "claude-code-tracing-${lib.substring 0 7 rev}" {} ''
