@@ -95,7 +95,7 @@
         enable = true;
         theme = "fireproof";
         themePackages = [theme];
-        font = "${font.package}/share/fonts/truetype/NerdFonts/Hack/HackNerdFontMono-Regular.ttf";
+        font = font.regularFile;
       };
       boot.initrd.systemd.storePaths = [sprites];
 

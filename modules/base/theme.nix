@@ -1,6 +1,7 @@
 # Flexoki-inspired (https://stephango.com/flexoki); emitted to both classes so HM can read colors without an osConfig bridge.
 let
   themeOptions = {
+    config,
     lib,
     pkgs,
     ...
@@ -51,19 +52,27 @@ let
     options.fireproof.theme.font = {
       package = lib.mkOption {
         type = lib.types.package;
-        default = pkgs.nerd-fonts.hack;
-        defaultText = lib.literalExpression "pkgs.nerd-fonts.hack";
+        default = pkgs.openmono-nerd;
+        defaultText = lib.literalExpression "pkgs.openmono-nerd";
         description = "Font package providing `family` and `monoFamily`";
       };
       family = lib.mkOption {
         type = lib.types.str;
-        default = "Hack Nerd Font";
+        default = "OpenMono Nerd";
         description = "Font family for terminals and editors";
       };
       monoFamily = lib.mkOption {
         type = lib.types.str;
-        default = "Hack Nerd Font Mono";
-        description = "Strictly monospaced variant of `family`, for UIs that need fixed-width glyphs";
+        # OpenMono Nerd already gives icons and text the same cell width.
+        default = config.fireproof.theme.font.family;
+        defaultText = lib.literalExpression "config.fireproof.theme.font.family";
+        description = "Fixed-width font family for UIs that need single-cell glyphs";
+      };
+      regularFile = lib.mkOption {
+        type = lib.types.path;
+        default = "${config.fireproof.theme.font.package}/share/fonts/truetype/OpenMonoNerd-Regular.ttf";
+        defaultText = lib.literalExpression ''"''${config.fireproof.theme.font.package}/share/fonts/truetype/OpenMonoNerd-Regular.ttf"'';
+        description = "Regular face of `monoFamily` for consumers that need a font file rather than a family name";
       };
     };
   };
