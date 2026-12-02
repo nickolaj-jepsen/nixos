@@ -21,10 +21,14 @@
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
       programs.noctalia.settings = {
         bar.main = {
-          start = ["launcher" "clock" "workspaces" "dynamic-workspaces" "taskbar"];
+          start =
+            ["launcher" "clock" "workspaces"]
+            # Hides itself outside an umbriel session.
+            ++ lib.optional config.fireproof.desktop.umbriel.enable "umbriel-layout"
+            ++ ["dynamic-workspaces" "taskbar"];
           center = ["active_window"];
           end =
-            ["media" "tray" "cpu" "ram" "swap" "disk" "control-center"]
+            ["media" "recorder" "tray" "herdr" "obsidian" "cpu" "ram" "swap" "disk" "control-center"]
             ++ lib.optional config.fireproof.hardware.battery "battery"
             ++ ["notifications"];
           monitor =
@@ -45,6 +49,14 @@
               middle = "exec niri-dynamic-workspaces move-window";
               right = "exec niri-dynamic-workspaces delete";
             };
+          };
+
+          # Plugin widgets, enabled in plugins.nix.
+          recorder.type = "noctalia/screen_recorder:recorder";
+          herdr.type = "hy4ri/herdr:bar";
+          obsidian.type = "davemhammer/obsidian:status";
+          umbriel-layout = lib.mkIf config.fireproof.desktop.umbriel.enable {
+            type = "noctalia/umbriel-companion:bar";
           };
 
           # The flat strip can't group by app; one workspace group with one tile per app can.
