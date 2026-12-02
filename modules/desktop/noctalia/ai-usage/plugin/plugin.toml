@@ -1,0 +1,68 @@
+# Agent subscription quota windows from `ai-usage --json`: pace rings on the bar, every
+# window with its projection in a panel. One service fetches for every bar and the panel.
+
+id = "fireproof/ai-usage"
+name = "AI Usage"
+version = "2.0.0"
+# ui.ring is level 55; onResume is 48.
+plugin_api = 55
+author = "fireproof"
+license = "MIT"
+icon = "gauge"
+description = "Agent subscription quota windows from ai-usage, as pace-colored rings."
+dependencies = ["ai-usage"]
+
+[[setting]]
+key = "command"
+type = "string"
+label_key = "settings.command.label"
+description_key = "settings.command.description"
+default = "ai-usage"
+
+[[setting]]
+key = "refresh_seconds"
+type = "int"
+label_key = "settings.refresh_seconds.label"
+description_key = "settings.refresh_seconds.description"
+default = 60
+min = 30
+max = 3600
+
+[[setting]]
+key = "hidden_providers"
+type = "string_list"
+label_key = "settings.hidden_providers.label"
+description_key = "settings.hidden_providers.description"
+default = []
+
+[[setting]]
+key = "over_pace_color"
+type = "color"
+label_key = "settings.over_pace_color.label"
+description_key = "settings.over_pace_color.description"
+default = "#D0A215"
+
+[[setting]]
+key = "notify_exhausted"
+type = "bool"
+label_key = "settings.notify_exhausted.label"
+description_key = "settings.notify_exhausted.description"
+default = true
+
+[[service]]
+id = "fetch"
+entry = "service.luau"
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 500
+height = "content"
+max_height = 760
+placement = "floating"
+position = "auto"
+open_near_click = true

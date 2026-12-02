@@ -1,0 +1,12 @@
+{
+  "settings.command.label": "Command",
+  "settings.command.description": "The ai-usage executable; it is run with --json.",
+  "settings.refresh_seconds.label": "Refresh seconds",
+  "settings.refresh_seconds.description": "How often to ask ai-usage, which has its own cache in front of the providers.",
+  "settings.hidden_providers.label": "Providers kept off the bar",
+  "settings.hidden_providers.description": "Provider ids from ai-usage's config. The panel still lists them.",
+  "settings.over_pace_color.label": "Over-pace color",
+  "settings.over_pace_color.description": "Windows projected to run out before they reset.",
+  "settings.notify_exhausted.label": "Notify when a limit is reached",
+  "settings.notify_exhausted.description": "A notification when a window reaches 100%, with when it resets."
+}

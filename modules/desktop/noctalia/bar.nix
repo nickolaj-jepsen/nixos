@@ -58,7 +58,9 @@
             ++ ["dynamic-workspaces" "taskbar"];
           center = ["active_window"];
           end =
-            ["media" "recorder" "tray" "herdr" "obsidian" "cpu" "group:memory" "disk" "group:status"]
+            ["media" "recorder" "tray" "herdr" "obsidian"]
+            ++ lib.optional config.fireproof.dev.ai-usage.enable "ai-usage"
+            ++ ["cpu" "group:memory" "disk" "group:status"]
             ++ lib.optional config.fireproof.hardware.battery "battery"
             ++ ["notifications"];
           capsule_group = [
