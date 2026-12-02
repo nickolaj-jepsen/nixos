@@ -244,10 +244,6 @@
                 default_scrolling_extent_px = 864;
               }
               {
-                match.app_id = "^org\\.gnome\\.NautilusPreviewer$";
-                default_floating = true;
-              }
-              {
                 match.app_id = ["^steam_app_" "^gamescope$" "^mpv$"];
                 vrr = "always";
               }

@@ -507,6 +507,26 @@
         "type": "github"
       }
     },
+    "luciole": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796235722,
+        "narHash": "sha256-PBuPriCqW9yJuVDArSZozBZMG6BB4bYwKaae+rQdsTA=",
+        "owner": "noctalia-dev",
+        "repo": "luciole",
+        "rev": "aadff3072e7e63262ce91ee3b6fd47d19c6f616d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "luciole",
+        "type": "github"
+      }
+    },
     "mnw": {
       "locked": {
         "lastModified": 1784154424,
@@ -914,6 +934,7 @@
         "homebrew-cask": "homebrew-cask",
         "homebrew-core": "homebrew-core",
         "import-tree": "import-tree",
+        "luciole": "luciole",
         "niri": "niri",
         "niri-dynamic-workspaces": "niri-dynamic-workspaces",
         "nix-darwin": "nix-darwin",

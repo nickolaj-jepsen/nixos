@@ -2,21 +2,14 @@
   flake.modules.nixos.gtk = {
     config,
     lib,
-    pkgs,
     ...
   }: {
     config = lib.mkIf config.fireproof.desktop.enable {
-      environment.systemPackages = [pkgs.nautilus];
-
-      services.gvfs.enable = true;
       programs = {
         dconf.enable = true;
-        nautilus-open-any-terminal.enable = true;
         seahorse.enable = true;
         evince.enable = true;
       };
-
-      services.gnome.sushi.enable = true;
     };
   };
   flake.modules.homeManager.gtk = {

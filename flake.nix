@@ -100,6 +100,9 @@
     umbriel.inputs.nixpkgs.follows = "nixpkgs";
     umbriel.inputs.xdg-desktop-portal-umbriel.inputs.nixpkgs.follows = "nixpkgs";
 
+    luciole.url = "github:noctalia-dev/luciole";
+    luciole.inputs.nixpkgs.follows = "nixpkgs";
+
     dank-material-shell.url = "github:AvengeMedia/DankMaterialShell";
     dank-material-shell.inputs.nixpkgs.follows = "nixpkgs";
     dms-plugin-registry.url = "github:AvengeMedia/dms-plugin-registry";

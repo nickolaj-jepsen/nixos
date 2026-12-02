@@ -29,8 +29,7 @@
     assoc = app: types: lib.genAttrs types (_: app);
 
     browser = "firefox.desktop";
-    # Sushi's quick preview; Loupe is still under "Open With".
-    image = "sushi.desktop";
+    image = "org.gnome.Loupe.desktop";
     media = "io.github.celluloid_player.Celluloid.desktop";
     # Zed only exists with dev; text/plain is the fallback for every unlisted text type.
     text =
@@ -43,31 +42,8 @@
       vscode = "code.desktop";
     };
     code = editors.${config.fireproof.desktop.editor};
+    # Luciole browses archives in-app but its CLI takes directory paths, not archive files.
     archiver = "org.gnome.FileRoller.desktop";
-
-    # Mounts a zip or tar through gvfs's archive backend and opens it in Nautilus as a folder;
-    # gvfs wants the file URI escaped twice. 7z and rar fail its seek, so they stay on File Roller.
-    browseArchive = pkgs.writeShellApplication {
-      name = "browse-archive";
-      runtimeInputs = [pkgs.glib pkgs.jq pkgs.nautilus];
-      text = ''
-        uri=$(gio info -a standard::name "$1" | sed -n 's/^uri: //p')
-        location="archive://$(jq -rn --arg u "$uri" '$u | @uri | @uri')/"
-        gio mount "$location" 2>/dev/null || true
-        exec nautilus --new-window "$location"
-      '';
-    };
-    browsable = [
-      "application/zip"
-      "application/x-zip"
-      "application/x-zip-compressed"
-      "application/x-tar"
-      "application/x-gtar"
-      "application/x-compressed-tar"
-      "application/x-bzip2-compressed-tar"
-      "application/x-xz-compressed-tar"
-      "application/x-zstd-compressed-tar"
-    ];
   in {
     # The same choice for the folder menu in pi's parent extension, which reads it from
     # the session's environment; not gated on Linux, so a Mac's menu follows it too.
@@ -77,21 +53,6 @@
         home.sessionVariables.FIREPROOF_EDITOR = config.fireproof.desktop.editor;
       })
       (lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
-        xdg.desktopEntries.sushi = {
-          name = "Quick Preview";
-          exec = "${lib.getExe' pkgs.sushi "sushi"} %f";
-          icon = "org.gnome.NautilusPreviewer";
-          noDisplay = true;
-        };
-
-        xdg.desktopEntries.browse-archive = {
-          name = "Browse Archive";
-          exec = "${lib.getExe browseArchive} %u";
-          icon = "package-x-generic";
-          mimeType = browsable;
-          noDisplay = true;
-        };
-
         xdg.mimeApps = {
           enable = true;
           defaultApplications = lib.mkMerge [
@@ -173,9 +134,17 @@
               "application/x-shellscript"
               "application/javascript"
             ]))
-            {"inode/directory" = "org.gnome.Nautilus.desktop";}
-            (assoc "browse-archive.desktop" browsable)
+            {"inode/directory" = "dev.noctalia.luciole.desktop";}
             (assoc archiver [
+              "application/zip"
+              "application/x-zip"
+              "application/x-zip-compressed"
+              "application/x-tar"
+              "application/x-gtar"
+              "application/x-compressed-tar"
+              "application/x-bzip2-compressed-tar"
+              "application/x-xz-compressed-tar"
+              "application/x-zstd-compressed-tar"
               "application/gzip"
               "application/x-7z-compressed"
               "application/x-rar"

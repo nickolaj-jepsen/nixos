@@ -25,7 +25,7 @@
       services.logind.settings.Login.HandlePowerKey = "suspend";
       # niri's choices beside umbriel's own portal (capture, global shortcuts).
       xdg.portal.config.umbriel = {
-        "org.freedesktop.impl.portal.FileChooser" = "gnome";
+        "org.freedesktop.impl.portal.FileChooser" = ["luciole" "gtk"];
         "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
       };
     };

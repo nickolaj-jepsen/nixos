@@ -88,7 +88,7 @@
 
           "browser.quitShortcut.disabled" = true;
 
-          # Open file dialogs through the portal (Nautilus's picker on niri) instead of in-process GTK3
+          # Open file dialogs through the desktop's file chooser portal instead of in-process GTK3
           "widget.use-xdg-desktop-portal.file-picker" = 1;
 
           # Enable userChrome.css
