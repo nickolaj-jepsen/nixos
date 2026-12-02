@@ -6,6 +6,7 @@
     ...
   }: let
     inherit (config.fireproof) monitors;
+    c = config.fireproof.theme.colors;
     primaryX = (fpLib.primaryMonitor monitors).position.x or 0;
 
     # Secondary monitors keep only the workspace switcher, on the edge facing the primary.
@@ -81,11 +82,14 @@
 
           clock.format = "{:%H:%M  ·  %Y-%m-%d}";
 
-          # The active workspace as an accent pill and the rest as small muted ones, unlabeled.
+          # DMS's switcher: unlabeled pills, the active one wide in the accent, the others shorter
+          # in the foreground at 30% (#5D5C59 on the pill), empty ones fainter still.
           workspaces = {
             show_labels = false;
-            occupied_color = "on_surface_variant";
-            empty_color = "outline_variant";
+            pill_scale = 0.9;
+            inactive_pill_size = 1.4;
+            occupied_color = "#${c.fg}4D";
+            empty_color = "#${c.fg}26";
           };
 
           # niri-dynamic-workspaces' three verbs on one button.

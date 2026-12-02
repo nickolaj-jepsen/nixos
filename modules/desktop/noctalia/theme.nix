@@ -24,11 +24,12 @@
           };
 
           # The DMS look this replaced: 8 px corners, popouts that float beside the bar button,
-          # translucent over a blur, with no outline fighting the near-black palette.
+          # lightly translucent, with no outline fighting the near-black palette.
           shell = {
             corner_radius_scale = 0.67;
             panel = {
-              transparency_mode = "glass";
+              # glass let windows behind read through the panel; soft keeps it a tint.
+              transparency_mode = "soft";
               borders = false;
               control_center_placement = "floating";
               control_center_position = "top_right";

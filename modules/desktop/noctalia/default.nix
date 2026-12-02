@@ -32,11 +32,6 @@
             launch_apps_as_systemd_services = true;
             # Its palette and wallpaper picks would land in the state file and outrank this config.
             setup_wizard_enabled = false;
-            # Spotlight-style, as DMS's launcher was: a search field over a short result list.
-            launcher = {
-              layout = "simple";
-              categories = false;
-            };
           };
 
           # Feeds weather and night light's sunrise/sunset schedule.
