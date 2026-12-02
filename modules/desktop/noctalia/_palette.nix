@@ -6,7 +6,8 @@ in rec {
   shell = {
     primary = hex "accent";
     on_primary = hex "whiteAlt";
-    secondary = hex "magenta";
+    # The accent again: Noctalia draws focus rings and selections in secondary, DMS in the accent.
+    secondary = hex "accent";
     on_secondary = hex "whiteAlt";
     tertiary = hex "cyan";
     on_tertiary = hex "black";

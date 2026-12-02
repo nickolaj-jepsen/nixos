@@ -17,10 +17,39 @@
       center = [];
       end = lib.optional leftOfPrimary "workspaces";
     };
+
+    # Several widgets in one pill, as DMS drew its status icons and memory rings.
+    group = id: members: {
+      inherit id members;
+      radius = 7;
+      padding = 8;
+      widget_spacing = 10;
+    };
+
+    sysmon = stat: extra: {type = "sysmon";} // {inherit stat;} // extra;
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
       programs.noctalia.settings = {
+        # DMS's bar: no background of its own, just separate surface_container pills 4 px apart and
+        # 4 px from the screen edges, all with the same 7 px corners.
         bar.main = {
+          thickness = 34;
+          background_opacity = 0.0;
+          shadow = false;
+          compositor_blur = false;
+          margin_ends = 0;
+          margin_edge = 0;
+          radius = 0;
+          padding = 4;
+          widget_spacing = 4;
+          font_weight = 400;
+          font_scale = 0.92;
+          capsule = true;
+          capsule_fill = "surface_container";
+          capsule_radius = 7.0;
+          capsule_padding = 8;
+          capsule_thickness = 0.78;
+
           start =
             ["launcher" "clock" "workspaces"]
             # Hides itself outside an umbriel session.
@@ -28,16 +57,36 @@
             ++ ["dynamic-workspaces" "taskbar"];
           center = ["active_window"];
           end =
-            ["media" "recorder" "tray" "herdr" "obsidian" "cpu" "ram" "swap" "disk" "control-center"]
+            ["media" "recorder" "tray" "herdr" "obsidian" "cpu" "group:memory" "disk" "group:status"]
             ++ lib.optional config.fireproof.hardware.battery "battery"
             ++ ["notifications"];
+          capsule_group = [
+            # RAM and swap side by side: a zram near 100% is when the desktop starts to thrash.
+            (group "memory" ["ram" "swap"])
+            # DMS's control center button: each icon opens its own control center tab.
+            (group "status" ["network" "bluetooth" "volume"])
+          ];
+
           monitor =
             lib.listToAttrs (map (m: lib.nameValuePair m.name (secondaryOverride m))
               (fpLib.secondaryMonitors monitors));
         };
 
         widget = {
-          clock.format = "{:%H:%M  %Y-%m-%d}";
+          # DMS's launcher button showed the OS logo.
+          launcher = {
+            custom_image = "${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake-white.svg";
+            custom_image_colorize = true;
+          };
+
+          clock.format = "{:%H:%M  ·  %Y-%m-%d}";
+
+          # The active workspace as an accent pill and the rest as small muted ones, unlabeled.
+          workspaces = {
+            show_labels = false;
+            occupied_color = "on_surface_variant";
+            empty_color = "outline_variant";
+          };
 
           # niri-dynamic-workspaces' three verbs on one button.
           dynamic-workspaces = {
@@ -66,31 +115,31 @@
             workspace_group_content = "icons";
             group_single_icon_per_app = true;
             show_workspace_label = false;
-            workspace_group_capsule = false;
+            # The pill comes from the workspace group, which goes with the last window; the
+            # widget's own capsule would stay behind empty.
+            capsule = false;
+            hide_empty_workspaces = true;
+            workspace_group_active_border_color = "surface_container";
+            workspace_group_inactive_border_color = "surface_container";
           };
 
           active_window.display = "text_only";
+          media.hide_when_no_media = true;
 
-          cpu = {
-            type = "sysmon";
-            stat = "cpu_usage";
-            visualization = "graph";
-          };
-          # RAM and swap side by side: a zram near 100% is when the desktop starts to thrash.
-          ram = {
-            type = "sysmon";
-            stat = "ram_pct";
-          };
-          swap = {
-            type = "sysmon";
-            stat = "swap_pct";
-          };
-          disk = {
-            type = "sysmon";
-            stat = "disk_free";
+          cpu = sysmon "cpu_usage" {visualization = "graph";};
+          ram = sysmon "ram_pct" {};
+          swap = sysmon "swap_pct" {};
+          disk = sysmon "disk_free" {
             path = "/";
             visualization = "none";
           };
+
+          # Icons only, the network one in the accent, as DMS's status pill drew them.
+          network = {
+            show_label = false;
+            icon_color = "primary";
+          };
+          volume.show_label = false;
         };
       };
     };

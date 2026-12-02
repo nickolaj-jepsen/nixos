@@ -14,12 +14,31 @@
           version = 2;
           dark = palette.shell // {inherit (palette) terminal;};
         };
-        settings.theme = {
-          mode = "dark";
-          source = "custom";
-          custom_palette = "fireproof";
-          # Writes ~/.config/luciole/colors.toml from the same palette.
-          templates.builtin_ids = ["luciole"];
+        settings = {
+          theme = {
+            mode = "dark";
+            source = "custom";
+            custom_palette = "fireproof";
+            # Writes ~/.config/luciole/colors.toml from the same palette.
+            templates.builtin_ids = ["luciole"];
+          };
+
+          # The DMS look this replaced: 8 px corners, popouts that float beside the bar button,
+          # translucent over a blur, with no outline fighting the near-black palette.
+          shell = {
+            corner_radius_scale = 0.67;
+            panel = {
+              transparency_mode = "glass";
+              borders = false;
+              control_center_placement = "floating";
+              control_center_position = "top_right";
+              open_near_click_control_center = true;
+              session_placement = "floating";
+              session_position = "center";
+            };
+          };
+          notification.border = false;
+          osd.border = false;
         };
       };
     };
