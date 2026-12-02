@@ -6,7 +6,7 @@
   }: {
     config = lib.mkIf config.fireproof.hardware.battery {
       services.upower.enable = true;
-      # Backend for DMS's power-profile switch.
+      # Backend for Noctalia's power-profile switch.
       services.power-profiles-daemon.enable = true;
     };
   };

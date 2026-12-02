@@ -23,7 +23,7 @@
       fonts.enableDefaultPackages = true;
       fonts.packages = [
         config.fireproof.theme.font.package
-        # DMS theme.nix requests "Inter Variable" as the shell UI font; without
+        # noctalia/default.nix requests "Inter Variable" as the shell UI font; without
         # this the whole bar/launcher/control-center silently falls back to
         # DejaVu Sans. The `inter` package registers the "Inter Variable" family.
         pkgs.inter

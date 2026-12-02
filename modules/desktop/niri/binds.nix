@@ -9,107 +9,96 @@
       programs.niri.settings.binds = {
         "XF86AudioRaiseVolume" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "audio" "increment" "3"];
+          action.spawn = ["noctalia" "msg" "volume-up" "3"];
         };
         "XF86AudioLowerVolume" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "audio" "decrement" "3"];
+          action.spawn = ["noctalia" "msg" "volume-down" "3"];
         };
         "XF86AudioMute" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "audio" "mute"];
+          action.spawn = ["noctalia" "msg" "volume-mute"];
         };
         "XF86AudioMicMute" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "audio" "micmute"];
+          action.spawn = ["noctalia" "msg" "mic-mute"];
         };
         "XF86MonBrightnessUp" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "brightness" "increment" "5" ""];
+          action.spawn = ["noctalia" "msg" "brightness-up"];
         };
         "XF86MonBrightnessDown" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "brightness" "decrement" "5" ""];
+          action.spawn = ["noctalia" "msg" "brightness-down"];
         };
         "XF86AudioPlay" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "mpris" "playPause"];
+          action.spawn = ["noctalia" "msg" "media" "toggle"];
         };
         "XF86AudioPause" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "mpris" "playPause"];
+          action.spawn = ["noctalia" "msg" "media" "toggle"];
         };
         "XF86AudioNext" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "mpris" "next"];
+          action.spawn = ["noctalia" "msg" "media" "next"];
         };
         "XF86AudioPrev" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "mpris" "previous"];
+          action.spawn = ["noctalia" "msg" "media" "previous"];
         };
         "XF86AudioStop" = {
           allow-when-locked = true;
-          action.spawn = ["dms" "ipc" "mpris" "stop"];
+          action.spawn = ["noctalia" "msg" "media" "stop"];
         };
-        # A scratch note: zed where there is one, else the DMS notepad.
-        "Mod+N" =
-          if config.fireproof.dev.enable
-          then {
-            action.spawn = ["zed-scratch"];
-            hotkey-overlay.title = "Toggle Scratch Note (zed)";
-          }
-          else {
-            action.spawn = ["dms" "ipc" "notepad" "toggle"];
-            hotkey-overlay.title = "Toggle Notepad";
-          };
+        "Mod+N" = lib.mkIf config.fireproof.dev.enable {
+          action.spawn = ["zed-scratch"];
+          hotkey-overlay.title = "Toggle Scratch Note (zed)";
+        };
         "Mod+Shift+N" = {
-          action.spawn = ["dms" "ipc" "notifications" "toggle"];
+          action.spawn = ["noctalia" "msg" "panel-toggle" "control-center" "notifications"];
           hotkey-overlay.title = "Toggle Notification Center";
         };
         "Mod+V" = {
-          action.spawn = ["dms" "ipc" "clipboard" "toggle"];
+          action.spawn = ["noctalia" "msg" "panel-toggle" "clipboard"];
           hotkey-overlay.title = "Toggle Clipboard Manager";
         };
         "Mod+Space" = {
-          action.spawn = ["dms" "ipc" "spotlight" "toggle"];
+          action.spawn = ["noctalia" "msg" "panel-toggle" "launcher"];
           hotkey-overlay.title = "Toggle Application Launcher";
         };
         "Mod+Semicolon" = {
-          action.spawn = ["dms" "ipc" "spotlight" "toggleQuery" ":"];
+          action.spawn = ["noctalia" "msg" "panel-toggle" "launcher" "/emo "];
           hotkey-overlay.title = "Toggle Emoji Picker";
         };
         "Mod+P" = {
-          action.spawn = ["dms" "ipc" "powermenu" "toggle"];
+          action.spawn = ["noctalia" "msg" "panel-toggle" "session"];
           hotkey-overlay.title = "Toggle Power Menu";
         };
         # Mod+D / Mod+Ctrl+D / Mod+Shift+D are taken by niri-dynamic-workspaces.
         "Mod+B" = {
-          action.spawn = ["dms" "ipc" "dash" "toggle" ""];
-          hotkey-overlay.title = "Toggle Dashboard";
+          action.spawn = ["noctalia" "msg" "panel-toggle" "control-center"];
+          hotkey-overlay.title = "Toggle Control Center";
         };
         "Mod+Shift+Comma" = {
-          action.spawn = ["dms" "ipc" "settings" "focusOrToggle"];
-          hotkey-overlay.title = "Toggle DMS Settings";
-        };
-        "Mod+Shift+Escape" = {
-          action.spawn = ["dms" "ipc" "processlist" "focusOrToggle"];
-          hotkey-overlay.title = "Toggle Process List";
+          action.spawn = ["noctalia" "msg" "settings-toggle"];
+          hotkey-overlay.title = "Toggle Noctalia Settings";
         };
         "Mod+Shift+I" = {
-          action.spawn = ["dms" "ipc" "inhibit" "toggle"];
+          action.spawn = ["noctalia" "msg" "caffeine-toggle"];
           hotkey-overlay.title = "Toggle Keep-Awake (Idle Inhibit)";
         };
         "Mod+Alt+L" = {
-          action.spawn = ["dms" "ipc" "lock" "lock"];
+          action.spawn = ["noctalia" "msg" "session" "lock"];
           hotkey-overlay.title = "Lock Screen";
         };
         "Mod+Ctrl+N" = {
-          action.spawn = ["dms" "ipc" "notifications" "toggleDoNotDisturb"];
+          action.spawn = ["noctalia" "msg" "notification-dnd-toggle"];
           hotkey-overlay.title = "Toggle Do Not Disturb";
         };
         "Mod+Shift+P" = {
-          action.spawn = ["dms" "ipc" "color-picker" "toggle"];
-          hotkey-overlay.title = "Toggle Color Picker";
+          action.spawn = ["noctalia" "msg" "color-pick"];
+          hotkey-overlay.title = "Pick a Color";
         };
 
         "Mod+Left".action.focus-column-or-monitor-left = {};

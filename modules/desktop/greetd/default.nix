@@ -8,90 +8,75 @@
     autologin = pkgs.writers.writePython3Bin "greetd-autologin" {} (builtins.readFile ./autologin.py);
     always = config.fireproof.desktop.autologin.enable;
     greeterOnly = config.fireproof.desktop.alwaysGreeter.enable;
-    c = config.fireproof.theme.colors;
-    user = config.users.users.${config.fireproof.username};
-    dmsGreeter = config.programs.dms-greeter;
+    palette = import ../noctalia/_palette.nix config.fireproof.theme.colors;
+    system = pkgs.stdenv.hostPlatform.system;
+    inherit (inputs.walldye.packages.${system}.default) mkWallpaper;
 
-    # The greeter's own niri: the session's outputs and background, so neither the greeter nor
-    # the handover to the session's niri changes a mode or flashes another colour. Not the
-    # session config itself: its binds would open a terminal as the greeter user.
-    outputKdl = m:
-      if !m.enable
-      then ''
-        output "${m.name}" {
-            off
-        }
-      ''
-      else ''
-        output "${m.name}" {
-            ${lib.optionalString (m.resolution.width != null && m.refreshRateNiri != null)
-          ''mode "${toString m.resolution.width}x${toString m.resolution.height}@${toString m.refreshRateNiri}"''}
-            position x=${toString m.position.x} y=${toString m.position.y}
-            scale ${toString m.scale}
-            transform "${
-          if m.transform == null || m.transform == 0
-          then "normal"
-          else toString (m.transform * 90)
-        }"
-        }
-      '';
-    greeterNiriConfig =
-      pkgs.runCommand "dms-greeter-niri.kdl" {
-        config = ''
-          hotkey-overlay {
-              skip-at-startup
-          }
-          environment {
-              DMS_RUN_GREETER "1"
-          }
-          input {
-              keyboard {
-                  xkb {
-                      layout "eu"
-                  }
-                  numlock
-              }
-          }
-          gestures {
-              hot-corners {
-                  off
-              }
-          }
-          cursor {
-              xcursor-theme "Adwaita"
-              xcursor-size 24
-          }
-          layout {
-              background-color "#${c.bg}"
-          }
-          ${lib.concatMapStringsSep "\n" outputKdl (lib.filter (m: m.name != null) config.fireproof.monitors)}
-        '';
-        passAsFile = ["config"];
-        nativeBuildInputs = [config.programs.niri.package];
-      } ''
-        niri validate -c $configPath
-        cp $configPath $out
-      '';
+    # The session's outputs, so the handover to the session's compositor changes no mode.
+    monitors = lib.filter (m: m.name != null && m.enable) config.fireproof.monitors;
+    perOutput = f: lib.concatMapStringsSep "; " (m: "${m.name}:${f m}") monitors;
+    portrait = m: m.transform != null && lib.mod m.transform 2 == 1;
+    wallpaper = width: height: {
+      path = toString (mkWallpaper {
+        slug = "dither-moon";
+        inherit width height;
+      });
+      fill_mode = "crop";
+    };
 
-    # What programs.dms-greeter would set as default_session.command, which autologin.py
-    # runs only when PAM can't sign in silently.
-    greeter = pkgs.writeShellScript "dms-greeter-session" ''
-      export PATH=$PATH:${lib.makeBinPath [dmsGreeter.compositor.package pkgs.glib]}
-      exec ${lib.getExe dmsGreeter.package} --cache-dir /var/lib/dms-greeter --command niri \
-        -C ${greeterNiriConfig}
-    '';
+    # What the greeter module would set as default_session.command, which autologin.py runs
+    # only when PAM can't sign in silently.
+    greeter = [
+      (lib.getExe' pkgs.coreutils "env")
+      "XDG_DATA_DIRS=${config.services.displayManager.sessionData.desktops}/share"
+      "${config.services.displayManager.noctalia-greeter.package}/bin/noctalia-greeter-session"
+      "--"
+    ];
   in {
-    imports = [inputs.dux-greeter.nixosModules.default];
+    imports = [inputs.noctalia-greeter.nixosModules.default];
 
     config = lib.mkIf config.fireproof.desktop.enable {
-      # Theme, wallpaper and lock-screen layout are copied from the user's DMS config on start.
-      programs.dms-greeter = {
+      services.displayManager.noctalia-greeter = {
         enable = true;
-        compositor = {
-          name = "niri";
-          package = config.programs.niri.package;
+        # Noctalia's appearance sync pushes a wallpaper picked in the GUI without a password.
+        passwordless-sync-users = [config.fireproof.username];
+        settings = {
+          session.default = "niri";
+          user.default = config.fireproof.username;
+          appearance = {
+            # A complete palette here wins over the one the shell syncs.
+            scheme = "Synced";
+            palette = palette.greeter;
+            theme_mode = "dark";
+            font_family = "Inter Variable";
+            wallpaper = wallpaper 3840 2160;
+            wallpapers =
+              lib.listToAttrs (map (m: lib.nameValuePair m.name (wallpaper 2160 3840))
+                (lib.filter portrait monitors));
+          };
+          output =
+            lib.optionalAttrs (monitors != []) {
+              layout = perOutput (m: "${toString m.position.x},${toString m.position.y}");
+              transforms = perOutput (m:
+                if m.transform == null || m.transform == 0
+                then "normal"
+                else toString (m.transform * 90));
+              scales = perOutput (m: toString m.scale);
+            }
+            // lib.optionalAttrs (monitors != [] && lib.all (m: m.refreshRateNiri != null) monitors) {
+              # Nominal rates; the greeter matches fractional modes within 1 Hz.
+              refresh_rate = perOutput (m: toString (builtins.floor (m.refreshRateNiri + 0.5)));
+            };
+          cursor = {
+            theme = "Adwaita";
+            size = 24;
+            path = "${pkgs.adwaita-icon-theme}/share/icons";
+          };
+          keyboard = {
+            layout = "eu";
+            numlock = true;
+          };
         };
-        configHome = user.home;
       };
 
       services.greetd = {
@@ -100,19 +85,16 @@
           # Skips the greeter only when PAM signs in silently with the typed LUKS passphrase; a
           # TPM unlock caches none, so those hosts (and mismatched passwords) still get a prompt.
           # With autologin PAM always signs in silently, so the greeter only catches IPC failures.
-          # programs.dms-greeter's own autologin would skip PAM auth and leave the keyring locked.
           # alwaysGreeter skips autologin.py, so every sign-in picks a session.
-          default_session.command =
-            if greeterOnly
-            then "${greeter}"
-            else
-              lib.escapeShellArgs [
-                (lib.getExe autologin)
-                config.fireproof.username
-                (lib.getExe' config.programs.niri.package "niri-session")
-                "--"
-                greeter
-              ];
+          default_session.command = lib.escapeShellArgs (
+            lib.optionals (!greeterOnly) [
+              (lib.getExe autologin)
+              config.fireproof.username
+              (lib.getExe' config.programs.niri.package "niri-session")
+              "--"
+            ]
+            ++ greeter
+          );
         };
       };
 

@@ -1,5 +1,5 @@
 {inputs, ...}: {
-  flake.modules.homeManager.dms-background = {
+  flake.modules.homeManager.noctalia-background = {
     config,
     lib,
     pkgs,
@@ -18,14 +18,24 @@
       # walldye lays each design out for the aspect, so rotated monitors get a real portrait composition.
       backgrounds-portrait = mkBackgrounds 2160 3840;
     };
+    wallpaper = dir: "${config.xdg.dataHome}/${dir}/dither-moon.png";
+    # Odd transforms are 90°/270° (niri-outputs multiplies by 90).
+    portraitMonitors = lib.filter (m: m.name != null && m.transform != null && lib.mod m.transform 2 == 1) config.fireproof.monitors;
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
-      # Copied, not linked: DMS saves the resolved path of a picked wallpaper, which must survive rebuilds and GC.
-      # Which one is the default is set by DMS's wallpaperPath/monitorWallpapers.
-      home.activation.dmsBackgrounds = lib.hm.dag.entryAfter ["linkGeneration"] (lib.concatStrings (lib.mapAttrsToList (dir: src: ''
+      # Copied, not linked: a wallpaper picked in the GUI is saved by path, which must survive
+      # rebuilds and GC.
+      home.activation.walldyeBackgrounds = lib.hm.dag.entryAfter ["linkGeneration"] (lib.concatStrings (lib.mapAttrsToList (dir: src: ''
           run ${lib.getExe pkgs.rsync} -rLt --delete --chmod=u+w ${src}/ ${config.xdg.dataHome}/${dir}/
         '')
         backgrounds));
+
+      programs.noctalia.settings.wallpaper = {
+        directory = "${config.xdg.dataHome}/backgrounds";
+        default.path = wallpaper "backgrounds";
+        # App state, not a setting: config validate lets these keys through unchecked.
+        monitors = lib.genAttrs (map (m: m.name) portraitMonitors) (_: {path = wallpaper "backgrounds-portrait";});
+      };
     };
   };
 }

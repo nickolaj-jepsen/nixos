@@ -24,17 +24,24 @@
       # Firefox outranks the rest of app.slice: inside it CPU is otherwise shared per thread, so a
       # dozen busy agent terminals left it ~1 of 16 cores. With this it kept ~90% of what it asked
       # for beside 32 CPU hogs. A weight on any app scope also makes app.slice share per app.
-      # Prefix drop-ins match the launchers' transient scopes (app-dms-firefox-<id>.scope).
-      systemd.user.units = lib.mkIf config.fireproof.desktop.enable (lib.genAttrs [
-          "app-dms-firefox-.scope"
-          "app-niri-firefox-.scope"
-        ] (_: {
+      # niri's prefix drop-in matches its transient scopes (app-niri-firefox-<id>.scope); Noctalia
+      # starts app-firefox@<uuid>.service, whose instances read the template's drop-ins.
+      systemd.user.units = lib.mkIf config.fireproof.desktop.enable {
+        "app-niri-firefox-.scope" = {
           overrideStrategy = "asDropin";
           text = ''
             [Scope]
             CPUWeight=1000
           '';
-        }));
+        };
+        "app-firefox@.service" = {
+          overrideStrategy = "asDropin";
+          text = ''
+            [Service]
+            CPUWeight=1000
+          '';
+        };
+      };
 
       # Gauges for scheduling delay: runqlat/runqslower (bcc), bpftrace, perf.
       programs.bcc.enable = true;

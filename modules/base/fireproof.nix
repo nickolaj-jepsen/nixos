@@ -126,7 +126,7 @@ let
           enable = cascade (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
         };
         copilot.enable = cascade config.fireproof.dev.enable "Enable the GitHub Copilot CLI";
-        ai-usage.enable = cascade config.fireproof.dev.enable "Enable ai-usage, the agent subscription quota CLI (and its DMS bar widget on desktops)";
+        ai-usage.enable = cascade config.fireproof.dev.enable "Enable ai-usage, the agent subscription quota CLI";
         llm = {
           enable = lib.mkEnableOption ''
             local LLM serving (llama-swap + CUDA llama.cpp).
@@ -218,9 +218,7 @@ let
         zram = cascade config.fireproof.hardware.physical "Enable compressed RAM swap (zram) for memory-pressure headroom without writing to disk.";
         nvidia.enable = lib.mkEnableOption "NVIDIA GPU support (open kernel module + VA-API video offload)";
         laptop = lib.mkEnableOption "laptop-specific configurations and tools";
-        battery = cascade config.fireproof.hardware.laptop "Enable battery support (UPower, power-profiles-daemon, DMS battery widgets).";
-        wifi = cascade config.fireproof.hardware.laptop "Show the DMS Wi-Fi and VPN tiles. Both need NetworkManager, which the host card enables itself.";
-        dimmableBacklight = cascade config.fireproof.hardware.laptop "Show the DMS brightness slider (built-in dimmable backlight).";
+        battery = cascade config.fireproof.hardware.laptop "Enable battery support (UPower, power-profiles-daemon, the battery widget, suspend on idle).";
       };
 
       # Cross-class fact read by home-manager halves. See: https://github.com/ChangeCaps/nixos-config

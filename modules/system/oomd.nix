@@ -16,7 +16,7 @@
       (lib.mkIf config.fireproof.desktop.enable {
         # oomd runs by default but monitors nothing. Watch only the user manager's app/background
         # slices (niri scopes launched apps there) so a runaway app is killed before the session
-        # thrashes, while niri/dms in session.slice are never candidates. oomd kills a whole leaf
+        # thrashes, while niri/noctalia in session.slice are never candidates. oomd kills a whole leaf
         # cgroup, an app or a terminal with the agent and tools in it, so it is the last resort;
         # earlyoom below goes first, one process at a time.
         systemd.user.slices = lib.genAttrs ["app" "background"] (_: {
@@ -49,7 +49,8 @@
               # umbriel's binary is wrapped; comm is cut at 15 characters.
               ".umbriel-wrappe"
               "start-umbriel"
-              ".dms-wrapped"
+              # noctalia is wrapped too; comm keeps 15 characters of .noctalia-wrapped.
+              ".noctalia-wrapp"
               "Xwayland"
               ".xwayland-satel"
               "pipewire"

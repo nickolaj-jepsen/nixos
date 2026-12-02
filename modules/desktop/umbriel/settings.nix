@@ -272,46 +272,33 @@
               }
             ];
 
-          layer_rule = [
-            {
-              match.namespace = "^dms:";
-              blur = true;
-              blur_optimized = false;
-              blur_ignore_alpha = 0.8 * (config.programs.dank-material-shell.settings.popupTransparency or 1.0);
-            }
-          ];
-
           # Any loaded config starts with no binds; Mod+drag move/resize stay built in.
           keybinds =
             {
-              "XF86AudioRaiseVolume" = locked "spawn dms ipc audio increment 3";
-              "XF86AudioLowerVolume" = locked "spawn dms ipc audio decrement 3";
-              "XF86AudioMute" = locked "spawn dms ipc audio mute";
-              "XF86AudioMicMute" = locked "spawn dms ipc audio micmute";
-              "XF86MonBrightnessUp" = locked "spawn dms ipc brightness increment 5 \"\"";
-              "XF86MonBrightnessDown" = locked "spawn dms ipc brightness decrement 5 \"\"";
-              "XF86AudioPlay" = locked "spawn dms ipc mpris playPause";
-              "XF86AudioPause" = locked "spawn dms ipc mpris playPause";
-              "XF86AudioNext" = locked "spawn dms ipc mpris next";
-              "XF86AudioPrev" = locked "spawn dms ipc mpris previous";
-              "XF86AudioStop" = locked "spawn dms ipc mpris stop";
+              "XF86AudioRaiseVolume" = locked "spawn noctalia msg volume-up 3";
+              "XF86AudioLowerVolume" = locked "spawn noctalia msg volume-down 3";
+              "XF86AudioMute" = locked "spawn noctalia msg volume-mute";
+              "XF86AudioMicMute" = locked "spawn noctalia msg mic-mute";
+              "XF86MonBrightnessUp" = locked "spawn noctalia msg brightness-up";
+              "XF86MonBrightnessDown" = locked "spawn noctalia msg brightness-down";
+              "XF86AudioPlay" = locked "spawn noctalia msg media toggle";
+              "XF86AudioPause" = locked "spawn noctalia msg media toggle";
+              "XF86AudioNext" = locked "spawn noctalia msg media next";
+              "XF86AudioPrev" = locked "spawn noctalia msg media previous";
+              "XF86AudioStop" = locked "spawn noctalia msg media stop";
 
-              "Mod+N" =
-                if config.fireproof.dev.enable
-                then "scratchpad-toggle zed"
-                else "spawn dms ipc notepad toggle";
-              "Mod+Shift+N" = "spawn dms ipc notifications toggle";
-              "Mod+V" = "spawn dms ipc clipboard toggle";
-              "Mod+Space" = "spawn dms ipc spotlight toggle";
-              "Mod+Semicolon" = "spawn dms ipc spotlight toggleQuery :";
-              "Mod+P" = "spawn dms ipc powermenu toggle";
-              "Mod+B" = "spawn dms ipc dash toggle \"\"";
-              "Mod+Shift+Comma" = "spawn dms ipc settings focusOrToggle";
-              "Mod+Shift+Escape" = "spawn dms ipc processlist focusOrToggle";
-              "Mod+Shift+I" = "spawn dms ipc inhibit toggle";
-              "Mod+Alt+L" = "spawn dms ipc lock lock";
-              "Mod+Ctrl+N" = "spawn dms ipc notifications toggleDoNotDisturb";
-              "Mod+Shift+P" = "spawn dms ipc color-picker toggle";
+              "Mod+N" = lib.mkIf config.fireproof.dev.enable "scratchpad-toggle zed";
+              "Mod+Shift+N" = "spawn noctalia msg panel-toggle control-center notifications";
+              "Mod+V" = "spawn noctalia msg panel-toggle clipboard";
+              "Mod+Space" = "spawn noctalia msg panel-toggle launcher";
+              "Mod+Semicolon" = "spawn noctalia msg panel-toggle launcher /emo";
+              "Mod+P" = "spawn noctalia msg panel-toggle session";
+              "Mod+B" = "spawn noctalia msg panel-toggle control-center";
+              "Mod+Shift+Comma" = "spawn noctalia msg settings-toggle";
+              "Mod+Shift+I" = "spawn noctalia msg caffeine-toggle";
+              "Mod+Alt+L" = "spawn noctalia msg session lock";
+              "Mod+Ctrl+N" = "spawn noctalia msg notification-dnd-toggle";
+              "Mod+Shift+P" = "spawn noctalia msg color-pick";
 
               "Mod+Left" = "window-focus-or-output-left";
               "Mod+Down" = "window-focus-or-output-down";
@@ -374,9 +361,9 @@
               # umbriel has no screenshot actions. The others copy to the clipboard only, like
               # niri's built-in screenshots with screenshot-path null.
               "Mod+Print" = "spawn screenshot";
-              "Print" = "spawn dms screenshot --no-file";
-              "Ctrl+Print" = "spawn dms screenshot full --no-file";
-              "Alt+Print" = "spawn dms screenshot window --no-file";
+              "Print" = "spawn noctalia msg screenshot-region --no-annotate --copy-to-clipboard --no-save-to-file";
+              "Ctrl+Print" = "spawn noctalia msg screenshot-fullscreen --no-annotate --copy-to-clipboard --no-save-to-file";
+              "Alt+Print" = "spawn noctalia msg screenshot-window --no-annotate --copy-to-clipboard --no-save-to-file";
 
               "Mod+Slash" = "cheatsheet-toggle";
 

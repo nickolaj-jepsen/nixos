@@ -103,15 +103,13 @@
     luciole.url = "github:noctalia-dev/luciole";
     luciole.inputs.nixpkgs.follows = "nixpkgs";
 
-    dank-material-shell.url = "github:AvengeMedia/DankMaterialShell";
-    dank-material-shell.inputs.nixpkgs.follows = "nixpkgs";
-    dms-plugin-registry.url = "github:AvengeMedia/dms-plugin-registry";
-    dms-plugin-registry.inputs.nixpkgs.follows = "nixpkgs";
+    # Built locally against our nixpkgs, like umbriel; noctalia.cachix.org only hits with its own pin.
+    noctalia.url = "github:noctalia-dev/noctalia";
+    noctalia.inputs.nixpkgs.follows = "nixpkgs";
+    noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
+    noctalia-greeter.inputs.nixpkgs.follows = "nixpkgs";
     walldye.url = "github:nickolaj-jepsen/walldye";
     walldye.inputs.nixpkgs.follows = "nixpkgs";
-
-    dux-greeter.url = "github:duxlabs-dev/dux-greeter";
-    dux-greeter.inputs.nixpkgs.follows = "nixpkgs";
 
     # The umbriel-improvements branch adds an experimental Umbriel backend; niri is unchanged.
     niri-dynamic-workspaces.url = "github:nickolaj-jepsen/niri-dynamic-workspaces/umbriel-improvements";

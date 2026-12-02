@@ -57,7 +57,7 @@
         # ~/Pictures/Screenshots folder of captures you never asked to keep.
         screenshot-path = null;
         layout = {
-          # Shown until DMS maps the wallpaper; niri's default is a mid grey.
+          # Shown until Noctalia maps the wallpaper; niri's default is a mid grey.
           background-color = "#${c.bg}";
           gaps = 10;
           focus-ring.enable = false;
