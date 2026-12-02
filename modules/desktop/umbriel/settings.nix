@@ -51,6 +51,10 @@
             else toString (m.transform * 90);
           focus_at_startup = m.name == primary;
         }
+        # A portrait output (90° or 270°) gets side-by-side workspaces, which turns its strip vertical.
+        // lib.optionalAttrs (m.transform != null && lib.mod m.transform 2 == 1) {
+          workspace_axis = "horizontal";
+        }
         // lib.optionalAttrs (m.resolution.width != null && m.resolution.height != null) {
           mode =
             "${toString m.resolution.width}x${toString m.resolution.height}"
