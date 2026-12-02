@@ -108,6 +108,15 @@
     noctalia.inputs.nixpkgs.follows = "nixpkgs";
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
     noctalia-greeter.inputs.nixpkgs.follows = "nixpkgs";
+    # Plugin sources, read in place as Noctalia `path` plugin sources; the lock pins their versions.
+    noctalia-plugins = {
+      url = "github:noctalia-dev/official-plugins";
+      flake = false;
+    };
+    noctalia-community-plugins = {
+      url = "github:noctalia-dev/community-plugins";
+      flake = false;
+    };
     walldye.url = "github:nickolaj-jepsen/walldye";
     walldye.inputs.nixpkgs.follows = "nixpkgs";
 
