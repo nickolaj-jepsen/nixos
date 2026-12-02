@@ -22,10 +22,18 @@
   };
 
   darwin.system.stateVersion = 7;
-  homeManager = {
+  homeManager = {lib, ...}: {
     home.stateVersion = "24.11";
     # Real app copies Spotlight indexes (vscode); the default only from stateVersion 25.11.
     targets.darwin.copyApps.enable = true;
     targets.darwin.linkApps.enable = false;
+
+    # bastion.ao's public IP doesn't answer SSH from here; reach dev-01 straight
+    # over the work tailnet. The alias reuses the known_hosts entry (same host key).
+    programs.ssh.settings."dev.ao" = {
+      HostName = lib.mkForce "dev-01.tailb0b287.ts.net";
+      HostKeyAlias = "192.168.2.28";
+      ProxyJump = lib.mkForce null;
+    };
   };
 }
