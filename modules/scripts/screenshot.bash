@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Native DMS toast feedback (no-op if dms isn't running / not on PATH).
+# Feedback through the notification daemon; harmless when none is running.
 toast() {
-  command -v dms >/dev/null 2>&1 && dms ipc toast "$1" "$2" >/dev/null 2>&1 || true
+  local icon=dialog-information
+  [ "$1" = error ] && icon=dialog-error
+  notify-send --app-name="$(basename "$0")" --icon="$icon" "$2" || true
 }
 
 AREA=$(slurp -d) || {

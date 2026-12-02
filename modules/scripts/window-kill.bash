@@ -4,7 +4,9 @@ set -euo pipefail
 # SIGKILL the focused niri window's process, for apps that ignore close-window.
 
 toast() {
-  command -v dms >/dev/null 2>&1 && dms ipc toast "$1" "$2" >/dev/null 2>&1 || true
+  local icon=dialog-information
+  [ "$1" = error ] && icon=dialog-error
+  notify-send --app-name="$(basename "$0")" --icon="$icon" "$2" || true
 }
 
 PID=$(niri msg --json focused-window | jq -r '.pid // empty')

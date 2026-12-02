@@ -214,6 +214,7 @@
             grim
             satty
             wl-clipboard
+            libnotify
           ];
         })
         (makeScript {
@@ -222,6 +223,7 @@
             niri-unstable # match the running compositor's IPC
             jq
             procps
+            libnotify
           ];
         })
       ]
