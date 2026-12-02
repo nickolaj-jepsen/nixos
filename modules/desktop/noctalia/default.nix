@@ -68,6 +68,32 @@
 
       # The shell belongs beside niri: app.slice is oomd's kill pool.
       systemd.user.services.noctalia.Service.Slice = "session.slice";
+
+      # Noctalia asks niri to blur its panels, but niri's default xray blur shows only the
+      # near-black wallpaper; blur the windows behind them instead. The bar is left out: its gaps
+      # are empty. niri-flake can't express background-effect, and its niri-stable validator
+      # predates it.
+      xdg.configFile.niri-config.source = lib.mkForce (
+        pkgs.runCommand "niri-config.kdl" {
+          config =
+            config.programs.niri.finalConfig
+            + ''
+
+              layer-rule {
+                  match namespace="^noctalia-(notification|panel|attached-panel|osd|window-switcher)$"
+                  background-effect {
+                      blur true
+                      xray false
+                  }
+              }
+            '';
+          passAsFile = ["config"];
+          buildInputs = [pkgs.niri-unstable];
+        } ''
+          niri validate -c $configPath
+          cp $configPath $out
+        ''
+      );
     };
   };
 }

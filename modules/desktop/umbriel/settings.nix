@@ -272,6 +272,18 @@
               }
             ];
 
+          # umbriel blurs no layer surface unless a rule asks. Noctalia's panels (its own and the
+          # plugins'), notifications and OSD; not the bar, whose gaps between pills are empty.
+          layer_rule = [
+            {
+              match.namespace = "^noctalia-(notification|panel|attached-panel|osd|window-switcher)$";
+              blur = true;
+              blur_optimized = false;
+              # Near-clear pixels, such as a panel's shadow, stay unblurred.
+              blur_ignore_alpha = 0.2;
+            }
+          ];
+
           # Any loaded config starts with no binds; Mod+drag move/resize stay built in.
           keybinds =
             {
