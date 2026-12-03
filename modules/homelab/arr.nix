@@ -116,7 +116,7 @@
           "lidarr.${cfg.domain}" = mkArrVHost 8686;
           "prowlarr.${cfg.domain}" = mkArrVHost 9696;
           "sabnzbd.${cfg.domain}" = mkArrVHost 8080;
-          "bazarr.${cfg.domain}" = mkArrVHost config.services.bazarr.listenPort;
+          "bazarr.${cfg.domain}" = mkArrVHost config.services.bazarr.settings.general.port;
         };
 
         restic.backups.homelab = {

@@ -99,7 +99,20 @@
         };
       };
 
+      # 26.11's greetd only substacks login, which has no unix-early or gnome_keyring for the
+      # rules below to order against; restore greetd's own stack, as it was before.
+      security.pam.services.greetd = {
+        useDefaultRules = lib.mkForce true;
+        allowNullPassword = true;
+        startSession = true;
+        enableGnomeKeyring = config.services.gnome.gnome-keyring.enable;
+        rules.account.login.enable = false;
+        rules.password.login.enable = false;
+        rules.session.login.enable = false;
+      };
+
       security.pam.services.greetd.rules.auth = {
+        login.enable = false;
         # systemd-cryptsetup keeps a typed passphrase in root's keyring for 2.5 min; use it as
         # the login password, which also unlocks gnome-keyring. No-op when nothing is cached.
         systemd_loadkey = {

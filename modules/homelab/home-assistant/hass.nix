@@ -71,7 +71,7 @@
       services.restic.backups.homelab.paths = [configDir];
 
       services.nginx.virtualHosts."ha.${cfg.domain}" = fpLib.mkVirtualHost {
-        port = config.services.home-assistant.config.http.server_port;
+        port = 8123; # HA 2026.8 keeps the port in .storage/http, not YAML; this is its default.
         websockets = true;
       };
 

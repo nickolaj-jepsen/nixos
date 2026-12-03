@@ -11,7 +11,7 @@
       inherit pkgs config;
       inherit ((lib.head config.services.mosquitto.listeners)) port;
     };
-    haPort = config.services.home-assistant.config.http.server_port;
+    haPort = 8123; # HA 2026.8 keeps the port in .storage/http, not YAML; this is its default.
     # #sys-info webhook, declared in notify.nix.
     discordEnv = config.age.secrets.discord-webhook-sys-info.path;
     discordPost = ''

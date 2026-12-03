@@ -101,8 +101,9 @@
       @define-color destructive_color @red;
     '';
   in {
-    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       home.pointerCursor = {
+        enable = true;
         gtk.enable = true;
         name = "Adwaita";
         package = pkgs.adwaita-icon-theme;

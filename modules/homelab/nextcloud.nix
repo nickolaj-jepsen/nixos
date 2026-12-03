@@ -8,12 +8,6 @@
     cfg = config.fireproof.homelab;
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
-      age.secrets.nextcloud-admin-pass = {
-        rekeyFile = ../../secrets/hosts/homelab/nextcloud-admin-pass.age;
-        owner = "nextcloud";
-        group = "nextcloud";
-      };
-
       fireproof.homelab.dashboard.monitors.nextcloud = {
         title = "Nextcloud";
         url = "https://${config.services.nextcloud.hostName}";
@@ -36,7 +30,6 @@
           database.createLocally = true;
           hostName = "nextcloud.${cfg.domain}";
           config = {
-            adminpassFile = "${config.age.secrets.nextcloud-admin-pass.path}";
             dbtype = "pgsql";
           };
           # Hour in UTC: heavy background jobs run 01:00-05:00 instead of whenever cron fires.
