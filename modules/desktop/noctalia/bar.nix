@@ -19,7 +19,7 @@
       end = lib.optional leftOfPrimary "workspaces";
     };
 
-    # Several widgets in one pill, as DMS drew its status icons and memory rings.
+    # Several widgets in one pill, as DMS drew its status icons.
     group = id: members: {
       inherit id members;
       radius = 7;
@@ -58,14 +58,13 @@
             ++ ["dynamic-workspaces" "taskbar"];
           center = ["active_window"];
           end =
-            ["media" "recorder" "tray" "herdr" "obsidian"]
+            ["media" "recorder" "tray"]
             ++ lib.optional config.fireproof.dev.ai-usage.enable "ai-usage"
-            ++ ["cpu" "group:memory" "disk" "group:status"]
+            ++ ["group:stats" "group:status"]
             ++ lib.optional config.fireproof.hardware.battery "battery"
             ++ ["notifications"];
           capsule_group = [
-            # RAM and swap side by side: a zram near 100% is when the desktop starts to thrash.
-            (group "memory" ["ram" "swap"])
+            (group "stats" ["cpu" "ram" "disk"])
             # DMS's control center button: each icon opens its own control center tab.
             (group "status" ["network" "bluetooth" "volume"])
           ];
@@ -108,8 +107,6 @@
 
           # Plugin widgets, enabled in plugins.nix.
           recorder.type = "noctalia/screen_recorder:recorder";
-          herdr.type = "hy4ri/herdr:bar";
-          obsidian.type = "davemhammer/obsidian:status";
           umbriel-layout = lib.mkIf config.fireproof.desktop.umbriel.enable {
             type = "noctalia/umbriel-companion:bar";
           };
@@ -132,13 +129,10 @@
           active_window.display = "text_only";
           media.hide_when_no_media = true;
 
-          cpu = sysmon "cpu_usage" {visualization = "graph";};
+          # All three as the default gauge and a percentage.
+          cpu = sysmon "cpu_usage" {};
           ram = sysmon "ram_pct" {};
-          swap = sysmon "swap_pct" {};
-          disk = sysmon "disk_free" {
-            path = "/";
-            visualization = "none";
-          };
+          disk = sysmon "disk_used_pct" {path = "/";};
 
           # Icons only, the network one in the accent, as DMS's status pill drew them.
           network = {

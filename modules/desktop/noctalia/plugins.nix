@@ -21,8 +21,8 @@
   in {
     config = lib.mkIf (desktop.enable && pkgs.stdenv.isLinux) {
       programs.noctalia = {
-        # Plugin dependencies the session PATH lacks; obsidian, git, xdg-open, zeditor and
-        # Herdr's hc/herdr-app come from the user profile.
+        # Plugin dependencies the session PATH lacks; git, xdg-open and zeditor come from the
+        # user profile.
         extraPackages = with pkgs; [slurp nix-search-tv fzf sqlite];
 
         settings = {
@@ -45,10 +45,7 @@
             enabled =
               [
                 "noctalia/screen_recorder"
-                # With no `herdr` binary it runs on herdr-core's `hc` and opens panes in herdr-app.
-                "hy4ri/herdr"
                 "knyrps/nix-search"
-                "davemhammer/obsidian"
               ]
               ++ lib.optionals desktop.umbriel.enable [
                 "noctalia/umbriel-companion"
@@ -56,11 +53,6 @@
               ]
               # zeditor only exists on dev hosts.
               ++ lib.optional dev.enable "cleboost/zed-provider";
-          };
-
-          plugin_settings."davemhammer/obsidian" = {
-            vault_path = "~/${config.programs.obsidian.vaults.notes.target}";
-            vault_name = baseNameOf config.programs.obsidian.vaults.notes.target;
           };
         };
       };
