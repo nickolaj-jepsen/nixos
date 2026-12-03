@@ -23,6 +23,11 @@
   in {
     boot.kernelPackages = pkgs.linuxPackages_latest;
 
+    # Fans, voltages and board temps: the Z390 AORUS ULTRA's IT8688E + IT8795E. Mainline it87
+    # stops at the IT8689E, so this is the out-of-tree fork, which outranks the in-tree module.
+    boot.extraModulePackages = [config.boot.kernelPackages.it87];
+    boot.kernelModules = ["it87"];
+
     # Limine reads and hashes the whole initrd under Secure Boot, so its size is loader time.
     # The RTX 5070 Ti (Blackwell) loads gsp_ga10x.bin; gsp_tu10x.bin is Turing's, ~15 MB packed.
     hardware.nvidia.package =
