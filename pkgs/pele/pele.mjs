@@ -42,7 +42,7 @@ for (const [, name, value] of svg.matchAll(/(--_[\w-]+):([^;"]+)/g)) {
 // Innermost var() first: a fallback containing var() only matches once its inner one is gone.
 const VAR = /var\((--[\w-]+)(?:,([^()]*))?\)/g;
 let out = svg;
-for (let prev; prev !== out; ) {
+for (let prev; prev !== out;) {
   prev = out;
   out = out.replace(VAR, (_, name, fallback) => vars[name] ?? fallback ?? "");
 }

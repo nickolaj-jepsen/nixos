@@ -68,7 +68,7 @@ in {
   # .app bundles are second-class there), the nixpkgs build on Linux. Pairs with
   # a `homebrew.casks` entry in the leaf's `flake.modules.darwin.*` half.
   mkDarwinGuiPackage = pkgs: linuxPkg:
-    if pkgs.stdenv.isDarwin
+    if pkgs.stdenv.hostPlatform.isDarwin
     then null
     else linuxPkg;
 

@@ -30,7 +30,7 @@
         userSettings = {
           # General
           # nixpkgs pins the Linux build; the darwin cask updates itself (brew upgrade skips it).
-          auto_update = pkgs.stdenv.isDarwin;
+          auto_update = pkgs.stdenv.hostPlatform.isDarwin;
           telemetry = {
             diagnostics = false;
             metrics = false;
@@ -41,7 +41,7 @@
           # Closing the last tab keeps the window; the window manager closes it.
           when_closing_with_no_tabs = "keep_window_open";
           proxy = "";
-          window_decorations = lib.mkIf pkgs.stdenv.isLinux "client";
+          window_decorations = lib.mkIf pkgs.stdenv.hostPlatform.isLinux "client";
           use_system_window_tabs = false;
           bottom_dock_layout = "contained";
 
@@ -78,7 +78,7 @@
           buffer_line_height.custom = 1.5;
           # VSCode's workbench font: the system sans (Inter via fontconfig on NixOS).
           ui_font_family =
-            if pkgs.stdenv.isDarwin
+            if pkgs.stdenv.hostPlatform.isDarwin
             then ".SystemUIFont"
             else "Inter";
           ui_font_size = 14;

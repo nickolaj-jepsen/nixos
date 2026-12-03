@@ -125,7 +125,7 @@ in {
       name = "agent-browser";
       paths = [pkgs.unstable.agent-browser];
       nativeBuildInputs = [pkgs.makeWrapper];
-      postBuild = lib.optionalString pkgs.stdenv.isLinux ''
+      postBuild = lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
         wrapProgram $out/bin/agent-browser \
           --set-default AGENT_BROWSER_EXECUTABLE_PATH ${lib.getExe pkgs.unstable.chromium}
       '';

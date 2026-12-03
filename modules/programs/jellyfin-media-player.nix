@@ -6,7 +6,7 @@
     pkgs,
     ...
   }: {
-    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.desktop.jellyfin-media-player.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.desktop.jellyfin-media-player.enable && pkgs.stdenv.hostPlatform.isLinux) {
       home.packages = [
         pkgs.jellyfin-media-player
       ];

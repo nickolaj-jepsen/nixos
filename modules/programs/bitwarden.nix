@@ -67,11 +67,11 @@
     }:
       pkgs.writeShellApplication {
         inherit name;
-        runtimeInputs = lib.optional pkgs.stdenv.isLinux pkgs.keyutils;
+        runtimeInputs = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.keyutils;
         text = ''
           ${env}
           if [ "''${1:-}" = login ]; then ${bw} config server ${server} >/dev/null; fi
-          ${lib.optionalString pkgs.stdenv.isLinux (keyring {inherit profile afterUnlock;})}
+          ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux (keyring {inherit profile afterUnlock;})}
           exec ${bw} "$@"
         '';
       };

@@ -12,7 +12,7 @@
 
     # The cask's CLI; on Linux the nixpkgs build ships obsidian-cli itself.
     cli =
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then
         pkgs.writeShellScriptBin "obsidian-cli" ''
           exec /Applications/Obsidian.app/Contents/MacOS/obsidian-cli "$@"
@@ -82,7 +82,7 @@
   in {
     config = lib.mkIf config.fireproof.desktop.enable {
       programs.obsidian.cli.enable = true;
-      home.packages = [check] ++ lib.optional pkgs.stdenv.isDarwin cli;
+      home.packages = [check] ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin cli;
 
       fireproof.agents.skills.notes = ./skills/notes;
 

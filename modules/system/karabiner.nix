@@ -210,7 +210,7 @@
     # Materialise a real file, not a symlink: Karabiner rewrites karabiner.json in
     # place (replacing a symlink with a regular file), so a home.file link would be
     # clobbered. It reloads on write; the kickstart is a belt-and-braces nudge.
-    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isDarwin) {
+    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isDarwin) {
       home.activation.karabiner = lib.hm.dag.entryAfter ["writeBoundary"] ''
         $DRY_RUN_CMD mkdir -p "$HOME/.config/karabiner"
         $DRY_RUN_CMD rm -f "$HOME/.config/karabiner/karabiner.json"

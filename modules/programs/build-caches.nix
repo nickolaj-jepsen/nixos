@@ -15,7 +15,7 @@
     config = lib.mkIf config.fireproof.dev.enable {
       home.sessionVariables = vars;
       # Apps launched from the desktop (IDEs) don't inherit the shell's variables.
-      systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.isLinux vars;
+      systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux vars;
 
       # Intermediate artifacts (deps/, incremental/); final binaries stay in target/.
       home.file.".cargo/config.toml".text = ''

@@ -18,7 +18,7 @@
     pkgs,
     ...
   }: {
-    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       home.packages = [pkgs.spotify];
 
       age.secrets.spotify-player = {

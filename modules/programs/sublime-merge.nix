@@ -16,14 +16,14 @@
     ...
   }: let
     userDir =
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then "${config.home.homeDirectory}/Library/Application Support/Sublime Merge/Packages/User"
       else "${config.xdg.configHome}/sublime-merge/Packages/User";
 
     # The built-in Open Repository in Terminal substitutes $dir into a command
     # string, not an argv element, so it needs quoting against spaces.
     terminal =
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then "/usr/bin/open -na kitty.app --args"
       else lib.getExe config.programs.kitty.package;
 
@@ -37,7 +37,7 @@
     gh = config.programs.gh.package;
     wt = lib.getExe pkgs.wt;
     # wt and gh run other commands; a GUI launch may have no HM profile on PATH.
-    toolPath = lib.makeBinPath ([git gh pkgs.openssh] ++ lib.optional pkgs.stdenv.isLinux pkgs.xdg-utils);
+    toolPath = lib.makeBinPath ([git gh pkgs.openssh] ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.xdg-utils);
     setupPath = ''export PATH="${toolPath}:$PATH"'';
 
     commands = [
@@ -64,7 +64,7 @@
     };
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable) {
-      home.packages = lib.optional pkgs.stdenv.isLinux pkgs.unstable.sublime-merge;
+      home.packages = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.unstable.sublime-merge;
 
       home.file = {
         # Sublime Merge may create its own preferences on first run.

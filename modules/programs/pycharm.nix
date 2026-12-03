@@ -17,7 +17,7 @@
     pkgs,
     ...
   }: {
-    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.intellij.enable && pkgs.stdenv.isLinux) (let
+    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.intellij.enable && pkgs.stdenv.hostPlatform.isLinux) (let
       pycharmPkg = pkgs.unstable.jetbrains.pycharm.override {
         # -Dide.browser.jcef.enabled causes crashes on wayland
         vmopts = ''

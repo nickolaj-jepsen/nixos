@@ -78,7 +78,7 @@
   in {
     imports = [inputs.umbriel.homeModules.default];
 
-    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       programs.umbriel = {
         enable = true;
         package = null;

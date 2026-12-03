@@ -25,7 +25,7 @@
       (lib.mkIf config.fireproof.dev.enable {
         home.packages = [pkgs.unstable.codex];
       })
-      (lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
+      (lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
         home.packages = [pkgs.unstable.chatgpt];
         # Its own `codex://` links (and the ones Codex prints) land in the app;
         # the managed mimeapps list would otherwise drop the handler.

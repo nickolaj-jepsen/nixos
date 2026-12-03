@@ -24,11 +24,11 @@
         enableFishIntegration = config.programs.fish.enable;
         settings = {
           # umbriel draws its own decorations; macOS wants the native titlebar.
-          window-decoration = pkgs.stdenv.isDarwin;
+          window-decoration = pkgs.stdenv.hostPlatform.isDarwin;
           theme = "fireproof";
           # Retina displays make 11pt look tiny; bump it on macOS.
           font-size =
-            if pkgs.stdenv.isDarwin
+            if pkgs.stdenv.hostPlatform.isDarwin
             then 14
             else 11;
           font-family = config.fireproof.theme.font.family;
@@ -36,7 +36,7 @@
           # The single-instance handoff intermittently yields shell-less transparent windows.
           gtk-single-instance = false;
           # Linux counts idle io_uring event waits as I/O pressure.
-          async-backend = lib.mkIf pkgs.stdenv.isLinux "epoll";
+          async-backend = lib.mkIf pkgs.stdenv.hostPlatform.isLinux "epoll";
           window-inherit-font-size = false;
           shell-integration-features = true;
           # Keyboard-first QoL: hide the pointer while typing.

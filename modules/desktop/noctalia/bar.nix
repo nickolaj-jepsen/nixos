@@ -29,7 +29,7 @@
 
     sysmon = stat: extra: {type = "sysmon";} // {inherit stat;} // extra;
   in {
-    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       programs.noctalia.settings = {
         # DMS's bar: no background of its own, just separate surface_container pills 4 px apart and
         # 4 px from the screen edges, all with the same 7 px corners.

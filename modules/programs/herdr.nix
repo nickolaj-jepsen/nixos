@@ -21,7 +21,7 @@
       rev = "8d35fd16c225dfe68769a0e8fa85a103bcac013e";
       hash = "sha256-GsPw5aJb0YzMxfe3whXmc8yYSETk9MnILgxgahEoJqI=";
     };
-    isDarwin = pkgs.stdenv.isDarwin;
+    isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
     appMod =
       if isDarwin
       then "cmd"

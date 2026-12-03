@@ -25,7 +25,7 @@
       '';
     };
   in {
-    config = lib.mkIf (cfg.enable && pkgs.stdenv.isLinux) (lib.mkMerge [
+    config = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) (lib.mkMerge [
       {
         programs.chromium = {
           enable = true;

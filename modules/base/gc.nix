@@ -31,7 +31,7 @@
   }: {
     config = lib.mkMerge [
       # A standalone host has no NixOS nh-clean, so it cleans its own profiles and roots.
-      (lib.mkIf (!config.submoduleSupport.enable && pkgs.stdenv.isLinux) {
+      (lib.mkIf (!config.submoduleSupport.enable && pkgs.stdenv.hostPlatform.isLinux) {
         programs.nh = {
           enable = true;
           clean = {
@@ -44,7 +44,7 @@
       # Nothing cleans build dirs or tool caches on a timer: `disk-report` lists
       # what is big, with the command that clears each, and kondo picks build dirs.
       (lib.mkIf config.fireproof.dev.enable {
-        home.packages = [pkgs.kondo] ++ lib.optional pkgs.stdenv.isLinux pkgs.disk-report;
+        home.packages = [pkgs.kondo] ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.disk-report;
       })
     ];
   };

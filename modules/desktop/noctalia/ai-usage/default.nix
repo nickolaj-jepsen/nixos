@@ -27,7 +27,7 @@
       sed -i 's/"#fff"/"#${c.fgAlt}"/g' $icons/*.svg
     '';
   in {
-    config = lib.mkIf (desktop.enable && pkgs.stdenv.isLinux && dev.ai-usage.enable) {
+    config = lib.mkIf (desktop.enable && pkgs.stdenv.hostPlatform.isLinux && dev.ai-usage.enable) {
       programs.noctalia.settings = {
         plugins = {
           source = [

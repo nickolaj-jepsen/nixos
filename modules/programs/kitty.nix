@@ -26,7 +26,7 @@
       "@selection"
     ];
     searchKey =
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then "cmd+f"
       else "kitty_mod+f";
   in {
@@ -40,10 +40,10 @@
             font_family = config.fireproof.theme.font.family;
             disable_ligatures = "always";
             font_size =
-              if pkgs.stdenv.isDarwin
+              if pkgs.stdenv.hostPlatform.isDarwin
               then 14
               else 11;
-            hide_window_decorations = !pkgs.stdenv.isDarwin;
+            hide_window_decorations = !pkgs.stdenv.hostPlatform.isDarwin;
             window_padding_width = 4;
             background_opacity = 0.9;
             background_blur = 20;
@@ -71,7 +71,7 @@
             # Replaces kitty's default (move_window_forward; search_scrollback on macOS).
             ${searchKey} = search;
           }
-          // lib.optionalAttrs pkgs.stdenv.isDarwin {
+          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
             "cmd+n" = "launch --type=os-window --cwd=current";
           };
         # Inside the search overlay the key goes to the kitten (re-selecting its

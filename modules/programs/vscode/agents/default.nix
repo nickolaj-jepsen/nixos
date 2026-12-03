@@ -7,7 +7,7 @@
   }: let
     # Same user dir HM's vscode module resolves; macOS VS Code never reads ~/.config/Code.
     prompts =
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then "Library/Application Support/Code/User/prompts"
       else "${config.xdg.configHome}/Code/User/prompts";
   in {

@@ -30,7 +30,7 @@
         builtins.replaceStrings ["@bridgeHosts@"] [(lib.concatStringsSep " " bridgeHosts)]
         (builtins.readFile ./editor-open-bridge.bash);
     };
-    kittyEditorLinks = config.fireproof.desktop.enable && config.fireproof.dev.enable && pkgs.stdenv.isLinux;
+    kittyEditorLinks = config.fireproof.desktop.enable && config.fireproof.dev.enable && pkgs.stdenv.hostPlatform.isLinux;
     # The apps the agents' `open` and `notes` plugins get beyond their built-in table
     # (apps/open/README.md): a note goes to the desktop's editor through editor-open, so a
     # remote session reaches it over the ssh forward, and the editor is the folder default
@@ -57,7 +57,7 @@
       action launch --type=background -- ${opener} ''${FILE_PATH}
     '';
     # The editor answering another host's ssh connection is a GUI host's job too.
-    editorBridge = config.fireproof.desktop.enable && pkgs.stdenv.isLinux;
+    editorBridge = config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux;
     # One request in, one editor out; a request that says nothing dies after a few seconds.
     bridgePort = 47110;
     # The hosts whose ssh sessions may ask this machine's editor to open a path, by the name
@@ -121,7 +121,7 @@
       })
     );
 
-    age.secrets = lib.optionalAttrs (config.fireproof.scripts.tunnel-home.enable && pkgs.stdenv.isLinux) {
+    age.secrets = lib.optionalAttrs (config.fireproof.scripts.tunnel-home.enable && pkgs.stdenv.hostPlatform.isLinux) {
       tunnel-home = {
         rekeyFile = ../../secrets/tunnel-home.age;
         mode = "0400";
@@ -164,7 +164,7 @@
       # Every dev host: a remote shell without a GUI editor opens nvim.
       ++ lib.optional config.fireproof.dev.enable editor-open
       # systemd-only scripts (the systemd package isn't built on darwin).
-      ++ lib.optionals pkgs.stdenv.isLinux [
+      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
         (makeScript {
           path = ./reboot-windows.bash;
           runtimeInputs = with pkgs; [
@@ -185,7 +185,7 @@
         })
       ]
       # The secret body gets no build-time shellcheck — test before committing.
-      ++ lib.optionals (config.fireproof.scripts.tunnel-home.enable && pkgs.stdenv.isLinux) [
+      ++ lib.optionals (config.fireproof.scripts.tunnel-home.enable && pkgs.stdenv.hostPlatform.isLinux) [
         (pkgs.writeShellApplication {
           name = "tunnel-home";
           runtimeInputs = with pkgs; [
@@ -206,7 +206,7 @@
         })
       ]
       # Wayland screenshot tooling — Linux desktop only.
-      ++ lib.optionals (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) [
+      ++ lib.optionals (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) [
         (makeScript {
           path = ./screenshot.bash;
           runtimeInputs = with pkgs; [

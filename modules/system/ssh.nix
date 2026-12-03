@@ -110,7 +110,7 @@ in {
     # group-writable /nix/store would be rejected — so write a real file as the user
     # (mode 600) from the shared trusted-host pubkey list. NixOS does this via
     # users.users.<user>.openssh.authorizedKeys, hence darwin-only here.
-    home.activation.darwinAuthorizedKeys = lib.mkIf pkgs.stdenv.isDarwin (
+    home.activation.darwinAuthorizedKeys = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
       lib.hm.dag.entryAfter ["writeBoundary"] ''
         run mkdir -p "$HOME/.ssh"
         run chmod 700 "$HOME/.ssh"
@@ -210,12 +210,12 @@ in {
 
     # GUI apps (e.g. VS Code under umbriel.service) inherit the user manager's
     # environment, not shell session vars; environment.d expands the variable.
-    systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.isLinux {
+    systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       SSH_AUTH_SOCK = "\${XDG_RUNTIME_DIR}/ssh-agent";
     };
 
     # Linux-only: darwin has no systemd, and AddKeysToAgent (above) covers it there.
-    systemd.user.services."add-ssh-keys" = lib.mkIf (aoKeyEnabled && pkgs.stdenv.isLinux) {
+    systemd.user.services."add-ssh-keys" = lib.mkIf (aoKeyEnabled && pkgs.stdenv.hostPlatform.isLinux) {
       Unit = {
         Description = "Add SSH keys to ssh-agent";
         # agenix.service decrypts the key this unit loads.

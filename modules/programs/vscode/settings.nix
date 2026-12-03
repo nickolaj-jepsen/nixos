@@ -12,7 +12,7 @@
     };
     # Where home-manager's vscode module puts the default profile.
     userDir =
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then "${config.home.homeDirectory}/Library/Application Support/Code/User"
       else "${config.xdg.configHome}/Code/User";
   in {

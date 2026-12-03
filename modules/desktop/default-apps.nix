@@ -52,7 +52,7 @@
       (lib.mkIf config.fireproof.desktop.enable {
         home.sessionVariables.FIREPROOF_EDITOR = config.fireproof.desktop.editor;
       })
-      (lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
+      (lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
         xdg.mimeApps = {
           enable = true;
           defaultApplications = lib.mkMerge [

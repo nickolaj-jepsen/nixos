@@ -79,13 +79,13 @@
       # confy's config dir: XDG on Linux, ProjectDirs("rs", "", "mdfried") on macOS.
       # force: a run before this leaf leaves mdfried's own font-only config there,
       # which otherwise aborts the whole home-manager activation.
-      (lib.mkIf pkgs.stdenv.isDarwin {
+      (lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
         home.file."Library/Application Support/rs.mdfried/config.toml" = {
           source = configFile;
           force = true;
         };
       })
-      (lib.mkIf (!pkgs.stdenv.isDarwin) {
+      (lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
         xdg.configFile."mdfried/config.toml" = {
           source = configFile;
           force = true;

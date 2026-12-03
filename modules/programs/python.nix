@@ -8,7 +8,7 @@
     # pip-installed manylinux wheels need nix-ld's libraries. Appended so a
     # devShell's LD_LIBRARY_PATH wins; a no-op where nix-ld isn't set up.
     python3 =
-      if pkgs.stdenv.isLinux
+      if pkgs.stdenv.hostPlatform.isLinux
       then
         pkgs.symlinkJoin {
           name = "${pkgs.python3.name}-wrapped";

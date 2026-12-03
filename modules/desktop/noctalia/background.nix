@@ -22,7 +22,7 @@
     # Odd transforms are 90°/270° (outputs multiply by 90).
     portraitMonitors = lib.filter (m: m.name != null && m.transform != null && lib.mod m.transform 2 == 1) config.fireproof.monitors;
   in {
-    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       # Copied, not linked: a wallpaper picked in the GUI is saved by path, which must survive
       # rebuilds and GC.
       home.activation.walldyeBackgrounds = lib.hm.dag.entryAfter ["linkGeneration"] (lib.concatStrings (lib.mapAttrsToList (dir: src: ''

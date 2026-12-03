@@ -36,7 +36,7 @@
 
         # TODO: migrate to XDG path "${config.xdg.configHome}/mozilla/firefox" —
         # requires moving ~/.mozilla/firefox to ~/.config/mozilla/firefox first.
-        configPath = lib.mkIf pkgs.stdenv.isLinux ".mozilla/firefox";
+        configPath = lib.mkIf pkgs.stdenv.hostPlatform.isLinux ".mozilla/firefox";
 
         profiles.default.settings = {
           # Homepage

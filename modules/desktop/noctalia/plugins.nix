@@ -19,7 +19,7 @@
   }: let
     inherit (config.fireproof) dev desktop;
   in {
-    config = lib.mkIf (desktop.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       programs.noctalia = {
         # Plugin dependencies the session PATH lacks; git, xdg-open and zeditor come from the
         # user profile.

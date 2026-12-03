@@ -86,7 +86,7 @@
       '';
     };
   in {
-    config = lib.mkIf (cfg.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
       home.packages =
         [
           # Pulled in by the service anyway; also gives llama-bench for retuning.

@@ -90,12 +90,12 @@
           "mcp-server-linear"
         ];
 
-        extraPackages = lib.optionals pkgs.stdenv.isLinux languageServers;
+        extraPackages = lib.optionals pkgs.stdenv.hostPlatform.isLinux languageServers;
       };
 
       # extraPackages wraps the nixpkgs build; the cask can't be wrapped, but Zed
       # loads the login shell's PATH on macOS.
-      home.packages = lib.optionals pkgs.stdenv.isDarwin languageServers;
+      home.packages = lib.optionals pkgs.stdenv.hostPlatform.isDarwin languageServers;
     };
   };
 }
