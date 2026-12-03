@@ -4,10 +4,9 @@
     fireproof.trusted = true;
 
     fireproof.desktop.enable = true;
-    # The greeter picks between niri and umbriel, so no silent sign-in.
-    fireproof.desktop.alwaysGreeter.enable = true;
+    # Passphrase-only LUKS (no TPM slot), so the boot prompt already needs a human.
+    fireproof.desktop.autologin.enable = true;
     fireproof.desktop.boot-splash.enable = true;
-    fireproof.desktop.umbriel.enable = true;
     fireproof.desktop.bambu-studio.enable = true;
     fireproof.desktop.jellyfin-media-player.enable = true;
     fireproof.desktop.mullvad.enable = true;

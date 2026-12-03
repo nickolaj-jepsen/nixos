@@ -47,7 +47,7 @@
                 "noctalia/screen_recorder"
                 "knyrps/nix-search"
               ]
-              ++ lib.optionals desktop.umbriel.enable [
+              ++ [
                 "noctalia/umbriel-companion"
                 "barrulus/umbriel-shaders"
               ]

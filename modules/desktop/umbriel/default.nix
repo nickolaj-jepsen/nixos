@@ -7,9 +7,9 @@
   }: {
     imports = [inputs.umbriel.nixosModules.default];
 
-    # Its package ships start-umbriel, niri-session's twin: login environment in, umbriel.service
-    # in session.slice, umbriel-shutdown.target on exit. The module registers it with the greeter.
-    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.desktop.umbriel.enable) {
+    # Its package ships start-umbriel: login environment in, umbriel.service in session.slice,
+    # umbriel-shutdown.target on exit. The module registers it with the greeter.
+    config = lib.mkIf config.fireproof.desktop.enable {
       programs.umbriel.enable = true;
       # niri-dynamic-workspaces creates umbriel workspaces by rewriting a per-session include
       # (NDW_UMBRIEL_INCLUDE) and reloading. umbriel and everything it spawns inherit the path;
@@ -21,12 +21,17 @@
           ExecStartPre = "${pkgs.coreutils}/bin/touch %t/ndw-umbriel/workspaces.toml";
         };
       };
-      # Umbriel leaves the power key to logind, whose default is poweroff; niri suspends.
+      # Umbriel leaves the power key to logind, whose default is poweroff.
       services.logind.settings.Login.HandlePowerKey = "suspend";
-      # niri's choices beside umbriel's own portal (capture, global shortcuts).
-      xdg.portal.config.umbriel = {
-        "org.freedesktop.impl.portal.FileChooser" = ["luciole" "gtk"];
-        "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
+      xdg.portal = {
+        enable = true;
+        xdgOpenUsePortal = true;
+        # This file outranks the umbriel-portals.conf umbriel's portal ships, so restate its default.
+        config.umbriel = {
+          default = ["umbriel" "gtk"];
+          "org.freedesktop.impl.portal.FileChooser" = ["luciole" "gtk"];
+          "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
+        };
       };
     };
   };

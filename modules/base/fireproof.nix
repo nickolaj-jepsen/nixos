@@ -39,11 +39,9 @@ let
       scripts.tunnel-home.enable = lib.mkEnableOption "tunnel-home, an sshuttle wrapper for reaching a remote network over SSH";
 
       desktop = {
-        enable = lib.mkEnableOption "desktop environment with niri, greetd, and all desktop features";
+        enable = lib.mkEnableOption "desktop environment with umbriel, greetd, and all desktop features";
         autologin.enable = lib.mkEnableOption "signing in without a greeter even when no LUKS passphrase was typed at boot. Only for hosts where every disk unlock needs a human (no TPM-only slot)";
-        alwaysGreeter.enable = lib.mkEnableOption "the greeter on every sign-in, to pick a session: no silent sign-in with the LUKS passphrase, so the password is typed again";
-        umbriel.enable = lib.mkEnableOption "umbriel as another session beside niri, picked in the greeter";
-        boot-splash.enable = lib.mkEnableOption "the themed boot chain: a styled Limine, the Plymouth hex dump and a handoff into niri with no text console in between";
+        boot-splash.enable = lib.mkEnableOption "the themed boot chain: a styled Limine, the Plymouth hex dump and a handoff into the greeter or umbriel with no text console in between";
         editor = lib.mkOption {
           type = lib.types.enum ["zed" "vscode"];
           default = "zed";
@@ -240,7 +238,7 @@ let
               type = lib.types.nullOr lib.types.int;
               default = null;
             };
-            refreshRateNiri = lib.mkOption {
+            refreshRate = lib.mkOption {
               type = lib.types.nullOr lib.types.float;
               default = null;
               example = 60.0;
@@ -266,7 +264,6 @@ let
               type = lib.types.bool;
               default = true;
             };
-            vrr = lib.mkEnableOption "on-demand VRR in niri: active only while a window that opts in is on this output";
             # When unset on every entry, consumers fall back to the first active entry (fpLib.primaryMonitor).
             primary = lib.mkOption {
               type = lib.types.bool;

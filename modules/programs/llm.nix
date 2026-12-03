@@ -1,6 +1,6 @@
 # Local models on the dev.llm host's GPU, fronted by llama-swap so only one is
 # loaded and only while something is actually asking (5 min TTL) — the card is
-# shared with niri, the browser, and anything else wanting it.
+# shared with umbriel, the browser, and anything else wanting it.
 # The model/quant/context set per card lives in _llm-models.nix.
 #
 # Weights stay out of the Nix store: up to 12 GiB each, and fetchurl can't resume.

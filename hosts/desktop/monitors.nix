@@ -7,8 +7,7 @@
         width = 2560;
         height = 1440;
       };
-      refreshRateNiri = 170.001;
-      vrr = true;
+      refreshRate = 170.001;
       position = {
         x = 0;
         y = 0;
@@ -22,8 +21,7 @@
         width = 2560;
         height = 1440;
       };
-      refreshRateNiri = 239.970;
-      vrr = true;
+      refreshRate = 239.970;
       position = {
         x = 2560;
         y = 0;
@@ -36,8 +34,7 @@
         width = 2560;
         height = 1440;
       };
-      refreshRateNiri = 165.000;
-      vrr = true;
+      refreshRate = 165.000;
       position = {
         x = 5120;
         y = 0;

@@ -106,7 +106,7 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  # Chromium detects only GNOME/KDE, so niri would get the plaintext store.
+  # Chromium detects only GNOME/KDE, so umbriel would get the plaintext store.
   postFixup = ''
     makeWrapper $out/lib/claude-desktop/claude-desktop $out/bin/claude-desktop \
       --prefix XDG_DATA_DIRS : "$GSETTINGS_SCHEMAS_PATH" \

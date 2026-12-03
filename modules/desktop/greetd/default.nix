@@ -7,7 +7,6 @@
   }: let
     autologin = pkgs.writers.writePython3Bin "greetd-autologin" {} (builtins.readFile ./autologin.py);
     always = config.fireproof.desktop.autologin.enable;
-    greeterOnly = config.fireproof.desktop.alwaysGreeter.enable;
     palette = import ../noctalia/_palette.nix config.fireproof.theme.colors;
     system = pkgs.stdenv.hostPlatform.system;
     inherit (inputs.walldye.packages.${system}.default) mkWallpaper;
@@ -41,7 +40,7 @@
         # Noctalia's appearance sync pushes a wallpaper picked in the GUI without a password.
         passwordless-sync-users = [config.fireproof.username];
         settings = {
-          session.default = "niri";
+          session.default = "Umbriel";
           user.default = config.fireproof.username;
           appearance = {
             # A complete palette here wins over the one the shell syncs.
@@ -63,9 +62,9 @@
                 else toString (m.transform * 90));
               scales = perOutput (m: toString m.scale);
             }
-            // lib.optionalAttrs (monitors != [] && lib.all (m: m.refreshRateNiri != null) monitors) {
+            // lib.optionalAttrs (monitors != [] && lib.all (m: m.refreshRate != null) monitors) {
               # Nominal rates; the greeter matches fractional modes within 1 Hz.
-              refresh_rate = perOutput (m: toString (builtins.floor (m.refreshRateNiri + 0.5)));
+              refresh_rate = perOutput (m: toString (builtins.floor (m.refreshRate + 0.5)));
             };
           cursor = {
             theme = "Adwaita";
@@ -85,29 +84,17 @@
           # Skips the greeter only when PAM signs in silently with the typed LUKS passphrase; a
           # TPM unlock caches none, so those hosts (and mismatched passwords) still get a prompt.
           # With autologin PAM always signs in silently, so the greeter only catches IPC failures.
-          # alwaysGreeter skips autologin.py, so every sign-in picks a session.
-          default_session.command = lib.escapeShellArgs (
-            lib.optionals (!greeterOnly) [
+          default_session.command = lib.escapeShellArgs ([
               (lib.getExe autologin)
               config.fireproof.username
-              (lib.getExe' config.programs.niri.package "niri-session")
+              (lib.getExe' config.programs.umbriel.package "start-umbriel")
               "--"
             ]
-            ++ greeter
-          );
+            ++ greeter);
         };
       };
 
-      assertions = [
-        {
-          assertion = !(always && greeterOnly);
-          message = "fireproof.desktop.autologin and alwaysGreeter contradict each other; enable one.";
-        }
-      ];
-
-      # With alwaysGreeter the cached LUKS passphrase must stay out: try_first_pass would accept
-      # it and sign in before the greeter's prompt. The typed password still unlocks the keyring.
-      security.pam.services.greetd.rules.auth = lib.mkIf (!greeterOnly) {
+      security.pam.services.greetd.rules.auth = {
         # systemd-cryptsetup keeps a typed passphrase in root's keyring for 2.5 min; use it as
         # the login password, which also unlocks gnome-keyring. No-op when nothing is cached.
         systemd_loadkey = {

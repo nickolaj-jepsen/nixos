@@ -1,6 +1,6 @@
 # Every frame between the bootloader and the desktop is the Flexoki background: Limine in the
 # palette, Plymouth's hex dump of the disk unlocking (fireproof.script), and a GDM-style handoff so no text console
-# shows between Plymouth and niri.
+# shows between Plymouth and the compositor.
 {
   flake.modules.nixos.boot-splash = {
     config,
@@ -59,14 +59,14 @@
       EOF
     '';
 
-    # The kernel, Plymouth and niri then agree on each mode, so niri's first commit needs no
-    # blanking modeset; DRM only matches a whole-number refresh. A disabled output stays dark.
+    # The kernel, Plymouth and the compositor then agree on each mode, so its first commit needs
+    # no blanking modeset; DRM only matches a whole-number refresh. A disabled output stays dark.
     # `:d` forces the connector off in DRM, so it reads "disconnected" whatever is plugged in, until a reboot drops it.
     videoParam = m:
       if !m.enable
       then "video=${m.name}:d"
-      else "video=${m.name}:${toString m.resolution.width}x${toString m.resolution.height}@${toString (builtins.floor (m.refreshRateNiri + 0.5))}";
-    modedMonitors = lib.filter (m: m.name != null && (!m.enable || (m.resolution.width != null && m.refreshRateNiri != null))) config.fireproof.monitors;
+      else "video=${m.name}:${toString m.resolution.width}x${toString m.resolution.height}@${toString (builtins.floor (m.refreshRate + 0.5))}";
+    modedMonitors = lib.filter (m: m.name != null && (!m.enable || (m.resolution.width != null && m.refreshRate != null))) config.fireproof.monitors;
 
     # Fades the dump out, then lets the greeter's compositor take DRM master while Plymouth's
     # last frame stays on screen.
@@ -76,12 +76,13 @@
       sleep 0.5
       ${plymouth} deactivate
     '';
-    # Plymouth's framebuffer is freed when it exits, which blanks the screen unless niri has
-    # already replaced it; without a niri the plain quit brings the console back.
+    # Plymouth's framebuffer is freed when it exits, which blanks the screen unless a compositor
+    # has already replaced it; without one the plain quit brings the console back. comm is cut to
+    # 15 characters, so noctalia-greeter-compositor shows as noctalia-greete.
     handoffFinish = pkgs.writeShellScript "plymouth-handoff-finish" ''
       ${plymouth} --ping || exit 0
       for _ in $(seq 300); do
-        if ${lib.getExe' pkgs.procps "pgrep"} -x niri >/dev/null; then
+        if ${lib.getExe' pkgs.procps "pgrep"} -x 'umbriel|noctalia-greete' >/dev/null; then
           sleep 2
           exec ${plymouth} quit --retain-splash
         fi
@@ -137,8 +138,8 @@
         };
       };
 
-      # GDM's handoff: deactivate before the greeter starts, quit --retain-splash once niri has
-      # drawn. Plymouth's own quit unit would hide the splash before greetd even starts.
+      # GDM's handoff: deactivate before the greeter starts, quit --retain-splash once the
+      # compositor has drawn. Plymouth's own quit unit would hide the splash before greetd even starts.
       services.greetd.greeterManagesPlymouth = true;
       systemd.services.plymouth-quit.wantedBy = lib.mkForce [];
       systemd.services.greetd = {
@@ -160,7 +161,7 @@
         };
       };
 
-      # greetd puts its VT in text mode, which lets the console draw between Plymouth and niri.
+      # greetd puts its VT in text mode, which lets the console draw between Plymouth and the compositor.
       # Every greeter here is graphical, so graphics mode, as GDM does.
       services.greetd.package = pkgs.greetd.overrideAttrs (old: {
         postPatch =

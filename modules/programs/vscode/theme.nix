@@ -11,7 +11,7 @@
         # Keep Darcula for syntax highlighting
         "workbench.colorTheme" = "Darcula Theme from IntelliJ";
         "window.titleBarStyle" = "custom";
-        "window.controlsStyle" = "hidden"; # niri manages the window
+        "window.controlsStyle" = "hidden"; # umbriel manages the window
 
         # Font
         "editor.fontFamily" = "'${config.fireproof.theme.font.family}', 'monospace', monospace";

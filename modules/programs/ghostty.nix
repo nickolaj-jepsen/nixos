@@ -23,7 +23,7 @@
         package = fpLib.mkDarwinGuiPackage pkgs pkgs.unstable.ghostty;
         enableFishIntegration = config.programs.fish.enable;
         settings = {
-          # niri draws its own decorations; macOS wants the native titlebar.
+          # umbriel draws its own decorations; macOS wants the native titlebar.
           window-decoration = pkgs.stdenv.isDarwin;
           theme = "fireproof";
           # Retina displays make 11pt look tiny; bump it on macOS.
@@ -52,7 +52,7 @@
           notify-on-command-finish = "unfocused";
           notify-on-command-finish-action = "bell";
           notify-on-command-finish-after = "30s";
-          # niri clips windows to 8px rounded corners; pad the cell grid so
+          # umbriel clips windows to 8px rounded corners; pad the cell grid so
           # glyphs don't touch the clipped edge, and extend the bg into the pad.
           window-padding-balance = true;
           window-padding-color = "extend";

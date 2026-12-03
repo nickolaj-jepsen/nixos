@@ -37,7 +37,7 @@
     ...
   }: {
     config = lib.mkIf config.fireproof.hardware.nvidia.enable {
-      # User-manager env, not niri's: apps launched from noctalia.service never see niri's environment.
+      # User-manager env, not umbriel's: apps launched from noctalia.service never see umbriel's environment.
       systemd.user.sessionVariables = {
         "LIBVA_DRIVER_NAME" = "nvidia";
         "__GLX_VENDOR_LIBRARY_NAME" = "nvidia";

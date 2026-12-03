@@ -6,12 +6,12 @@
     ...
   }: {
     config = lib.mkIf config.fireproof.hardware.physical {
-      # Diagnose lag/pressure: journalctl --user -t niri | grep 'lagging behind'
+      # Diagnose lag/pressure: journalctl --user -t umbriel
       # cat /proc/pressure/{cpu,memory,io}; systemd-cgtop; journalctl -u earlyoom
       # No sched_ext scheduler (scx_bpfland & co.): they ignore cgroup CPU weights, which is what
-      # keeps niri in session.slice responsive while app.slice is saturated; under scx_bpfland a
+      # keeps umbriel in session.slice responsive while app.slice is saturated; under scx_bpfland a
       # single parallel build made input lag. The kernel's EEVDF honours them.
-      # Give the session a bigger share than stock: under 32 CPU hogs it halved niri's worst wait.
+      # Give the session a bigger share than stock: under 32 CPU hogs it halved the compositor's worst wait.
       systemd.user.slices.session = lib.mkIf config.fireproof.desktop.enable {
         overrideStrategy = "asDropin";
         sliceConfig.CPUWeight = 1000;
@@ -24,16 +24,9 @@
       # Firefox outranks the rest of app.slice: inside it CPU is otherwise shared per thread, so a
       # dozen busy agent terminals left it ~1 of 16 cores. With this it kept ~90% of what it asked
       # for beside 32 CPU hogs. A weight on any app scope also makes app.slice share per app.
-      # niri's prefix drop-in matches its transient scopes (app-niri-firefox-<id>.scope); Noctalia
-      # starts app-firefox@<uuid>.service, whose instances read the template's drop-ins.
+      # Noctalia starts app-firefox@<uuid>.service, whose instances read the template's drop-ins.
+      # umbriel's app-umbriel-<pid>-<n>.scope names carry no app, so Firefox launched by a bind misses it.
       systemd.user.units = lib.mkIf config.fireproof.desktop.enable {
-        "app-niri-firefox-.scope" = {
-          overrideStrategy = "asDropin";
-          text = ''
-            [Scope]
-            CPUWeight=1000
-          '';
-        };
         "app-firefox@.service" = {
           overrideStrategy = "asDropin";
           text = ''

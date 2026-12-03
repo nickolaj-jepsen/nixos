@@ -4,7 +4,6 @@
     fireproof.trusted = true;
 
     fireproof.desktop.enable = true;
-    fireproof.desktop.umbriel.enable = true;
     fireproof.dev.enable = true;
     fireproof.work.enable = true;
     fireproof.hardware.nvidia.enable = true;

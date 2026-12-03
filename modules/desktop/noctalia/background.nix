@@ -19,7 +19,7 @@
       backgrounds-portrait = mkBackgrounds 2160 3840;
     };
     wallpaper = dir: "${config.xdg.dataHome}/${dir}/dither-moon.png";
-    # Odd transforms are 90°/270° (niri-outputs multiplies by 90).
+    # Odd transforms are 90°/270° (outputs multiply by 90).
     portraitMonitors = lib.filter (m: m.name != null && m.transform != null && lib.mod m.transform 2 == 1) config.fireproof.monitors;
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {

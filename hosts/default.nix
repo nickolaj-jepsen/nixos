@@ -46,12 +46,6 @@
 
   homeLeaves = builtins.attrValues config.flake.modules.homeManager;
 
-  # niri-flake's nixos module wires up its own HM half; darwin + standalone HM import it by hand so the inert niri leaves type-check.
-  niriHome = [
-    inputs.niri.homeModules.niri
-    ({pkgs, ...}: {programs.niri.package = lib.mkDefault pkgs.niri-unstable;})
-  ];
-
   # `shared` sets fireproof.* in BOTH evals (the no-bridge fact flow); HM user read from resulting config.fireproof.username.
   embeddedHome = modules: {config, ...}: {
     home-manager = {
@@ -92,7 +86,7 @@
           {nixpkgs.hostPlatform = "aarch64-darwin";}
           inputs.home-manager.darwinModules.home-manager
           inputs.self.darwinModules.overlays
-          (embeddedHome (homeManagerModules ++ shared ++ niriHome))
+          (embeddedHome (homeManagerModules ++ shared))
           ({config, ...}: let
             inherit (config.fireproof) username hostname;
           in {
@@ -119,7 +113,6 @@
       };
       modules =
         homeLeaves
-        ++ niriHome
         ++ [
           ({config, ...}: {
             home.username = lib.mkDefault config.fireproof.username;

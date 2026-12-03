@@ -5,7 +5,7 @@
     pkgs,
     ...
   }: let
-    workspaces = import ../_workspaces.nix;
+    workspaces = import ./_workspaces.nix;
   in {
     imports = [
       inputs.niri-dynamic-workspaces.homeModules.default
@@ -21,8 +21,8 @@
 
           workspace =
             {
-              # Pinned to the fixed niri workspaces (Mod+q/w/e/r/t -> "01".."05"),
-              # mirroring the focus-workspace binds in niri/binds.nix.
+              # Pinned to the fixed workspaces (Mod+q/w/e/r/t -> "01".."05"),
+              # mirroring the workspace binds in umbriel/settings.nix.
               q = {
                 static = "01";
                 name = "browser";
@@ -75,14 +75,13 @@
         };
       };
 
-      # Part of the shell: beside niri in session.slice. Its programs are spawned through niri,
-      # so they still land in app.slice scopes.
+      # Part of the shell: beside umbriel in session.slice. Its programs are spawned through
+      # umbriel, so they still land in app.slice scopes.
       systemd.user.services.niri-dynamic-workspaces = {
         Service.Slice = "session.slice";
-        # A warm daemon opens the overlay in ~90 ms against ~350 ms for a cold GTK start, so run it
-        # in umbriel sessions too (umbriel exports UMBRIEL_SOCKET before graphical-session.target).
-        Unit.ConditionEnvironment = lib.mkForce ["|NIRI_SOCKET" "|UMBRIEL_SOCKET"];
-        # The include umbriel.service creates (modules/desktop/umbriel); unused under niri.
+        # umbriel exports UMBRIEL_SOCKET before graphical-session.target.
+        Unit.ConditionEnvironment = lib.mkForce "UMBRIEL_SOCKET";
+        # The include umbriel.service creates (modules/desktop/umbriel).
         Service.Environment = ["NDW_UMBRIEL_INCLUDE=%t/ndw-umbriel/workspaces.toml"];
       };
     };

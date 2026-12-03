@@ -90,10 +90,6 @@
     nvf.url = "github:NotAShelf/nvf";
     nvf.inputs.nixpkgs.follows = "nixpkgs";
 
-    niri.url = "github:sodiboo/niri-flake";
-    niri.inputs.nixpkgs.follows = "nixpkgs";
-    niri.inputs.nixpkgs-stable.follows = "nixpkgs";
-
     # Built locally against our nixpkgs: noctalia's cachix needs umbriel's own nixpkgs, a second
     # Mesa beside the system's graphics stack.
     umbriel.url = "github:noctalia-dev/umbriel";
@@ -120,12 +116,13 @@
     walldye.url = "github:nickolaj-jepsen/walldye";
     walldye.inputs.nixpkgs.follows = "nixpkgs";
 
-    # The umbriel-improvements branch adds an experimental Umbriel backend; niri is unchanged.
+    # The umbriel-improvements branch adds the Umbriel backend.
     niri-dynamic-workspaces.url = "github:nickolaj-jepsen/niri-dynamic-workspaces/umbriel-improvements";
     niri-dynamic-workspaces.inputs.nixpkgs.follows = "nixpkgs";
     niri-dynamic-workspaces.inputs.flake-parts.follows = "flake-parts";
     niri-dynamic-workspaces.inputs.home-manager.follows = "home-manager";
-    niri-dynamic-workspaces.inputs.niri-flake.follows = "niri";
+    # Only its own checks use niri-flake.
+    niri-dynamic-workspaces.inputs.niri-flake.follows = "";
     # Only its e2e dev shell uses umbriel.
     niri-dynamic-workspaces.inputs.umbriel.follows = "umbriel";
 

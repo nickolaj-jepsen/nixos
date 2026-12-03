@@ -164,7 +164,7 @@
                   font-weight: bold;
                 }
 
-                /* niri draws no decorations and closes windows itself; drop Obsidian's min/max/close. */
+                /* umbriel draws no decorations and closes windows itself; drop Obsidian's min/max/close. */
                 body.mod-linux .titlebar-button-container.mod-right {
                   display: none;
                 }

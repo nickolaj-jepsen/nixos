@@ -1,5 +1,5 @@
-# niri/settings.nix, niri/outputs.nix and niri/binds.nix in umbriel's terms. umbriel takes much
-# of its design from niri, so most keys map one to one; the rest are marked where they differ.
+# The session's settings, outputs and binds, carried over from the former niri config. umbriel
+# takes much of its design from niri, so the comments below still name niri where they differ.
 {
   inputs,
   fpLib,
@@ -58,11 +58,11 @@
         // lib.optionalAttrs (m.resolution.width != null && m.resolution.height != null) {
           mode =
             "${toString m.resolution.width}x${toString m.resolution.height}"
-            + lib.optionalString (m.refreshRateNiri != null) "@${toString m.refreshRateNiri}";
+            + lib.optionalString (m.refreshRate != null) "@${toString m.refreshRate}";
         };
 
     workspaceKeys = ["q" "w" "e" "r" "t"];
-    # niri's named workspaces "01".."05"; a bare 01 would mean position 1.
+    # Named workspaces "01".."05"; a bare 01 would mean position 1.
     workspaceBinds = lib.listToAttrs (lib.concatLists (lib.imap1 (n: key: let
         name = "0${toString n}";
       in [
@@ -78,7 +78,7 @@
   in {
     imports = [inputs.umbriel.homeModules.default];
 
-    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.desktop.umbriel.enable && pkgs.stdenv.isLinux) {
+    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.isLinux) {
       programs.umbriel = {
         enable = true;
         package = null;
@@ -215,7 +215,7 @@
             };
           };
 
-          # zed-scratch's note (Mod+N): umbriel's named scratchpads launch and float it natively.
+          # The scratch note (Mod+N): umbriel's named scratchpads launch and float it natively.
           scratchpad = lib.optionals config.fireproof.dev.enable [
             {
               name = "zed";
@@ -386,7 +386,7 @@
               "Mod+Return" = "spawn ${workspaceKitty}";
               "Mod+Shift+Return" = "spawn ${workspaceKitty} --in-column";
               "Mod+Backspace" = "window-close";
-              # SIGKILL to the client, what window-kill does under niri.
+              # SIGKILL to the client.
               "Mod+Shift+Backspace" = "window-kill";
 
               # niri's built-ins: Mod+middle-drag pans; Alt/Mod+Tab's recent-windows switcher has

@@ -16,7 +16,7 @@
 
     # A separate --user-data-dir is what makes the two instances independent (own
     # profile, cookies, extensions) and lets them run at the same time; --class
-    # gives the work windows their own app-id so niri/taskbars can tell them apart.
+    # gives the work windows their own app-id so umbriel/taskbars can tell them apart.
     chromiumWork = pkgs.writeShellApplication {
       name = "chromium-work";
       runtimeInputs = [config.programs.chromium.package];

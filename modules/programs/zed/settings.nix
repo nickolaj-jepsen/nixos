@@ -50,7 +50,7 @@
           icon_theme = "Seti Icon Theme";
 
           title_bar = {
-            # niri manages the window, like VSCode's hidden controlsStyle.
+            # umbriel manages the window, like VSCode's hidden controlsStyle.
             button_layout = "";
             show_menus = false;
             show_branch_status_icon = false;

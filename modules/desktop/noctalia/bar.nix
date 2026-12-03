@@ -51,11 +51,7 @@
           capsule_padding = 8;
           capsule_thickness = 0.78;
 
-          start =
-            ["launcher" "clock" "workspaces"]
-            # Hides itself outside an umbriel session.
-            ++ lib.optional config.fireproof.desktop.umbriel.enable "umbriel-layout"
-            ++ ["dynamic-workspaces" "taskbar"];
+          start = ["launcher" "clock" "workspaces" "umbriel-layout" "dynamic-workspaces" "taskbar"];
           center = ["active_window"];
           end =
             ["media" "recorder" "tray"]
@@ -107,9 +103,7 @@
 
           # Plugin widgets, enabled in plugins.nix.
           recorder.type = "noctalia/screen_recorder:recorder";
-          umbriel-layout = lib.mkIf config.fireproof.desktop.umbriel.enable {
-            type = "noctalia/umbriel-companion:bar";
-          };
+          umbriel-layout.type = "noctalia/umbriel-companion:bar";
 
           # The flat strip can't group by app; one workspace group with one tile per app can.
           taskbar = {

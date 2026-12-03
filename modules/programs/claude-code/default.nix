@@ -345,7 +345,7 @@
         # Transcripts are training/eval data for the pi auto-gate judge; the
         # default prunes them after 30 days.
         cleanupPeriodDays = 3650;
-        # Drives niri's urgency hint.
+        # Drives the compositor's urgency hint.
         preferredNotifChannel = "terminal_bell";
         # /effort saves per model under modelSettings, but settings.json is a
         # read-only store symlink, so those picks only last the session. Keys are

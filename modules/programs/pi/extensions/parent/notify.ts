@@ -1,6 +1,6 @@
 /**
  * Rings the terminal bell when a run blocks on a dialog and when it finishes,
- * like Claude Code's terminal_bell channel; the bell sets niri's urgency hint.
+ * like Claude Code's terminal_bell channel; the bell sets the compositor's urgency hint.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Services } from "./services.ts";

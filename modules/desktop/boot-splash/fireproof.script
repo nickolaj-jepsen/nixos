@@ -4,7 +4,7 @@
 # character selects one more byte of it; a wrong passphrase retracts the selection; the root
 # mount seeks into the data segment and decrypts the btrfs superblock until _BHRfS_M is selected.
 # While it waits for input a muted label names what it wants (touch, PIN, passphrase).
-# `plymouth update --status=handoff` fades it to the bare background niri starts from; shutdown
+# `plymouth update --status=handoff` fades it to the bare background the compositor starts from; shutdown
 # re-encrypts and runs back to the LUKS magic. Lengths are pixels, times seconds.
 
 Window.SetBackgroundTopColor(@bgR@, @bgG@, @bgB@);

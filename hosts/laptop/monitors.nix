@@ -6,7 +6,7 @@
         width = 1920;
         height = 1080;
       };
-      refreshRateNiri = 60.0;
+      refreshRate = 60.0;
     }
   ];
 }

@@ -217,26 +217,6 @@
             libnotify
           ];
         })
-        (makeScript {
-          path = ./window-kill.bash;
-          runtimeInputs = with pkgs; [
-            niri-unstable # match the running compositor's IPC
-            jq
-            procps
-            libnotify
-          ];
-        })
-      ]
-      # The niri scratch note; zeditor comes from PATH, which only a dev host has.
-      ++ lib.optionals (config.fireproof.desktop.enable && config.fireproof.dev.enable && pkgs.stdenv.isLinux) [
-        (makeScript {
-          path = ./zed-scratch.bash;
-          runtimeInputs = with pkgs; [
-            niri-unstable # match the running compositor's IPC
-            nirius
-            coreutils
-          ];
-        })
       ];
   };
 }
