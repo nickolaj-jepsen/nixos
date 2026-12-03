@@ -225,10 +225,17 @@ let
         description = "Per-output display configuration.";
         type = lib.types.listOf (lib.types.submodule {
           options = {
+            # The connector. Only the kernel's video= and per-output wallpapers need it; the rest use outputName.
             name = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
               example = "DP-1";
+            };
+            # "<make> <model> <serial>" as `umbriel outputs` prints its Config name, so the layout follows the monitor between ports.
+            identity = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "GIGA-BYTE TECHNOLOGY CO., LTD. M27Q 23250B002073";
             };
             resolution.width = lib.mkOption {
               type = lib.types.nullOr lib.types.int;

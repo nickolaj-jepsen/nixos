@@ -1,4 +1,8 @@
-{inputs, ...}: {
+{
+  inputs,
+  fpLib,
+  ...
+}: {
   flake.modules.nixos.greetd = {
     config,
     lib,
@@ -12,8 +16,8 @@
     inherit (inputs.walldye.packages.${system}.default) mkWallpaper;
 
     # The session's outputs, so the handover to the session's compositor changes no mode.
-    monitors = lib.filter (m: m.name != null && m.enable) config.fireproof.monitors;
-    perOutput = f: lib.concatMapStringsSep "; " (m: "${m.name}:${f m}") monitors;
+    monitors = lib.filter (m: fpLib.outputName m != null && m.enable) config.fireproof.monitors;
+    perOutput = f: lib.concatMapStringsSep "; " (m: "${fpLib.outputName m}:${f m}") monitors;
     portrait = m: m.transform != null && lib.mod m.transform 2 == 1;
     wallpaper = width: height: {
       path = toString (mkWallpaper {
@@ -50,8 +54,9 @@
             font_family = "Inter Variable";
             wallpaper = wallpaper 3840 2160;
             wallpapers =
+              # These take connectors only.
               lib.listToAttrs (map (m: lib.nameValuePair m.name (wallpaper 2160 3840))
-                (lib.filter portrait monitors));
+                (lib.filter (m: m.name != null && portrait m) monitors));
           };
           output =
             lib.optionalAttrs (monitors != []) {

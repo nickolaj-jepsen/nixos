@@ -1,6 +1,12 @@
 {lib}: let
   activeMonitors = monitors: builtins.filter (m: m.enable) monitors;
 
+  # How umbriel, the greeter and the noctalia bar select a monitor: its identity, else its connector.
+  outputName = m:
+    if m.identity or null != null
+    then m.identity
+    else m.name or null;
+
   # Returns {} when no active monitors; guard with `primaryMonitor monitors != {}`.
   primaryMonitor = monitors: let
     active = activeMonitors monitors;
@@ -9,7 +15,12 @@
     then {}
     else lib.findFirst (m: m.primary or false) (builtins.head active) active;
 
-  primaryMonitorName = monitors: (primaryMonitor monitors).name or "";
+  primaryMonitorName = monitors: let
+    name = outputName (primaryMonitor monitors);
+  in
+    if name == null
+    then ""
+    else name;
 
   secondaryMonitors = monitors: let
     primary = primaryMonitor monitors;
@@ -47,7 +58,7 @@
   in
     digit (builtins.substring i 1 hex) * 16 + digit (builtins.substring (i + 1) 1 hex);
 in {
-  inherit primaryMonitor primaryMonitorName secondaryMonitors hunspellLanguages;
+  inherit outputName primaryMonitor primaryMonitorName secondaryMonitors hunspellLanguages;
 
   mkHunspell = pkgs: pkgs.hunspell.withDicts (d: map (name: d.${name}) hunspellLanguages);
   hunspellPersonalDictionary = config: "${config.xdg.configHome}/hunspell/personal.dic";

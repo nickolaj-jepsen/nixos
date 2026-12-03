@@ -13,7 +13,7 @@
     secondaryOverride = m: let
       leftOfPrimary = m.position.x <= primaryX;
     in {
-      match = m.name;
+      match = fpLib.outputName m;
       start = lib.optional (!leftOfPrimary) "workspaces";
       center = [];
       end = lib.optional leftOfPrimary "workspaces";
@@ -66,7 +66,7 @@
           ];
 
           monitor =
-            lib.listToAttrs (map (m: lib.nameValuePair m.name (secondaryOverride m))
+            lib.listToAttrs (map (m: lib.nameValuePair (fpLib.outputName m) (secondaryOverride m))
               (fpLib.secondaryMonitors monitors));
         };
 

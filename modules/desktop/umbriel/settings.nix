@@ -49,7 +49,7 @@
             if m.transform == null || m.transform == 0
             then "normal"
             else toString (m.transform * 90);
-          focus_at_startup = m.name == primary;
+          focus_at_startup = fpLib.outputName m == primary;
         }
         # A portrait output (90° or 270°) gets side-by-side workspaces, which turns its strip vertical.
         // lib.optionalAttrs (m.transform != null && lib.mod m.transform 2 == 1) {
@@ -94,8 +94,8 @@
           environment.NIXOS_OZONE_WL = "1";
 
           output =
-            lib.listToAttrs (map (m: lib.nameValuePair m.name (output m))
-              (lib.filter (m: m.name != null) config.fireproof.monitors));
+            lib.listToAttrs (map (m: lib.nameValuePair (fpLib.outputName m) (output m))
+              (lib.filter (m: fpLib.outputName m != null) config.fireproof.monitors));
 
           # Named workspaces stay while empty; the rest are niri-style dynamic, stacked vertically.
           workspace = map (name: {inherit name;} // lib.optionalAttrs (primary != "") {output = primary;}) ["01" "02" "03" "04" "05"];
