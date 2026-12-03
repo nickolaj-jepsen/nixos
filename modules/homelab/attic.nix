@@ -42,7 +42,8 @@
         environmentFile = config.age.secrets.atticd-env.path;
         settings = {
           listen = "127.0.0.1:${toString port}";
-          database.url = "postgresql:///atticd?host=/run/postgresql";
+          # Name the role: on 26.11 atticd can't resolve its DynamicUser's name and connects as "anonymous".
+          database.url = "postgresql:///atticd?host=/run/postgresql&user=atticd";
           storage = {
             type = "local";
             path = "/var/lib/atticd/storage";
