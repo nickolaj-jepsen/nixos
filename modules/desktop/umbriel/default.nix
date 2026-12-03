@@ -1,12 +1,10 @@
-{inputs, ...}: {
+{
   flake.modules.nixos.umbriel = {
     config,
     lib,
     pkgs,
     ...
   }: {
-    imports = [inputs.umbriel.nixosModules.default];
-
     # Its package ships start-umbriel: login environment in, umbriel.service in session.slice,
     # umbriel-shutdown.target on exit. The module registers it with the greeter.
     config = lib.mkIf config.fireproof.desktop.enable {
@@ -26,6 +24,8 @@
       xdg.portal = {
         enable = true;
         xdgOpenUsePortal = true;
+        # The "gtk" below; nixpkgs' umbriel module adds only umbriel's own portal.
+        extraPortals = [pkgs.xdg-desktop-portal-gtk];
         # This file outranks the umbriel-portals.conf umbriel's portal ships, so restate its default.
         config.umbriel = {
           default = ["umbriel" "gtk"];

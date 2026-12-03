@@ -1,10 +1,6 @@
 # The session's settings, outputs and binds, carried over from the former niri config. umbriel
 # takes much of its design from niri, so the comments below still name niri where they differ.
-{
-  inputs,
-  fpLib,
-  ...
-}: {
+{fpLib, ...}: {
   flake.modules.homeManager.umbriel-settings = {
     config,
     lib,
@@ -13,16 +9,16 @@
   }: let
     c = config.fireproof.theme.colors;
     color = hex: "#${hex}FF";
-    package = inputs.umbriel.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    tomlFormat = pkgs.formats.toml {};
     primary = fpLib.primaryMonitorName config.fireproof.monitors;
 
-    toml = (pkgs.formats.toml {}).generate "umbriel-config.toml" config.programs.umbriel.settings;
-    # The HM module dropped build-time checks; unknown keys and bad binds only warn at runtime.
+    toml = tomlFormat.generate "umbriel-config.toml" config.programs.umbriel.settings;
+    # Umbriel itself only warns about unknown keys and bad binds at runtime; fail the build instead.
     validated = pkgs.runCommand "umbriel-config.toml" {} ''
       cp ${toml} $out
       # An unset NDW_UMBRIEL_INCLUDE fails the include even though it is optional; the service sets it.
       : > workspaces.toml
-      NDW_UMBRIEL_INCLUDE=$PWD/workspaces.toml ${lib.getExe' package "umbriel"} config validate -c $out
+      NDW_UMBRIEL_INCLUDE=$PWD/workspaces.toml ${lib.getExe' pkgs.umbriel "umbriel"} config validate -c $out
     '';
 
     scratchFile = "${config.xdg.dataHome}/scratch/scratch.md";
@@ -34,7 +30,7 @@
 
     workspaceKitty = lib.getExe (pkgs.writeShellApplication {
       name = "umbriel-workspace-kitty";
-      runtimeInputs = [package pkgs.jq config.programs.kitty.package pkgs.coreutils config.programs.niri-dynamic-workspaces.package];
+      runtimeInputs = [pkgs.umbriel pkgs.jq config.programs.kitty.package pkgs.coreutils config.programs.niri-dynamic-workspaces.package];
       text = builtins.readFile ./scripts/workspace-kitty.sh;
     });
 
@@ -76,13 +72,15 @@
       allow_when_locked = true;
     };
   in {
-    imports = [inputs.umbriel.homeModules.default];
+    # home-manager has no umbriel module; the system's programs.umbriel installs it.
+    options.programs.umbriel.settings = lib.mkOption {
+      inherit (tomlFormat) type;
+      default = {};
+      description = "Written to ~/.config/umbriel/config.toml, validated at build time.";
+    };
 
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       programs.umbriel = {
-        enable = true;
-        package = null;
-
         settings = {
           include.optional.files = ["$NDW_UMBRIEL_INCLUDE"];
 
@@ -416,7 +414,7 @@
           (builtins.readFile ./scripts/smerge.sh);
       }));
 
-      xdg.configFile."umbriel/config.toml".source = lib.mkForce validated;
+      xdg.configFile."umbriel/config.toml".source = validated;
     };
   };
 }

@@ -22,8 +22,17 @@
     config = lib.mkIf (desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       programs.noctalia = {
         # Plugin dependencies the session PATH lacks; git, xdg-open and zeditor come from the
-        # user profile.
-        extraPackages = with pkgs; [slurp nix-search-tv fzf sqlite];
+        # user profile. A wrapper, not a rebuild: home-manager's module has no extraPackages.
+        package = pkgs.symlinkJoin {
+          name = "${pkgs.noctalia.name}-wrapped";
+          paths = [pkgs.noctalia];
+          nativeBuildInputs = [pkgs.makeWrapper];
+          postBuild = ''
+            wrapProgram $out/bin/noctalia \
+              --prefix PATH : ${lib.makeBinPath (with pkgs; [slurp nix-search-tv fzf sqlite])}
+          '';
+          inherit (pkgs.noctalia) meta;
+        };
 
         settings = {
           plugins = {

@@ -1,12 +1,10 @@
-{inputs, ...}: {
+{
   flake.modules.homeManager.noctalia = {
     config,
     lib,
     pkgs,
     ...
   }: {
-    imports = [inputs.noctalia.homeModules.default];
-
     # Settings changed in the GUI land in ~/.local/state/noctalia/settings.toml, which holds only
     # what differs from this config and outranks it: a key set there ignores later changes here.
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {

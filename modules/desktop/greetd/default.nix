@@ -36,13 +36,11 @@
       "--"
     ];
   in {
-    imports = [inputs.noctalia-greeter.nixosModules.default];
-
     config = lib.mkIf config.fireproof.desktop.enable {
       services.displayManager.noctalia-greeter = {
         enable = true;
         # Noctalia's appearance sync pushes a wallpaper picked in the GUI without a password.
-        passwordless-sync-users = [config.fireproof.username];
+        passwordlessSyncUsers = [config.fireproof.username];
         settings = {
           session.default = "Umbriel";
           user.default = config.fireproof.username;

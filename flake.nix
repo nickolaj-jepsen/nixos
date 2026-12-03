@@ -90,20 +90,10 @@
     nvf.url = "github:NotAShelf/nvf";
     nvf.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Built locally against our nixpkgs: noctalia's cachix needs umbriel's own nixpkgs, a second
-    # Mesa beside the system's graphics stack.
-    umbriel.url = "github:noctalia-dev/umbriel";
-    umbriel.inputs.nixpkgs.follows = "nixpkgs";
-    umbriel.inputs.xdg-desktop-portal-umbriel.inputs.nixpkgs.follows = "nixpkgs";
-
+    # Umbriel, Noctalia and noctalia-greeter come from nixpkgs (and Noctalia's module from home-manager).
     luciole.url = "github:noctalia-dev/luciole";
     luciole.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Built locally against our nixpkgs, like umbriel; noctalia.cachix.org only hits with its own pin.
-    noctalia.url = "github:noctalia-dev/noctalia";
-    noctalia.inputs.nixpkgs.follows = "nixpkgs";
-    noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
-    noctalia-greeter.inputs.nixpkgs.follows = "nixpkgs";
     # Plugin sources, read in place as Noctalia `path` plugin sources; the lock pins their versions.
     noctalia-plugins = {
       url = "github:noctalia-dev/official-plugins";
@@ -124,7 +114,7 @@
     # Only its own checks use niri-flake.
     niri-dynamic-workspaces.inputs.niri-flake.follows = "";
     # Only its e2e dev shell uses umbriel.
-    niri-dynamic-workspaces.inputs.umbriel.follows = "umbriel";
+    niri-dynamic-workspaces.inputs.umbriel.follows = "";
 
     fnug.url = "github:nickolaj-jepsen/fnug";
     fnug.inputs.nixpkgs.follows = "nixpkgs";
