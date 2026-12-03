@@ -38,6 +38,7 @@
         settings =
           {
             font_family = config.fireproof.theme.font.family;
+            disable_ligatures = "always";
             font_size =
               if pkgs.stdenv.isDarwin
               then 14

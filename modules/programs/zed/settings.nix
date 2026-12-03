@@ -69,6 +69,11 @@
 
           # Font
           buffer_font_family = config.fireproof.theme.font.family;
+          buffer_font_features = {
+            calt = false;
+            liga = false;
+            clig = false;
+          };
           buffer_font_size = bufferFontSize;
           buffer_line_height.custom = 1.5;
           # VSCode's workbench font: the system sans (Inter via fontconfig on NixOS).

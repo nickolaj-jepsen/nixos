@@ -32,6 +32,7 @@
             then 14
             else 11;
           font-family = config.fireproof.theme.font.family;
+          font-feature = ["-calt" "-liga" "-clig"];
           # The single-instance handoff intermittently yields shell-less transparent windows.
           gtk-single-instance = false;
           # Linux counts idle io_uring event waits as I/O pressure.
