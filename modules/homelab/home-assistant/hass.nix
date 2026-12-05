@@ -66,6 +66,7 @@
         mode = "400";
         owner = "hass";
         group = "hass";
+        restartServices = ["home-assistant"];
       };
 
       services.restic.backups.homelab.paths = [configDir];

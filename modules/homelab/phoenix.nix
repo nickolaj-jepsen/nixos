@@ -18,7 +18,10 @@
       # Initial UI login: admin@localhost plus the password in this file. Keep
       # PHOENIX_SECRET stable: changing it invalidates sessions/API keys and
       # makes stored provider credentials unreadable. Backups contain trace content.
-      age.secrets.phoenix-env.file = ../../secrets/hosts/homelab/phoenix-env.age;
+      age.secrets.phoenix-env = {
+        file = ../../secrets/hosts/homelab/phoenix-env.age;
+        restartServices = ["docker-phoenix"];
+      };
       virtualisation.docker.enableOnBoot = true;
 
       users.users.phoenix = {

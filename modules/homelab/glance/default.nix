@@ -35,7 +35,10 @@
     workPage = import ./_work-page.nix {inherit templates;};
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
-      age.secrets.glance-env.file = ../../../secrets/hosts/homelab/glance-env.age;
+      age.secrets.glance-env = {
+        file = ../../../secrets/hosts/homelab/glance-env.age;
+        restartServices = ["glance"];
+      };
 
       # Grafana Cloud has no leaf here to own its entry.
       fireproof.homelab.dashboard.monitors.grafana = {

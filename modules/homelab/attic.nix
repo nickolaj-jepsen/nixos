@@ -11,6 +11,7 @@
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.atticd-env = {
         file = ../../secrets/hosts/homelab/atticd-env.age;
+        restartServices = ["atticd"];
         # DynamicUser: atticd user absent at activation; root reads EnvironmentFile before dropping privs, so default root:root 0400 works.
       };
 

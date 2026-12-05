@@ -9,7 +9,10 @@
       # Alloy runs as a DynamicUser, so it can't read a chown'd secret directly;
       # systemd reads this EnvironmentFile as root and the config references the
       # values via sys.env("…").
-      age.secrets.grafana-cloud-env.file = ../../secrets/hosts/homelab/grafana-cloud-env.age;
+      age.secrets.grafana-cloud-env = {
+        file = ../../secrets/hosts/homelab/grafana-cloud-env.age;
+        restartServices = ["alloy"];
+      };
 
       services.alloy = {
         enable = true;

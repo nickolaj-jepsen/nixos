@@ -13,6 +13,7 @@
       age.secrets.oauth2-proxy = {
         file = ../../../secrets/hosts/homelab/oauth2-proxy-keyfile.age;
         owner = "oauth2-proxy";
+        restartServices = ["oauth2-proxy"];
       };
 
       fireproof.homelab.exposure.publicVhosts."${oathproxyDomain}" = "the SSO gate's own sign-in and callback endpoints";

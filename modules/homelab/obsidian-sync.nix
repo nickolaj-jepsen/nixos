@@ -30,12 +30,14 @@
             file = ../../secrets/hosts/homelab/couchdb-admin.age;
             owner = "couchdb";
             generate = "[admins]\nadmin = {password}\n";
+            restartServices = ["couchdb" "couchdb-obsidian-provision"];
           };
         }
         // lib.listToAttrs (map (device:
           lib.nameValuePair (deviceSecret device) {
             file = ../../secrets/obsidian + "/${device}.age";
             generate = "{password}";
+            restartServices = ["couchdb-obsidian-provision"];
           })
         devices);
 

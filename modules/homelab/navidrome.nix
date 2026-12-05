@@ -12,7 +12,10 @@
     config = lib.mkIf config.fireproof.homelab.enable {
       systemd.services.navidrome.unitConfig.RequiresMountsFor = ["/mnt/data"];
 
-      age.secrets.navidrome-env.file = ../../secrets/hosts/homelab/navidrome-env.age;
+      age.secrets.navidrome-env = {
+        file = ../../secrets/hosts/homelab/navidrome-env.age;
+        restartServices = ["navidrome"];
+      };
 
       services.restic.backups.homelab.paths = ["/var/lib/navidrome"];
 

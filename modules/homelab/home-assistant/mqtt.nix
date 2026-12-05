@@ -55,9 +55,16 @@
           file = ../../../secrets/hosts/homelab/zigbee2mqtt-secret.yaml.age;
           owner = "zigbee2mqtt";
           group = "zigbee2mqtt";
+          restartServices = ["zigbee2mqtt"];
         };
-        mosquitto-zigbee2mqtt.file = ../../../secrets/hosts/homelab/mosquitto-zigbee2mqtt.age;
-        mosquitto-ha.file = ../../../secrets/hosts/homelab/mosquitto-ha.age;
+        mosquitto-zigbee2mqtt = {
+          file = ../../../secrets/hosts/homelab/mosquitto-zigbee2mqtt.age;
+          restartServices = ["mosquitto"];
+        };
+        mosquitto-ha = {
+          file = ../../../secrets/hosts/homelab/mosquitto-ha.age;
+          restartServices = ["mosquitto"];
+        };
       };
 
       environment.systemPackages = [z2mMqtt];
