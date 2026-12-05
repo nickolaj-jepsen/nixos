@@ -31,16 +31,8 @@
       };
     };
 
-    mkArrVHost = port:
-      fpLib.mkVirtualHost {
-        inherit port;
-        extraLocations."/api" = {
-          proxyPass = "http://127.0.0.1:${toString port}";
-          extraConfig = ''
-            auth_request off;
-          '';
-        };
-      };
+    # No ungated /api: API clients come over the tailnet, straight to http://homelab:<port>.
+    mkArrVHost = port: fpLib.mkVirtualHost {inherit port;};
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       fireproof.homelab.dashboard.monitors = let
@@ -97,10 +89,6 @@
         uid = 991;
         isSystemUser = true;
       };
-
-      fireproof.homelab.exposure.ungatedLocations = lib.genAttrs (map (app: "${app}.${cfg.domain}") ["radarr" "sonarr" "lidarr" "prowlarr" "sabnzbd" "bazarr"]) (_: {
-        "/api" = "API-key clients, which can't follow the SSO redirect";
-      });
 
       services = {
         # Manual UI/API settings: recycle bins at /mnt/data/.recycle/<app>, SAB

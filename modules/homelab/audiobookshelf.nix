@@ -13,7 +13,8 @@
 
       services.restic.backups.homelab.paths = ["/var/lib/audiobookshelf"];
 
-      fireproof.homelab.exposure.publicVhosts."${domain}" = "mobile apps sign in with Audiobookshelf's own accounts";
+      services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
+
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;
@@ -22,6 +23,7 @@
       fireproof.homelab.dashboard.monitors.audiobookshelf = {
         title = "Audiobookshelf";
         url = "https://${domain}";
+        checkUrl = "http://127.0.0.1:${toString port}/healthcheck";
         icon = "sh:audiobookshelf";
         group = "media";
       };
@@ -29,6 +31,9 @@
       services.audiobookshelf = {
         enable = true;
         inherit port;
+        # All interfaces for the mobile app on the tailnet (http://homelab:8234); the firewall
+        # keeps the port off every other interface.
+        host = "0.0.0.0";
         user = "media";
         group = "media";
       };

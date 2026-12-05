@@ -18,7 +18,6 @@
 
       services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
 
-      fireproof.homelab.exposure.ungatedLocations."${domain}"."^~ /rest" = "Subsonic API for music apps, authenticated by Navidrome itself";
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;
@@ -26,15 +25,6 @@
           auth_request_set $email  $upstream_http_x_auth_request_email;
           proxy_set_header Remote-User $email;
         '';
-        extraLocations."^~ /rest" = {
-          proxyPass = "http://127.0.0.1:${toString port}";
-          proxyWebsockets = true;
-          # Ungated: navidrome trusts Remote-User from nginx, so drop the client's.
-          extraConfig = ''
-            auth_request off;
-            proxy_set_header Remote-User "";
-          '';
-        };
       };
 
       fireproof.homelab.dashboard.monitors.navidrome = {
@@ -52,7 +42,9 @@
         group = "media";
         environmentFile = config.age.secrets.navidrome-env.path;
         settings = {
-          Address = "127.0.0.1";
+          # All interfaces for Subsonic apps on the tailnet (http://homelab:4533): the firewall
+          # keeps the port off every other interface, and ExtAuth below trusts loopback only.
+          Address = "0.0.0.0";
           Port = port;
           MusicFolder = "/mnt/data/music";
           # The watcher catches most adds; this nets writes that bypass the mergerfs mount's inotify.
