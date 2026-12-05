@@ -14,6 +14,9 @@
     };
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
+      # Port 22 is public here; deploys log in as the user and sudo.
+      services.openssh.settings.PermitRootLogin = "no";
+
       services.fail2ban = {
         enable = true;
         maxretry = 5;

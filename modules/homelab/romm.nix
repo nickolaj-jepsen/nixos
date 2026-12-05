@@ -103,6 +103,8 @@
         };
       };
 
+      services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
+
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;
@@ -115,6 +117,7 @@
       fireproof.homelab.dashboard.monitors.romm = {
         title = "RomM";
         url = "https://${domain}";
+        checkUrl = "http://127.0.0.1:${toString port}/api/heartbeat";
         icon = "sh:romm";
         group = "media";
       };

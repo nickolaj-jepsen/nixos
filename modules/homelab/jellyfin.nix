@@ -38,7 +38,7 @@
 
       services.jellyfin = {
         enable = true;
-        openFirewall = true;
+        # No openFirewall: clients come in through nginx, so 8096 stays off the LAN and public IPv6.
         user = "media";
         group = "media";
       };

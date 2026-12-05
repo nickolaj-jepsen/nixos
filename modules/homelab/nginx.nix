@@ -23,6 +23,14 @@
           proxy_max_temp_file_size 0;
         '';
 
+        # Bare-IP and unknown-name requests would otherwise fall through to the first
+        # vhost and get its certificate and backend.
+        virtualHosts."_" = {
+          default = true;
+          rejectSSL = true;
+          locations."/".return = "444";
+        };
+
         virtualHosts."status.localhost" = {
           listen = [
             {

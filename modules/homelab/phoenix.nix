@@ -54,11 +54,19 @@
         extraOptions = ["--cap-drop=ALL" "--security-opt=no-new-privileges"];
       };
 
-      # Same listener for the UI and bearer-authenticated OTLP: no OAuth in front of it.
+      services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
+
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;
         extraConfig = "client_max_body_size 16m;";
+        extraLocations."/v1/" = {
+          proxyPass = "http://127.0.0.1:${toString port}";
+          extraConfig = ''
+            auth_request off;
+            client_max_body_size 16m;
+          '';
+        };
       };
 
       fireproof.homelab.dashboard.monitors.phoenix = {
