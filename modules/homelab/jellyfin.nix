@@ -19,7 +19,8 @@
         '';
       };
 
-      # Jellyfin logs every client as 127.0.0.1 (it has no known proxy set), so failed logins are read from nginx.
+      # Read from nginx: Jellyfin's own log only has the client's address while its
+      # in-app "Known proxies" setting (Dashboard > Networking, 127.0.0.1) stays set.
       services.fail2ban.jails.jellyfin-login = {
         filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]*\] "POST /(?i:Users/AuthenticateByName)\S* HTTP/[^"]+" 401 .* "${lib.escapeRegex domain}"$'';
         settings = {
