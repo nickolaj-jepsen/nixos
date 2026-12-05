@@ -30,8 +30,9 @@ just deploy-remote <hostname> root@<ip>   # nixos-anywhere: makes its keys, reke
 ## Secrets
 
 `secrets/**/*.age` are age files encrypted to the masters in `secrets/masters/`
-and to each host that declares them; private keys never enter git. Rolling them
-is in [docs/secret-rotation.md](docs/secret-rotation.md).
+and to each host that declares them; private keys never enter git. How it works
+is at the top of `modules/base/secrets/default.nix`; rolling them is in
+[docs/secret-rotation.md](docs/secret-rotation.md).
 
 ```bash
 printf '%s' "$value" | just secret-write secrets/foo.age   # new secret, no YubiKey

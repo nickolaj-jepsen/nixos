@@ -51,7 +51,7 @@ which puts age 1.4.0 and age-plugin-yubikey 0.6.0 on PATH.
 4. **Convert.** With the YubiKey in: `just secret-rekey`. It reads each file
    with the old identity (`secrets/masters/yubikey-legacy.identity`, slot 1) and
    writes it for the new masters and hosts. It stops at the first file it cannot
-   read and resumes where it stopped. Then `just secret-status` (everything
+   read and the next run picks up the rest. Then `just secret-status` (everything
    `ok`) and `just build <host>` for each host. Before going on, prove both new
    masters read a converted file; the old identity no longer can:
 

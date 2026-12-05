@@ -218,17 +218,17 @@ secret-write file force="":
 
 # A new value is fatal where the old one encrypts stored data (restic-password,
 # zitadel-master): those must never declare `generate`.
-[doc('Give secrets that declare `generate` a new random value (PATHs to the .age files); needs no master identity')]
+[doc('Give secrets that declare `generate` a new random value, or their first (PATHs to the .age files); needs no master identity')]
 [group('secret')]
 secret-rotate +files:
     {{ secrets }} rotate {{ files }}
 
-[doc('Re-encrypt the secrets whose readers changed (host, identity or master) and create generated ones; needs a master identity')]
+[doc('Re-encrypt the secrets whose readers changed (host, identity or master); needs a master identity. Delete secrets/manifest.json first to redo them all')]
 [group('secret')]
-secret-rekey *ARGS:
-    {{ secrets }} rekey {{ ARGS }}
+secret-rekey:
+    {{ secrets }} rekey
 
-[doc('List every secret, the hosts that read it and whether it is current')]
+[doc('List every secret, the hosts that read it and its state (ok, stale, missing); fails unless all are ok')]
 [group('secret')]
 secret-status:
     {{ secrets }} status

@@ -1,18 +1,25 @@
-"""age-secrets: the encrypted files under secrets/ and the identities that read them.
+"""age-secrets: write, re-encrypt and inspect the files under secrets/.
 
-Every secrets/**/*.age is an ordinary age file, encrypted to the masters
-(secrets/masters/*.pub) and to each host scope that declares it
-(secrets/hosts/<host>/{system,user}.pub). secrets/manifest.json records that
-audience per file, because an age file does not say who can read it.
-modules/base/secrets is the half that decrypts on the host; the justfile's
-secret-* and host-enrol recipes are the interface to this one.
+Every secrets/**/*.age is an ordinary age file, encrypted to its readers:
+
+  master/<name>   secrets/masters/<name>.pub        reads everything
+  <host>/system   secrets/hosts/<host>/system.pub   root on a NixOS host
+  <host>/user     secrets/hosts/<host>/user.pub     home-manager on any host
+
+The flake says which hosts declare a file (`nix eval .#secretsPlan`), which is
+who it should be encrypted to. secrets/manifest.json records who it is
+encrypted to now, because an age file does not say. Where the two differ the
+file is stale, and `rekey` re-encrypts it.
+
+modules/base/secrets is the half that decrypts on a host. The interface to this
+one is `just secret-*` and `just host-enrol`, run from the repository root.
 """
 
 import argparse
+import functools
 import hashlib
 import json
 import os
-import re
 import secrets
 import shlex
 import string
@@ -21,34 +28,30 @@ import sys
 import tempfile
 from pathlib import Path
 
-NIX = ["nix", "--extra-experimental-features", "nix-command flakes"]
-
 # age refuses to mix these with classic recipients, so one classic key anywhere
 # would force every file back to classic encryption.
 POST_QUANTUM = ("age1pq1", "age1tagpq1")
 
+# What a `generate` template may hold; each occurrence gets its own value.
 GENERATORS = {
     "{password}": lambda: "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(48)),
     # Six groups of five lowercase letters: 141 bits that survive being typed on a phone.
     "{passphrase}": lambda: "-".join("".join(secrets.choice(string.ascii_lowercase) for _ in range(5)) for _ in range(6)),
 }
 
-# Run on the host that owns the identity, the new key on stdin. The key it replaces
-# stays in the file as a second identity, so the host still decrypts what was
-# encrypted before the rekey that follows. $1 path, $2 owner or -, $3 mode of its dir.
+# Run on the host that owns the identity, the new key on stdin: $1 path, $2 owner or -.
+# The key it replaces stays in the file as a second identity, so the host still
+# decrypts what was encrypted before the rekey that follows.
 PLACE = """
 set -eu
-umask 077
 dir=$(dirname "$1")
-mkdir -p "$dir"
-chmod "$3" "$dir"
+[ -d "$dir" ] || { mkdir -p "$dir" && chmod 755 "$dir"; }
+umask 077
 { cat; if [ -e "$1" ]; then grep -m1 '^AGE-SECRET-KEY-' "$1" || true; fi; } >"$1.new"
 if [ "$2" != - ]; then chown "$2" "$1.new"; fi
 chmod 400 "$1.new"
 mv -f "$1.new" "$1"
 """
-
-SSH_KEY = 'test -e ~/.ssh/id_ed25519 || ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519; cat ~/.ssh/id_ed25519.pub'
 
 
 class Fail(Exception):
@@ -60,168 +63,135 @@ def note(message):
 
 
 def fingerprint(recipient):
-    # Same as `fingerprint` in modules/base/secrets/default.nix.
+    # Same as `fingerprint` in modules/base/secrets/_lib.nix.
     return hashlib.sha256(recipient.encode()).hexdigest()[:16]
 
 
 def read_recipient(path):
-    for line in path.read_text().splitlines():
-        line = line.strip()
+    """The recipient in a .pub file; `age-plugin-yubikey --list` puts comments around it."""
+    for line in map(str.strip, path.read_text().splitlines()):
         if line and not line.startswith("#"):
             return line
     raise Fail(f"{path} holds no recipient")
 
 
-def stanzas(path):
-    """The recipient stanza types in an age file's header."""
-    kinds = []
-    with path.open("rb") as f:
-        for line in f:
-            if line.startswith(b"---"):
-                break
-            if line.startswith(b"-> "):
-                kinds.append(line.split()[1].decode(errors="replace"))
-    return kinds
-
-
 def render(template):
-    return re.sub(r"\{[a-z]+\}", lambda m: GENERATORS.get(m.group(), m.group)(), template).encode()
+    for placeholder, generate in GENERATORS.items():
+        while placeholder in template:
+            template = template.replace(placeholder, generate(), 1)
+    return template.encode()
 
 
-def keygen():
-    """A fresh post-quantum identity: (identity file text, recipient)."""
-    text = subprocess.run(["age-keygen", "-pq"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, text=True).stdout
-    recipient = next(line.split(": ", 1)[1] for line in text.splitlines() if line.startswith("# public key: "))
-    return text, recipient
+def hosts_of(readers):
+    hosts = sorted({reader.split("/")[0] for reader in readers} - {"master"})
+    return ", ".join(hosts) if hosts else "the masters only"
 
 
 class Repo:
     def __init__(self):
-        start = Path(os.environ.get("AGE_SECRETS_REPO", ".")).resolve()
-        for candidate in (start, *start.parents):
-            if (candidate / "flake.nix").exists() and (candidate / "secrets").is_dir():
-                self.root = candidate
-                break
-        else:
-            raise Fail("run this inside the nixos repository")
-        self.dir = self.root / "secrets"
+        self.dir = Path.cwd() / "secrets"
+        if not self.dir.is_dir():
+            raise Fail("run this from the repository root, as the just recipes do")
         self.manifest_path = self.dir / "manifest.json"
         self.manifest = json.loads(self.manifest_path.read_text()) if self.manifest_path.exists() else {}
-        self.touched = [self.manifest_path]
-        self.unenrolled = set()
-        self._plan = None
 
     def rel(self, arg):
-        """A path given on the command line, as the manifest names it."""
+        """A path given on the command line, as the manifest names it: relative to secrets/."""
         path = Path(arg).resolve()
         if path.suffix != ".age" or not path.is_relative_to(self.dir):
             raise Fail(f"{arg} is not a path to a .age file under secrets/")
         return str(path.relative_to(self.dir))
 
-    def files(self):
-        return sorted(str(p.relative_to(self.dir)) for p in self.dir.rglob("*.age"))
+    @functools.cached_property
+    def hosts(self):
+        """{host: {"username": ..., "readers": {"system" | "user": {"identity": path, "secrets": [{"file", "generate"}]}}}}"""
+        result = subprocess.run(
+            ["nix", "--extra-experimental-features", "nix-command flakes", "eval", "--json", ".#secretsPlan"],
+            stdout=subprocess.PIPE,
+        )
+        if result.returncode:
+            raise Fail("could not evaluate .#secretsPlan (nix's error is above)")
+        return json.loads(result.stdout)
 
-    def masters(self):
+    @functools.cached_property
+    def declared(self):
+        """{file: {"readers": {"<host>/<half>", ...}, "generate": template or None}} for every file a host declares."""
+        found = {}
+        for host, facts in self.hosts.items():
+            for half, reader in facts["readers"].items():
+                for secret in reader["secrets"]:
+                    entry = found.setdefault(secret["file"], {"readers": set(), "generate": secret["generate"]})
+                    entry["readers"].add(f"{host}/{half}")
+                    if entry["generate"] != secret["generate"]:
+                        raise Fail(f"secrets/{secret['file']} is declared with two different `generate` templates")
+        return found
+
+    def files(self):
+        """Every file to look after: the declared ones, and whatever else is under secrets/ (masters only)."""
+        # One sealed with a passphrase was made by hand and is nobody's but its maker's.
+        on_disk = {str(p.relative_to(self.dir)) for p in self.dir.rglob("*.age") if b"\n-> scrypt " not in p.read_bytes()[:64]}
+        return sorted(on_disk | set(self.declared))
+
+    def unenrolled(self):
+        """Readers that declare something but have no key yet; they are left out until `enrol`."""
+        readers = {reader for entry in self.declared.values() for reader in entry["readers"]}
+        return sorted(reader for reader in readers if not (self.dir / "hosts" / f"{reader}.pub").exists())
+
+    def recipients(self, rel):
+        """{reader: recipient} the file should be encrypted to: every master, and each enrolled host that declares it."""
         found = {f"master/{p.stem}": read_recipient(p) for p in sorted((self.dir / "masters").glob("*.pub"))}
         if not found:
             raise Fail(
                 "no master recipients: put a post-quantum recipient in secrets/masters/<name>.pub "
-                "(age-plugin-yubikey --generate, age-keygen) and a YubiKey's identity stub next to it as <name>.identity"
+                "(age-plugin-yubikey --list, age-keygen -y) and a YubiKey's identity stub next to it as <name>.identity"
             )
+        for reader in sorted(self.declared.get(rel, {}).get("readers", ())):
+            pub = self.dir / "hosts" / f"{reader}.pub"
+            if pub.exists():
+                found[reader] = read_recipient(pub)
         return found
 
-    def recipient(self, label):
-        """The current key behind a manifest label, None when it has none."""
-        owner, _, name = label.partition("/")
-        path = self.dir / "masters" / f"{name}.pub" if owner == "master" else self.dir / "hosts" / owner / f"{name}.pub"
-        return read_recipient(path) if path.exists() else None
-
-    def identities(self):
-        """What decrypts on this machine: the masters' stubs, or whatever AGE_SECRETS_IDENTITY names."""
-        override = os.environ.get("AGE_SECRETS_IDENTITY")
-        found = override.split(os.pathsep) if override else [str(p) for p in sorted((self.dir / "masters").glob("*.identity"))]
-        if not found:
-            raise Fail("nothing to decrypt with: no secrets/masters/*.identity, and AGE_SECRETS_IDENTITY is not set")
-        return found
-
-    def plan(self, host=None):
-        if host is None and self._plan is not None:
-            return self._plan
-        attr = ".#secretsPlan" + (f'."{host}"' if host else "")
-        result = subprocess.run([*NIX, "eval", "--json", attr], cwd=self.root, stdout=subprocess.PIPE)
-        if result.returncode:
-            raise Fail(f"could not evaluate {attr} (nix's error is above)")
-        plan = json.loads(result.stdout)
-        if host is None:
-            self._plan = plan
-        return plan
-
-    def declared(self):
-        """({file: scopes that declare it}, {file: its generate template})."""
-        scopes, templates = {}, {}
-        for host, facts in self.plan().items():
-            for scope in ("system", "user"):
-                for secret in facts.get(scope, {}).get("secrets", []):
-                    scopes.setdefault(secret["file"], set()).add(f"{host}/{scope}")
-                    template = secret["generate"]
-                    if template is not None and templates.setdefault(secret["file"], template) != template:
-                        raise Fail(f"secrets/{secret['file']} is declared with two different `generate` templates")
-        return scopes, templates
-
-    def audience(self, scopes):
-        """{label: recipient} for the masters plus the given scopes."""
-        found = self.masters()
-        for label in sorted(scopes):
-            recipient = self.recipient(label)
-            if recipient is None:
-                self.unenrolled.add(label)
-            else:
-                found[label] = recipient
-        return found
-
-    def audience_of(self, rel):
-        """Who a file is written for: the masters and every scope that declares it."""
-        return self.audience(self.declared()[0].get(rel, set()))
+    def state(self, rel):
+        if not (self.dir / rel).exists():
+            return "missing"
+        want = {reader: fingerprint(recipient) for reader, recipient in self.recipients(rel).items()}
+        return "ok" if self.manifest.get(rel) == want else "stale"
 
     def decrypt(self, rel):
-        args = ["age", "--decrypt"]
-        for identity in self.identities():
-            args += ["-i", identity]
-        result = subprocess.run([*args, str(self.dir / rel)], stdout=subprocess.PIPE)
+        """The plaintext, read with a master: the stubs in secrets/masters/, or whatever AGE_SECRETS_IDENTITY names."""
+        override = os.environ.get("AGE_SECRETS_IDENTITY")
+        identities = override.split(os.pathsep) if override else sorted(map(str, (self.dir / "masters").glob("*.identity")))
+        if not identities:
+            raise Fail("nothing to decrypt with: no secrets/masters/*.identity, and AGE_SECRETS_IDENTITY is not set")
+        args = ["age", "--decrypt", *(arg for identity in identities for arg in ("-i", identity)), str(self.dir / rel)]
+        result = subprocess.run(args, stdout=subprocess.PIPE)
         if result.returncode:
             raise Fail(f"could not decrypt secrets/{rel}: is a master identity (the YubiKey) present?")
         return result.stdout
 
-    def encrypt(self, rel, plaintext, audience):
-        classic = [label for label, recipient in audience.items() if not recipient.startswith(POST_QUANTUM)]
+    def encrypt(self, rel, plaintext):
+        recipients = self.recipients(rel)
+        classic = [reader for reader, recipient in recipients.items() if not recipient.startswith(POST_QUANTUM)]
         if classic:
             raise Fail(f"not post-quantum, and age will not mix those with keys that are: {', '.join(classic)}. Replace them first.")
         path = self.dir / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
-        args = ["age", "--encrypt", "-o", str(tmp)]
-        for recipient in audience.values():
-            args += ["-r", recipient]
+        args = ["age", "--encrypt", "-o", str(tmp), *(arg for recipient in recipients.values() for arg in ("-r", recipient))]
         if subprocess.run(args, input=plaintext).returncode:
             tmp.unlink(missing_ok=True)
             raise Fail(f"could not encrypt secrets/{rel}")
         os.replace(tmp, path)
-        self.manifest[rel] = {label: fingerprint(recipient) for label, recipient in sorted(audience.items())}
-        self.touched.append(path)
+        self.manifest[rel] = {reader: fingerprint(recipient) for reader, recipient in recipients.items()}
+        note(f"secrets/{rel}: encrypted for {hosts_of(recipients)}")
 
     def save(self):
-        """Write the manifest and stage what changed: the flake cannot see an untracked file."""
+        """Write the manifest and stage it with the files it lists: the flake cannot see an untracked file."""
         self.manifest = {rel: entry for rel, entry in sorted(self.manifest.items()) if (self.dir / rel).exists()}
         self.manifest_path.write_text(json.dumps(self.manifest, indent=2, sort_keys=True) + "\n")
-        subprocess.run(["git", "add", "--", *map(str, self.touched)], cwd=self.root, check=True)
-        if self.unenrolled:
-            hosts = sorted({label.split("/")[0] for label in self.unenrolled})
-            note(f"Not enrolled, so left out: {', '.join(sorted(self.unenrolled))}. Run `just host-enrol <host>` for {', '.join(hosts)}, then `just secret-rekey`.")
-
-
-def readers(audience):
-    hosts = sorted({label.split("/")[0] for label in audience if not label.startswith("master/")})
-    return ", ".join(hosts) if hosts else "the masters only"
+        subprocess.run(["git", "add", "--", "manifest.json", *self.manifest], cwd=self.dir, check=True)
+        if self.unenrolled():
+            note(f"Left out, not enrolled yet: {', '.join(self.unenrolled())}. `just host-enrol <host>`, then `just secret-rekey`.")
 
 
 def cmd_write(repo, args):
@@ -233,16 +203,13 @@ def cmd_write(repo, args):
     plaintext = sys.stdin.buffer.read()
     if not plaintext:
         raise Fail("stdin was empty; refusing to write an empty secret")
-    audience = repo.audience_of(rel)
-    repo.encrypt(rel, plaintext, audience)
+    repo.encrypt(rel, plaintext)
     repo.save()
-    note(f"Wrote secrets/{rel} for {readers(audience)}.")
 
 
 def cmd_edit(repo, args):
     rel = repo.rel(args.file)
     before = repo.decrypt(rel) if (repo.dir / rel).exists() else b""
-    audience = repo.audience_of(rel)
     editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
     # The plaintext only ever touches a tmpfs.
     with tempfile.TemporaryDirectory(prefix="age-secrets-", dir=os.environ.get("XDG_RUNTIME_DIR")) as scratch:
@@ -252,12 +219,11 @@ def cmd_edit(repo, args):
         after = draft.read_bytes()
     if after == before:
         note(f"secrets/{rel} unchanged.")
-        return
-    if not after:
+    elif not after:
         raise Fail("refusing to write an empty secret")
-    repo.encrypt(rel, after, audience)
-    repo.save()
-    note(f"Wrote secrets/{rel} for {readers(audience)}.")
+    else:
+        repo.encrypt(rel, after)
+        repo.save()
 
 
 def cmd_decrypt(repo, args):
@@ -265,135 +231,88 @@ def cmd_decrypt(repo, args):
 
 
 def cmd_rotate(repo, args):
-    scopes, templates = repo.declared()
     rels = [repo.rel(file) for file in args.files]
     for rel in rels:
-        if rel not in templates:
+        if not repo.declared.get(rel, {}).get("generate"):
             raise Fail(
                 f"secrets/{rel} declares no `generate` template, so only its issuer can mint a new value: "
                 f"pipe that to `just secret-write secrets/{rel} force=1`"
             )
     for rel in rels:
-        audience = repo.audience(scopes[rel])
-        repo.encrypt(rel, render(templates[rel]), audience)
-        note(f"New value in secrets/{rel}: switch {readers(audience)}.")
+        repo.encrypt(rel, render(repo.declared[rel]["generate"]))
     repo.save()
 
 
-def survey(repo):
-    """Every known file with its state and the audience it should have."""
-    scopes, templates = repo.declared()
-    for rel in sorted(set(repo.files()) | set(scopes)):
-        path = repo.dir / rel
-        audience = repo.audience(scopes.get(rel, set()))
-        want = {label: fingerprint(recipient) for label, recipient in audience.items()}
-        if not path.exists():
-            state = "generate" if rel in templates else "missing"
-        elif "scrypt" in stanzas(path):
-            state = "passphrase"
-        elif repo.manifest.get(rel) != want:
-            state = "stale"
-        else:
-            state = "ok"
-        yield rel, state, audience, templates.get(rel)
-
-
-def cmd_rekey(repo, args):
-    todo = [row for row in survey(repo) if row[1] != "ok" or args.all]
-    missing = [rel for rel, state, _, _ in todo if state == "missing"]
-    pending = [(rel, state, audience, template) for rel, state, audience, template in todo if state in ("stale", "ok", "generate")]
-    for rel, state, _, _ in todo:
-        if state == "passphrase":
-            note(f"secrets/{rel}: passphrase-encrypted, left alone.")
-    if args.check:
-        for rel, state, _, _ in pending:
-            note(f"secrets/{rel}: {'not created yet' if state == 'generate' else 'needs rekeying'}")
-    else:
-        try:
-            for rel, state, audience, template in pending:
-                repo.encrypt(rel, render(template) if state == "generate" else repo.decrypt(rel), audience)
-                note(f"secrets/{rel}: {'created' if state == 'generate' else 'rekeyed'} for {readers(audience)}")
-        finally:
-            # A run that stops halfway keeps what it did; the next one picks up the rest.
-            repo.save()
-    for rel in missing:
-        note(f"secrets/{rel}: declared but never written; pipe its value to `just secret-write secrets/{rel}`")
-    if missing or (args.check and pending):
-        raise Fail("secrets are not up to date" if args.check else "some declared secrets do not exist yet")
-    if not pending:
+def cmd_rekey(repo, _args):
+    states = {rel: repo.state(rel) for rel in repo.files()}
+    try:
+        for rel, state in states.items():
+            if state == "stale":
+                repo.encrypt(rel, repo.decrypt(rel))
+    finally:
+        # A run that stops halfway keeps what it did; the next one picks up the rest.
+        repo.save()
+    if "stale" not in states.values():
         note("Nothing to rekey.")
+    if "missing" in states.values():
+        raise Fail("some declared secrets were never written: see `just secret-status`")
 
 
 def cmd_status(repo, _args):
-    rows = list(survey(repo))
-    scopes, _ = repo.declared()
-    width = max((len(rel) for rel, *_ in rows), default=0)
-    for rel, state, audience, _ in rows:
-        detail = readers(audience)
-        if state == "stale":
-            have = repo.manifest.get(rel, {})
-            want = {label: fingerprint(recipient) for label, recipient in audience.items()}
-            changes = [f"+{label}" for label in want if label not in have]
-            changes += [f"-{label}" for label in have if label not in want]
-            changes += [f"~{label}" for label in want if label in have and have[label] != want[label]]
-            detail += f"  [{' '.join(changes)}]"
-        elif state == "ok" and len(stanzas(repo.dir / rel)) != len(audience):
-            state, detail = "stale", detail + "  [the file does not match the manifest]"
-        if rel not in scopes and state in ("ok", "stale"):
-            detail += "  (no host declares it)"
-        print(f"{state:<10} {rel:<{width}}  {detail}")
-    if repo.unenrolled:
-        print(f"\nnot enrolled: {', '.join(sorted(repo.unenrolled))}")
-
-
-def place(target, dest, owner, text):
-    """Install an identity at dest on this machine, or on target over ssh."""
-    root = dest.startswith("/etc/")
-    command = [*(["sudo"] if root else []), "sh", "-c", PLACE, "sh", dest, owner if root else "-", "755" if root else "700"]
-    if target:
-        command = ["ssh", target, "--", shlex.join(command)]
-    if subprocess.run(command, input=text, text=True).returncode:
-        raise Fail(f"could not place {dest}" + (f" on {target}" if target else ""))
+    states = {rel: repo.state(rel) for rel in repo.files()}
+    width = max(map(len, states), default=0)
+    for rel, state in states.items():
+        print(f"{state:<8} {rel:<{width}}  {hosts_of(repo.declared.get(rel, {}).get('readers', ()))}")
+    if repo.unenrolled():
+        print(f"\nnot enrolled: {', '.join(repo.unenrolled())}")
+    if set(states.values()) - {"ok"}:
+        sys.exit(1)
 
 
 def cmd_enrol(repo, args):
-    facts = repo.plan(args.host)
-    scopes = [scope for scope in ("system", "user") if scope in facts]
-    host_dir = repo.dir / "hosts" / args.host
-    enrolled = [scope for scope in scopes if (host_dir / f"{scope}.pub").exists()]
-    if enrolled and not (args.rotate or args.into):
+    if args.host not in repo.hosts:
+        raise Fail(f"the flake has no host {args.host}")
+    host = repo.hosts[args.host]
+    pubs = repo.dir / "hosts" / args.host
+    if any((pubs / f"{half}.pub").exists() for half in host["readers"]) and not (args.rotate or args.into):
         raise Fail(f"{args.host} is already enrolled; --rotate gives it new identities (the old ones keep decrypting until the rekey and switch that follow)")
-    host_dir.mkdir(parents=True, exist_ok=True)
-    for scope in scopes:
-        dest = facts[scope]["identity"]
-        text, recipient = keygen()
+    pubs.mkdir(parents=True, exist_ok=True)
+
+    for half, reader in host["readers"].items():
+        keygen = subprocess.run(["age-keygen", "-pq"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, text=True)
+        identity = keygen.stdout
+        recipient = next(line.split(": ", 1)[1] for line in identity.splitlines() if line.startswith("# public key: "))
+
+        dest, owner = reader["identity"], "-"
         if args.into:
             # A staging tree for an installer, which copies it with these modes and root as owner.
-            staged = Path(args.into) / dest.lstrip("/")
-            staged.parent.mkdir(parents=True, exist_ok=True)
-            staged.parent.chmod(0o755)
-            staged.touch(mode=0o600)
-            staged.write_text(text)
-            staged.chmod(0o400)
-        else:
-            place(args.target, dest, "root" if scope == "system" else facts["username"], text)
-        pub = host_dir / f"{scope}.pub"
-        pub.write_text(recipient + "\n")
-        repo.touched.append(pub)
-        note(f"{args.host}/{scope}: new identity at {dest}")
+            dest = str(Path(args.into) / dest.lstrip("/"))
+        elif dest.startswith("/etc/"):
+            owner = "root" if half == "system" else host["username"]
+        command = ["sh", "-c", PLACE, "sh", dest, owner]
+        if owner != "-":
+            command = ["sudo", *command]
+        if args.target:
+            command = ["ssh", args.target, "--", shlex.join(command)]
+        if subprocess.run(command, input=identity, text=True).returncode:
+            raise Fail(f"could not place {dest}" + (f" on {args.target}" if args.target else ""))
 
-    ssh_pub = host_dir / "id_ed25519.pub"
-    login = args.target.split("@")[0] if args.target and "@" in args.target else None
-    if not ssh_pub.exists() and not args.into and (not args.target or login == facts["username"]):
-        command = ["ssh", args.target, "--", SSH_KEY] if args.target else ["sh", "-c", SSH_KEY]
-        result = subprocess.run(command, stdout=subprocess.PIPE, text=True)
-        if result.returncode == 0 and result.stdout.strip():
-            ssh_pub.write_text(result.stdout)
-            repo.touched.append(ssh_pub)
-            note(f"{args.host}: SSH public key recorded")
+        (pubs / f"{half}.pub").write_text(recipient + "\n")
+        note(f"{args.host}/{half}: new identity at {dest}")
 
-    subprocess.run(["git", "add", "--", *map(str, repo.touched[1:])], cwd=repo.root, check=True)
+    subprocess.run(["git", "add", "--", str(pubs)], check=True)
     note("Next: `just secret-rekey`, then switch the host.")
+
+
+COMMANDS = {
+    "write": cmd_write,
+    "edit": cmd_edit,
+    "decrypt": cmd_decrypt,
+    "rotate": cmd_rotate,
+    "rekey": cmd_rekey,
+    "status": cmd_status,
+    "enrol": cmd_enrol,
+}
 
 
 def main():
@@ -403,38 +322,22 @@ def main():
     write = commands.add_parser("write", help="replace a secret with stdin")
     write.add_argument("file")
     write.add_argument("--force", action="store_true", help="overwrite an existing secret")
-    write.set_defaults(run=cmd_write)
 
-    edit = commands.add_parser("edit", help="edit a secret in $EDITOR")
-    edit.add_argument("file")
-    edit.set_defaults(run=cmd_edit)
-
-    decrypt = commands.add_parser("decrypt", help="print a secret")
-    decrypt.add_argument("file")
-    decrypt.set_defaults(run=cmd_decrypt)
-
-    rotate = commands.add_parser("rotate", help="give secrets that declare `generate` a new value")
-    rotate.add_argument("files", nargs="+")
-    rotate.set_defaults(run=cmd_rotate)
-
-    rekey = commands.add_parser("rekey", help="re-encrypt the files whose audience changed, and create generated ones")
-    rekey.add_argument("--all", action="store_true", help="re-encrypt every file, changed or not")
-    rekey.add_argument("--check", action="store_true", help="only report; exit 1 when something needs doing")
-    rekey.set_defaults(run=cmd_rekey)
-
-    status = commands.add_parser("status", help="every secret, who reads it and whether it is current")
-    status.set_defaults(run=cmd_status)
+    commands.add_parser("edit", help="edit a secret in $EDITOR").add_argument("file")
+    commands.add_parser("decrypt", help="print a secret").add_argument("file")
+    commands.add_parser("rotate", help="give secrets that declare `generate` a new value, or their first").add_argument("files", nargs="+")
+    commands.add_parser("rekey", help="re-encrypt the files whose readers changed")
+    commands.add_parser("status", help="every secret, the hosts that read it and its state; exits 1 unless all are ok")
 
     enrol = commands.add_parser("enrol", help="give a host fresh age identities")
     enrol.add_argument("host")
     enrol.add_argument("target", nargs="?", help="user@host to reach it over ssh; this machine when omitted")
     enrol.add_argument("--rotate", action="store_true", help="replace the identities of an enrolled host")
     enrol.add_argument("--into", metavar="DIR", help="write the identities into an installer's file tree instead")
-    enrol.set_defaults(run=cmd_enrol)
 
     args = parser.parse_args()
     try:
-        args.run(Repo(), args)
+        COMMANDS[args.command](Repo(), args)
     except Fail as error:
         sys.exit(f"age-secrets: {error}")
     except subprocess.CalledProcessError as error:

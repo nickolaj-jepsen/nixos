@@ -1,4 +1,4 @@
-# Boots the decrypting half of ../default.nix on the fixtures regen.sh makes: the order
+# Boots ../nixos.nix and ../home-manager.nix on the fixtures regen.sh makes: the order
 # around user creation, owners, custom paths, restartServices and the home-manager unit.
 {
   pkgs,
@@ -118,16 +118,14 @@ in
           assert machine.succeed("su alice -c 'cat /home/alice/.config/app/token'").strip() == "user-token"
           assert machine.succeed("stat -c '%U %a' /run/user/1000/secrets/token").strip() == "alice 600"
 
-      with subtest("only a changed file restarts its services"):
+      with subtest("only a changed file restarts its services, and what is no longer declared goes"):
           before = starts()
+          machine.succeed("touch /run/secrets/retired")
           machine.succeed("/run/current-system/bin/switch-to-configuration test")
           assert starts() == before
           machine.succeed("/run/current-system/specialisation/rolled/bin/switch-to-configuration test")
           assert machine.succeed("cat /run/secrets/owned").strip() == "owned-v2"
           assert starts() == before + 1
-
-      with subtest("one generation is kept"):
-          assert machine.succeed("readlink /run/secrets").strip() == "/run/secrets.d/3"
-          assert machine.succeed("ls /run/secrets.d").split() == ["3"]
+          assert machine.succeed("ls /run/secrets").split() == ["linked", "owned", "password"]
     '';
   }
