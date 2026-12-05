@@ -1,5 +1,5 @@
 # MCP servers, incl. grafana wrappers that source their env from a secret.
-# Home-manager half only: the secrets decrypt HM-side (see modules/base/hm-secrets.nix).
+# Home-manager half only: the secrets decrypt HM-side (see modules/base/secrets).
 {
   flake.modules.homeManager.mcp = {
     config,
@@ -21,7 +21,7 @@
       }
       (lib.mkIf config.fireproof.dev.mcp.homelab.enable {
         age.secrets.grafana-homelab-env = {
-          rekeyFile = ../../secrets/grafana-homelab-env.age;
+          file = ../../secrets/grafana-homelab-env.age;
           mode = "0600";
         };
 
@@ -32,7 +32,7 @@
       # hosts without a work profile.
       (lib.mkIf (config.fireproof.work.enable && config.fireproof.claude-code.work.enable) {
         age.secrets.grafana-mcp-env = {
-          rekeyFile = ../../secrets/grafana-mcp-env.age;
+          file = ../../secrets/grafana-mcp-env.age;
           mode = "0600";
         };
 

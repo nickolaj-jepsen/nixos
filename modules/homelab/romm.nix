@@ -18,7 +18,7 @@
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.romm-env = {
-        rekeyFile = ../../secrets/hosts/homelab/romm-env.age;
+        file = ../../secrets/hosts/homelab/romm-env.age;
         owner = "postgres";
       };
 

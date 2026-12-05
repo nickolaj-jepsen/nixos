@@ -5,7 +5,6 @@
     flake-parts.lib.mkFlake {inherit inputs;} {
       imports = [
         inputs.flake-parts.flakeModules.modules
-        inputs.agenix-rekey.flakeModule
         ./formatter.nix
         ./devshell.nix
         ./home-check.nix
@@ -72,12 +71,9 @@
     # instead of maintained as hand-written `imports = [ … ]` lists.
     import-tree.url = "github:vic/import-tree";
 
-    agenix.url = "github:ryantm/agenix";
-    agenix.inputs.nixpkgs.follows = "nixpkgs";
-    agenix-rekey.url = "github:oddlama/agenix-rekey";
-    agenix-rekey.inputs.nixpkgs.follows = "nixpkgs";
-    agenix-rekey.inputs.treefmt-nix.follows = "treefmt-nix";
-    agenix-rekey.inputs.flake-parts.follows = "flake-parts";
+    # Only for pkgs/age-secrets: age 1.4.0 and age-plugin-yubikey 0.6.0, which a hybrid
+    # post-quantum YubiKey identity needs. Delete once nixos-unstable carries both.
+    nixpkgs-age.url = "github:nixos/nixpkgs/498cf0643363357c9eeb59c5b3ebb6d73a3721c4";
 
     nix-vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
     nix-vscode-extensions.inputs.nixpkgs.follows = "nixpkgs";

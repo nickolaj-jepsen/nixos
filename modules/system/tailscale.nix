@@ -8,7 +8,7 @@
   in {
     config = lib.mkIf cfg.enable {
       age.secrets = lib.mkIf cfg.autoLogin {
-        tailscale-authkey.rekeyFile = ../../secrets/tailscale-authkey.age;
+        tailscale-authkey.file = ../../secrets/tailscale-authkey.age;
       };
 
       services.tailscale = {

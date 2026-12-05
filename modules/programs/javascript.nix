@@ -18,7 +18,7 @@
       # Left out until `just secret-edit secrets/turbo-signature-key.age` has made the file.
       (lib.mkIf (builtins.pathExists ../../secrets/turbo-signature-key.age) {
         age.secrets.turbo-signature-key = {
-          rekeyFile = ../../secrets/turbo-signature-key.age;
+          file = ../../secrets/turbo-signature-key.age;
           path = "${config.xdg.configHome}/turborepo/signature-key";
           mode = "0600";
         };

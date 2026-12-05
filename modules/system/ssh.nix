@@ -1,4 +1,4 @@
-# ssh-key (nixos-side) IS ~/.ssh/id_ed25519, the runtime identity HM agenix uses to decrypt every other user secret, so it must stay root-placed (can't decrypt itself).
+# ~/.ssh/id_ed25519 is a plain file that exists only on its host; git holds the public half (secrets/hosts/<host>/id_ed25519.pub).
 {config, ...}: let
   inherit (config.flake) trustedHosts;
   # Break-glass key; private half lives only in Bitwarden, not in this repo.
@@ -19,24 +19,48 @@
     assertion = fireproof.trusted == builtins.elem fireproof.hostname trustedHosts;
     message = "fireproof.trusted on ${fireproof.hostname} must be set as a literal in its host card's `shared`.";
   };
+  # The user's key is the sshd host key, as it was while a secret placed it. That secret
+  # left a symlink into /run/agenix, which dangles after the next boot: turn it into the
+  # file it points at. A fresh install has neither and gets a copy of the host key.
+  # Runs as root, after the user exists. Drop the symlink arm once every host has switched.
+  userKey = {
+    home,
+    owner,
+  }: ''
+    key=${home}/.ssh/id_ed25519
+    if [ -L "$key" ] || [ ! -e "$key" ]; then
+      mkdir -p "${home}/.ssh"
+      chown ${owner} "${home}/.ssh"
+      chmod 700 "${home}/.ssh"
+      if [ -e "$key" ]; then
+        (umask 077 && cp -L "$key" "$key.new")
+      elif [ -r /etc/ssh/ssh_host_ed25519_key ]; then
+        (umask 077 && cp /etc/ssh/ssh_host_ed25519_key "$key.new")
+      fi
+      if [ -e "$key.new" ]; then
+        chown ${owner} "$key.new"
+        chmod 600 "$key.new"
+        mv -f "$key.new" "$key"
+      fi
+    fi
+  '';
 in {
   flake.modules.nixos.ssh = {
     config,
     lib,
     ...
   }: let
-    inherit (config.fireproof) username hostname;
+    inherit (config.fireproof) username;
   in {
     assertions = [(trustedHostsAgree config.fireproof)];
 
-    age.secrets.ssh-key = {
-      rekeyFile = ../../secrets/hosts + ("/" + hostname) + /id_ed25519.age;
-      path = "/home/" + username + "/.ssh/id_ed25519";
-      mode = "0600";
-      owner = username;
+    system.activationScripts.sshUserKey = {
+      deps = ["users" "groups"];
+      text = userKey {
+        home = "/home/${username}";
+        owner = "${username}:${config.users.users.${username}.group}";
+      };
     };
-    # agenix creates the secret's parent as root on a fresh host, which blocks HM's ~/.ssh links.
-    systemd.tmpfiles.rules = ["d /home/${username}/.ssh 0700 ${username} ${config.users.users.${username}.group} -"];
 
     # ssh-agent runs from the home-manager half (services.ssh-agent) so it
     # covers standalone home hosts too; keep gcr from hijacking SSH_AUTH_SOCK.
@@ -56,24 +80,19 @@ in {
       ++ lib.optional config.fireproof.desktop.enable mobileKey;
   };
 
-  # darwin: place the host identity at ~/.ssh (so HM-side agenix can decrypt) and
-  # harden the native macOS sshd. Remote Login itself is enabled once by hand
+  # darwin: harden the native macOS sshd. Remote Login itself is enabled once by hand
   # (`systemsetup -setremotelogin on`) — this only manages its config. macOS Includes
   # sshd_config.d/* at the top of
   # sshd_config and is socket-activated (a fresh sshd per connection), so a 000-
   # drop-in wins first-match and applies to the next connection without a reload.
   flake.modules.darwin.ssh = {config, ...}: let
-    inherit (config.fireproof) username hostname;
+    inherit (config.fireproof) username;
   in {
     assertions = [(trustedHostsAgree config.fireproof)];
 
-    age.secrets.ssh-key = {
-      rekeyFile = ../../secrets/hosts + ("/" + hostname) + /id_ed25519.age;
-      path = "/Users/" + username + "/.ssh/id_ed25519";
-      mode = "0600";
+    system.activationScripts.postActivation.text = userKey {
+      home = "/Users/${username}";
       owner = username;
-      # agenix's default reads users.users.<owner>.group, which nix-darwin lacks (ryantm/agenix#399).
-      group = "0";
     };
 
     environment.etc."ssh/sshd_config.d/000-nix-darwin.conf".text = ''
@@ -99,7 +118,7 @@ in {
   in {
     # Explicit absolute path: ~/.ssh/config and the systemd ExecStart below don't reliably expand ${XDG_RUNTIME_DIR}.
     age.secrets.ssh-key-ao = lib.mkIf aoKeyEnabled {
-      rekeyFile = ../../secrets/ssh-key-ao.age;
+      file = ../../secrets/ssh-key-ao.age;
       path = "${config.home.homeDirectory}/.ssh/id_ed25519_ao";
       mode = "0600";
     };
@@ -218,10 +237,10 @@ in {
     systemd.user.services."add-ssh-keys" = lib.mkIf (aoKeyEnabled && pkgs.stdenv.hostPlatform.isLinux) {
       Unit = {
         Description = "Add SSH keys to ssh-agent";
-        # agenix.service decrypts the key this unit loads.
-        After = ["network.target" "ssh-agent.service" "agenix.service"];
+        # age-secrets.service decrypts the key this unit loads.
+        After = ["network.target" "ssh-agent.service" "age-secrets.service"];
         Requires = ["ssh-agent.service"];
-        Wants = ["agenix.service"];
+        Wants = ["age-secrets.service"];
       };
       Service = {
         Type = "oneshot";

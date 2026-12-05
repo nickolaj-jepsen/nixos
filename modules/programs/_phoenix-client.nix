@@ -1,5 +1,5 @@
-# Enroll a Phoenix system API key with
-# `just secret-edit secrets/phoenix-client-key.age`, then `just secret-rekey`.
+# Enroll a Phoenix system API key by piping it to
+# `just secret-write secrets/phoenix-client-key.age`.
 # Personal/work traces contain prompts and tool content and are backed up on the
 # homelab; send work data only where the employer permits it.
 {config}: let

@@ -7,7 +7,7 @@
     inherit (config.fireproof) username;
     inherit (config.age) secrets;
   in {
-    age.secrets.hashed-user-password.rekeyFile = ../../secrets/hashed-user-password.age;
+    age.secrets.hashed-user-password.file = ../../secrets/hashed-user-password.age;
 
     users.users.${username} = {
       isNormalUser = true;

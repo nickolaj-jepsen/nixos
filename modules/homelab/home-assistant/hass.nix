@@ -61,7 +61,7 @@
   in {
     config = lib.mkIf cfg.enable {
       age.secrets.hassSecrets = {
-        rekeyFile = ../../../secrets/hosts/homelab/hass.yaml.age;
+        file = ../../../secrets/hosts/homelab/hass.yaml.age;
         path = "${configDir}/secrets.yaml";
         mode = "400";
         owner = "hass";

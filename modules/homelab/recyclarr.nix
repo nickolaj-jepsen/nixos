@@ -327,8 +327,8 @@
     ];
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
-      age.secrets.sonarr-api-key.rekeyFile = ../../secrets/hosts/homelab/sonarr-api-key.age;
-      age.secrets.radarr-api-key.rekeyFile = ../../secrets/hosts/homelab/radarr-api-key.age;
+      age.secrets.sonarr-api-key.file = ../../secrets/hosts/homelab/sonarr-api-key.age;
+      age.secrets.radarr-api-key.file = ../../secrets/hosts/homelab/radarr-api-key.age;
 
       services.recyclarr = {
         enable = true;

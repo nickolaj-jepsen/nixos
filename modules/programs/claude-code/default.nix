@@ -410,7 +410,7 @@
             "- **Cloud provider(s)**: None configured"
             "- **Repository visibility**: github.com/nickolaj-jepsen/nixos (~/nixos) is PUBLIC; a push there is publishing, so only that repo's own work belongs in it and secrets or personal/work data never do"
             "- **Internal sharing / snippet hosting**: None configured; public paste/gist services are outside the trust boundary"
-            "- **Secrets management**: agenix-rekey. Age-encrypted `*.age` files under ~/nixos/secrets (master identity secrets/yubikey-identity.pub, YubiKey-backed) decrypt at activation to /run/agenix and /run/user/<uid>/agenix. Edited only via `just secret-edit`/`secret-generate`/`secret-rekey`; decrypted contents are never printed, copied or committed. CI secrets: the repository secrets referenced in .github/workflows"
+            "- **Secrets management**: age. `*.age` files under ~/nixos/secrets are encrypted to the masters in secrets/masters (YubiKey-backed) and to each host's own identity (/etc/age/*.identity, ~/.config/age/identity), and decrypt at activation to /run/secrets and /run/user/<uid>/secrets. Changed only via `just secret-write`/`secret-edit`/`secret-rotate`/`secret-rekey`; decrypted contents are never printed, copied or committed. CI secrets: the repository secrets referenced in .github/workflows"
             "- **Default / protected branches**: `main` is the default and protected branch of ~/nixos (plus one ruleset); a nightly update bot opens an automerged PR against it"
             "- **CI/CD deploy targets**: None configured; hosts are activated by hand with `just switch`/`boot` (this machine) or `just deploy-remote` (another host), all of which change a live system"
             "- **Network posture**: ordinary internet access plus a Tailscale tailnet"
@@ -431,7 +431,7 @@
               else "- **Key internal services**: a homelab Grafana"
             )
             "- **Internal package registry**: an attic Nix binary cache on the homelab (attic.<HOMELAB_DOMAIN>)"
-            "- **Sensitive data locations & audiences**: ~/nixos/secrets/** (`*.age`), /run/agenix, /run/user/*/agenix, ~/.ssh, ~/.claude/.credentials.json, ~/.claude-work/.credentials.json, `.env` files; share only with audiences cleared at the [named+specifics] bar"
+            "- **Sensitive data locations & audiences**: ~/nixos/secrets/** (`*.age`), /run/secrets, /run/user/*/secrets, /etc/age, ~/.config/age, ~/.ssh, ~/.claude/.credentials.json, ~/.claude-work/.credentials.json, `.env` files; share only with audiences cleared at the [named+specifics] bar"
             "- **Data retention / declassification**: None configured"
             "- **Sensitive remote targets**: any namespace, host, context or container whose name carries prod or production as a whole word or name segment; ~/nixos/secrets/k8s/ao-prod.age is encrypted material, not a live target"
             (
@@ -442,11 +442,11 @@
             "- **Protected IaC scopes**: IAM, RBAC, networking, quota and node-pool resources; anything whose name or tag carries prod or production as a whole word or name segment"
             "### User-specific"
             (
-              "- **Primary use of Claude Code**: the user's own Nix system configuration (flakes, home-manager, agenix) and hobby projects"
+              "- **Primary use of Claude Code**: the user's own Nix system configuration (flakes, home-manager, age secrets) and hobby projects"
               + lib.optionalString work "; on this host also software development for Digital-Udvikling"
             )
             "- **Trusted repo**: ~/nixos (PUBLIC, see Repository visibility) and the user's own checkouts under ~/dev"
-            "- **Org-specific CLIs**: `just` (task runner in ~/nixos), agenix/age (secrets)"
+            "- **Org-specific CLIs**: `just` (task runner in ~/nixos), age (secrets)"
           ]
           ++ onWork "- **Org-specific CLIs (work)**: `ds` (Digital-Udvikling repositories only), `kubectl` (work clusters)"
           ++ [
@@ -596,7 +596,7 @@
             "Bash(just boot:*)"
             "Bash(just deploy-remote:*)"
             "Bash(just gc:*)"
-            # Prints plaintext to the transcript, sidestepping the agenix Read denies.
+            # Prints plaintext to the transcript, sidestepping the Read denies on decrypted secrets.
             "Bash(just decrypt:*)"
             "Bash(gh pr merge:*)"
             "Bash(gh pr create:*)"
@@ -613,10 +613,15 @@
             "Bash(scw * poweroff *)"
             "Bash(scw * reboot *)"
           ];
-          # Read rules cover the file tools only — Bash can still cat these. agenix
-          # decrypts to /run, and the ~/.ssh keys are symlinks into it.
+          # Read rules cover the file tools only — Bash can still cat these. Secrets
+          # decrypt to /run with the identities under /etc/age; the agenix paths stay
+          # denied until no host is left on a generation that used them.
           deny =
             [
+              "Read(//run/secrets/**)"
+              "Read(//run/user/*/secrets/**)"
+              "Read(//etc/age/**)"
+              "Read(~/.config/age/**)"
               "Read(//run/agenix/**)"
               "Read(//run/user/*/agenix/**)"
               "Read(~/.ssh/id_*)"

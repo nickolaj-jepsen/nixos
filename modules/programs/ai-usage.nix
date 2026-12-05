@@ -80,7 +80,7 @@
       # refresh with `just secret-write <file> force=1`. Literal path: the default
       # secretsDir spelling holds an unexpanded variable, and config.json is literal.
       age.secrets.anthropic-console-session = lib.mkIf fp.dev.pi.enable {
-        rekeyFile = ../../secrets/anthropic-console-session.age;
+        file = ../../secrets/anthropic-console-session.age;
         path = "${config.xdg.configHome}/ai-usage/anthropic-console-session";
         mode = "0600";
       };

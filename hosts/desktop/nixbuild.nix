@@ -28,7 +28,7 @@
       extraConfig = ''
         Host eu.nixbuild.net
           ServerAliveInterval 60
-          IdentityFile ${config.age.secrets.ssh-key.path}
+          IdentityFile /home/${config.fireproof.username}/.ssh/id_ed25519
       '';
     };
   };

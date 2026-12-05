@@ -10,8 +10,8 @@
         restic
       ];
 
-      age.secrets.restic-password.rekeyFile = ../../secrets/hosts/homelab/restic-password.age;
-      age.secrets.restic-env.rekeyFile = ../../secrets/hosts/homelab/restic-env.age;
+      age.secrets.restic-password.file = ../../secrets/hosts/homelab/restic-password.age;
+      age.secrets.restic-env.file = ../../secrets/hosts/homelab/restic-env.age;
 
       services.restic.backups.homelab = {
         repository = "b2:fireproof-backup";

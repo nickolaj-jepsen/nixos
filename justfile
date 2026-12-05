@@ -5,8 +5,8 @@ set no-exit-message
 
 nixcmd := "nix --experimental-features 'nix-command flakes'"
 
-# Current Nix system double (e.g. x86_64-linux, aarch64-darwin); agenix-rekey is per-system.
-system := `nix --experimental-features 'nix-command flakes' eval --impure --raw --expr 'builtins.currentSystem'`
+# pkgs/age-secrets, run from the flake so it uses the age the lock pins.
+secrets := nixcmd + " run .#age-secrets --"
 
 [default]
 [doc('List the recipes')]
@@ -180,7 +180,7 @@ why-depends package hostname=`just _this-host`:
     {{ nixcmd }} why-depends --all ".#$activation" ".#nixosConfigurations.{{ hostname }}.pkgs.{{ package }}"
 
 [arg('username', pattern='[a-z_][a-z0-9_-]*')]
-[doc('Set up configuration + SSH keys for a new host')]
+[doc('Create the host card for a new host; deploy-remote or host-enrol gives it keys')]
 [group('install')]
 new-host hostname username:
     scripts/new-host.sh {{ hostname }} {{ username }}
@@ -198,71 +198,46 @@ deploy-remote hostname target:
 factor hostname=`just _this-host` target='':
     scripts/factor.sh {{ hostname }} '{{ target }}'
 
-[doc('Runs (r)age with yubikey identity')]
-[group('secret')]
-age *ARGS="--help":
-    rage {{ ARGS }} -i ./secrets/yubikey-identity.pub
-
 [arg('file', pattern='[a-zA-Z0-9._/-]+')]
-[doc('Decrypt a file to stdout')]
+[doc('Print a secret (PATH to the .age file); needs a master identity')]
 [group('secret')]
 decrypt file:
-    just age -d {{ file }}
+    {{ secrets }} decrypt "{{ file }}"
 
 [arg('file', pattern='[a-zA-Z0-9._/-]+')]
-[doc('Edit an encrypted secret in $EDITOR (PATH to the .age file) and stage it')]
+[doc('Edit a secret in $EDITOR (PATH to the .age file); needs a master identity')]
 [group('secret')]
-[script]
 secret-edit file:
-    {{ nixcmd }} run .#agenix-rekey.{{ system }}.edit-view edit "{{ file }}"
-    # Stage it: `nix` flake eval ignores git-untracked files, so a new secret is invisible until added.
-    if [ -f "{{ file }}" ]; then git add -- "{{ file }}"; fi
+    {{ secrets }} edit "{{ file }}"
 
-# rm first: secret-edit would decrypt the old file to prefill, needing a touch.
 [arg('file', pattern='[a-zA-Z0-9._/-]+')]
-[doc('Write a secret from stdin, no $EDITOR (PATH to the .age file) - for agents/scripts. Needs no YubiKey; refuses to overwrite unless force=1')]
+[doc('Write a secret from stdin (PATH to the .age file) for every host that declares it. Needs no master identity; refuses to overwrite unless force=1')]
 [group('secret')]
-[script]
 secret-write file force="":
-    if [ -t 0 ]; then
-        echo "Error: expects the plaintext secret on stdin, e.g. printf 'KEY=value\n' | just secret-write {{ file }}" >&2
-        exit 1
-    fi
-    if [ -e "{{ file }}" ] && [ -z "{{ force }}" ]; then
-        echo "Error: {{ file }} already exists, and stdin would replace it wholesale." >&2
-        echo "Use 'just secret-edit {{ file }}' to edit in place (YubiKey), or pass force=1 to discard the current value." >&2
-        exit 1
-    fi
-    umask 077
-    temp=$(mktemp -d)
-    trap 'rm -rf $temp' EXIT
-    cat > "$temp/plaintext"
-    if [ ! -s "$temp/plaintext" ]; then
-        echo "Error: stdin was empty; refusing to write an empty secret." >&2
-        exit 1
-    fi
-    printf '#!/usr/bin/env bash\ncat %q > "$1"\n' "$temp/plaintext" > "$temp/editor"
-    chmod +x "$temp/editor"
-    rm -f "{{ file }}"
-    EDITOR="$temp/editor" just secret-edit "{{ file }}"
-    echo "Wrote {{ file }} - run 'just secret-rekey' (YubiKey) before it can build."
+    {{ secrets }} write {{ if force != "" { "--force" } else { "" } }} "{{ file }}"
 
-# Generators are for new random secrets only. Retrofitting one and forcing
-# generation rotates existing secrets; that is fatal for restic-password/zitadel-master.
-[doc('Create secrets that declare a `generator` and have no file yet (no YubiKey) - follow with secret-rekey')]
+# A new value is fatal where the old one encrypts stored data (restic-password,
+# zitadel-master): those must never declare `generate`.
+[doc('Give secrets that declare `generate` a new random value (PATHs to the .age files); needs no master identity')]
 [group('secret')]
-[script]
-secret-generate:
-    {{ nixcmd }} run .#agenix-rekey.{{ system }}.generate
-    git add -- secrets
+secret-rotate +files:
+    {{ secrets }} rotate {{ files }}
 
-[doc('Rekey all secrets - needed when adding secrets/hosts')]
+[doc('Re-encrypt the secrets whose readers changed (host, identity or master) and create generated ones; needs a master identity')]
 [group('secret')]
-[script]
-secret-rekey:
-    {{ nixcmd }} run .#agenix-rekey.{{ system }}.rekey
-    # Stage rekeyed outputs + any new source secrets.
-    git add -- secrets
+secret-rekey *ARGS:
+    {{ secrets }} rekey {{ ARGS }}
+
+[doc('List every secret, the hosts that read it and whether it is current')]
+[group('secret')]
+secret-status:
+    {{ secrets }} status
+
+[arg('hostname', pattern='[a-zA-Z0-9._-]+')]
+[doc('Give a host fresh age identities: on this machine, or over ssh when ARGS names user@host; --rotate replaces existing ones. Follow with secret-rekey')]
+[group('secret')]
+host-enrol hostname=`just _this-host` *ARGS:
+    {{ secrets }} enrol "{{ hostname }}" {{ ARGS }}
 
 [arg('input', pattern='[a-zA-Z0-9._-]*')]
 [doc("Update flake.lock; cache-gated inputs stay put until their build is cached")]

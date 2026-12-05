@@ -112,25 +112,6 @@ in {
     }
     // lib.optionalAttrs (authentication != null) {inherit authentication;};
 
-  # `store` must be unique per rekey node: `agenix rekey` deletes files a node doesn't own in its localStorageDir.
-  mkAgenixRekey = {
-    hostname,
-    store,
-  }: let
-    hostSecrets = ../secrets/hosts + ("/" + hostname);
-  in {
-    storageMode = "local";
-    hostPubkey = builtins.readFile (hostSecrets + "/id_ed25519.pub");
-    # Interpolated to get a store dependency: a bare path stringifies without context, and Nix 2.35 no longer copies the flake source on eval.
-    masterIdentities = [{identity = "${../secrets/yubikey-identity.pub}";}];
-    extraEncryptionPubkeys = [
-      "age1pzrfw28f8qvsk9g8p2stundf4ph466jut0g6q47sse76zljtqy9q2w32zr" # Backup key (bitwarden)
-    ];
-    localStorageDir = hostSecrets + ("/" + store);
-    # Own subdir: `agenix generate` deletes every *.age here that no generator owns.
-    generatedSecretsDir = hostSecrets + "/generated";
-  };
-
   # Hex color -> "R G B" floats in 0..1, the form macOS NSGlobalDomain.AppleHighlightColor expects.
   hexToRgbFloat = hexInput: let
     hex = lib.removePrefix "#" hexInput;

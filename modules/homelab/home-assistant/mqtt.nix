@@ -52,12 +52,12 @@
         # Keys: password (MQTT), network_key (Zigbee, list of 16 ints), frontend_token.
         # Rotating network_key means re-pairing every device.
         "zigbee2mqtt-secret.yaml" = {
-          rekeyFile = ../../../secrets/hosts/homelab/zigbee2mqtt-secret.yaml.age;
+          file = ../../../secrets/hosts/homelab/zigbee2mqtt-secret.yaml.age;
           owner = "zigbee2mqtt";
           group = "zigbee2mqtt";
         };
-        mosquitto-zigbee2mqtt.rekeyFile = ../../../secrets/hosts/homelab/mosquitto-zigbee2mqtt.age;
-        mosquitto-ha.rekeyFile = ../../../secrets/hosts/homelab/mosquitto-ha.age;
+        mosquitto-zigbee2mqtt.file = ../../../secrets/hosts/homelab/mosquitto-zigbee2mqtt.age;
+        mosquitto-ha.file = ../../../secrets/hosts/homelab/mosquitto-ha.age;
       };
 
       environment.systemPackages = [z2mMqtt];

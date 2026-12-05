@@ -10,8 +10,8 @@
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.atticd-env = {
-        rekeyFile = ../../secrets/hosts/homelab/atticd-env.age;
-        # DynamicUser: atticd user absent at agenix time; root reads EnvironmentFile before dropping privs, so default root:root 0400 works.
+        file = ../../secrets/hosts/homelab/atticd-env.age;
+        # DynamicUser: atticd user absent at activation; root reads EnvironmentFile before dropping privs, so default root:root 0400 works.
       };
 
       fireproof.homelab.exposure.publicVhosts."${domain}" = "atticd has its own JWT auth; nix clients and CI push with a bearer token, not browser SSO";

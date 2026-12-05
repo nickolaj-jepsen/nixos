@@ -14,10 +14,10 @@
       # No DEPLOY_HOOK_URL: CMS just warns, publish looks fine but never rebuilds.
       # DATABASE_PASSWORD must match DATABASE_URI's password (nix can't derive it).
       age.secrets.bm-cms-env = {
-        rekeyFile = ../../../secrets/hosts/homelab/bm-cms-env.age;
+        file = ../../../secrets/hosts/homelab/bm-cms-env.age;
         owner = "postgres";
       };
-      age.secrets.ghcr-pull-token.rekeyFile = ../../../secrets/hosts/homelab/ghcr-pull-token.age;
+      age.secrets.ghcr-pull-token.file = ../../../secrets/hosts/homelab/ghcr-pull-token.age;
 
       virtualisation.docker.enableOnBoot = true;
 

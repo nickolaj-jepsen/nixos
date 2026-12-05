@@ -27,14 +27,15 @@
       age.secrets =
         {
           couchdb-admin = {
+            file = ../../secrets/hosts/homelab/couchdb-admin.age;
             owner = "couchdb";
-            generator.script = {pkgs, ...}: ''printf '[admins]\nadmin = %s\n' "$(${pkgs.pwgen}/bin/pwgen -s 48 1)"'';
+            generate = "[admins]\nadmin = {password}\n";
           };
         }
         // lib.listToAttrs (map (device:
           lib.nameValuePair (deviceSecret device) {
-            rekeyFile = ../../secrets/obsidian + "/${device}.age";
-            generator.script = "alnum";
+            file = ../../secrets/obsidian + "/${device}.age";
+            generate = "{password}";
           })
         devices);
 
@@ -71,7 +72,7 @@
 
       # Idempotent: creates each device user (or resets a changed password) and each
       # vault database with every device as a member. Members can't delete a database,
-      # so LiveSync's "rebuild remote" uses /run/agenix/couchdb-admin.
+      # so LiveSync's "rebuild remote" uses /run/secrets/couchdb-admin.
       systemd.services.couchdb-obsidian-provision = {
         description = "Provision CouchDB users and databases for Obsidian LiveSync";
         after = ["couchdb.service"];

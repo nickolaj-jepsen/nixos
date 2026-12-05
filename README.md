@@ -1,7 +1,7 @@
 # NixOS Configuration
 
 My NixOS, nix-darwin and standalone home-manager hosts in one flake, with
-agenix-rekey secrets behind a YubiKey.
+age secrets that each host decrypts with a key of its own.
 
 ## Quick start
 
@@ -23,8 +23,23 @@ just gc                      # Collect garbage and delete old generations
 ## New machine
 
 ```bash
-just new-host <hostname> <username>       # card, SSH key, rekey (YubiKey)
-just deploy-remote <hostname> root@<ip>   # nixos-anywhere: wipes the target's disks
+just new-host <hostname> <username>       # the host card
+just deploy-remote <hostname> root@<ip>   # nixos-anywhere: makes its keys, rekeys (YubiKey), wipes the target's disks
+```
+
+## Secrets
+
+`secrets/**/*.age` are age files encrypted to the masters in `secrets/masters/`
+and to each host that declares them; private keys never enter git. Rolling them
+is in [docs/secret-rotation.md](docs/secret-rotation.md).
+
+```bash
+printf '%s' "$value" | just secret-write secrets/foo.age   # new secret, no YubiKey
+just secret-edit secrets/foo.age                           # edit in $EDITOR
+just secret-rotate secrets/foo.age                         # new random value, if it declares `generate`
+just secret-rekey                                          # after a host, identity or master changes
+just secret-status                                         # who reads what
+just host-enrol <hostname> [user@host] [--rotate]          # fresh age identities for a host
 ```
 
 Theme: [Flexoki](https://stephango.com/flexoki).

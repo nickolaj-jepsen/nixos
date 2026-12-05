@@ -1,5 +1,5 @@
 # Self-hosted LiveSync connection per vault. The plugin owns its data.json, so it is
-# only seeded once from agenix. Customization Sync is on so the phone (not
+# only seeded once from its secrets. Customization Sync is on so the phone (not
 # Nix-managed) can pull plugins and settings the Nix hosts publish. The phone
 # must use the same E2EE and path-obfuscation settings as the seed.
 {
@@ -59,7 +59,7 @@
       name = "obsidian-livesync-seed";
       runtimeInputs = [pkgs.jq pkgs.coreutils];
       text = ''
-        # HM's activation unit may run without a session, and agenix's Linux path uses this.
+        # HM's activation unit may run without a session, and the secret paths expand this.
         : "''${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
         ${lib.concatMapStrings (vault: ''
             vault=${vault}
@@ -88,16 +88,16 @@
     config = lib.mkIf config.fireproof.desktop.obsidian-livesync.enable {
       # Per-device CouchDB login; the homelab provisions the same file as this device's user.
       age.secrets.obsidian-livesync-password = {
-        rekeyFile = ../../../secrets/obsidian + "/${hostname}.age";
-        generator.script = "alnum";
+        file = ../../../secrets/obsidian + "/${hostname}.age";
+        generate = "{password}";
       };
       # LiveSync's end-to-end encryption passphrase, shared by every device; the server never sees it.
       age.secrets.obsidian-livesync-passphrase = {
-        rekeyFile = ../../../secrets/obsidian/passphrase.age;
-        generator.script = "passphrase";
+        file = ../../../secrets/obsidian/passphrase.age;
+        generate = "{passphrase}";
       };
 
-      # After reloadSystemd so the first switch has agenix's user unit already decrypted.
+      # After reloadSystemd so the first switch has age-secrets.service already decrypted.
       home.activation.obsidianLivesyncSeed = lib.hm.dag.entryAfter ["writeBoundary" "reloadSystemd"] ''
         run ${lib.getExe seed}
       '';

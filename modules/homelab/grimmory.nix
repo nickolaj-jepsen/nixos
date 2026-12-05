@@ -36,7 +36,7 @@
       # shell/SQL metacharacters. owner=mysql lets that hook read it; root (dockerd)
       # reads it regardless.
       age.secrets.grimmory-env = {
-        rekeyFile = ../../secrets/hosts/homelab/grimmory-env.age;
+        file = ../../secrets/hosts/homelab/grimmory-env.age;
         owner = "mysql";
       };
 

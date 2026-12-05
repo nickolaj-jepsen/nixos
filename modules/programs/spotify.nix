@@ -1,6 +1,6 @@
 # Spotify GUI + spotify-player TUI. On darwin the GUI is a Homebrew cask; the
 # Linux desktop gets the nixpkgs GUI plus the spotify-player TUI (credentials secret
-# decrypted HM-side to a fixed cache path — see modules/base/hm-secrets.nix).
+# decrypted HM-side to a fixed cache path — see modules/base/secrets).
 {
   flake.modules.darwin.spotify = {
     config,
@@ -22,7 +22,7 @@
       home.packages = [pkgs.spotify];
 
       age.secrets.spotify-player = {
-        rekeyFile = ../../secrets/spotify-player.age;
+        file = ../../secrets/spotify-player.age;
         path = "${config.home.homeDirectory}/.cache/spotify-player/credentials.json";
         mode = "0600";
       };

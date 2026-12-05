@@ -2,7 +2,8 @@
 # host and the standalone-HM portability guard (checks.dev-ao-home builds it).
 # A shared Debian box where colleagues have sudo: only work material ships, and
 # its Nix is a multi-user install that closures are pushed to (`just switch
-# dev-ao nij@dev.ao`), never built on. age.identityPaths is the box's own key.
+# dev-ao nij@dev.ao`), never built on. No root half exists to hand over an age
+# identity, so it sits in the home.
 {
   class = "home";
   aliases = ["dev-01"];
@@ -29,10 +30,10 @@
     pkgs,
     ...
   }: let
-    # The box's existing key: decrypts HM secrets and is the fallback for non-*.ao hosts.
+    # The box's existing key: the fallback for non-*.ao hosts.
     boxKey = "${config.home.homeDirectory}/.ssh/id_rsa";
   in {
-    age.identityPaths = lib.mkForce [boxKey];
+    age.identity = "${config.xdg.configHome}/age/identity";
 
     programs.ssh.settings = {
       "*".IdentityFile = lib.mkForce boxKey;

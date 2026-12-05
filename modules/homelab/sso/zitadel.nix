@@ -10,7 +10,7 @@
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.zitadel-master = {
-        rekeyFile = ../../../secrets/hosts/homelab/zitadel-master.age;
+        file = ../../../secrets/hosts/homelab/zitadel-master.age;
         owner = config.services.zitadel.user;
       };
 

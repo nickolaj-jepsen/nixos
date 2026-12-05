@@ -93,7 +93,7 @@
             # primaryUser + the user's home are required by homebrew + embedded HM activation.
             users.users.${username}.home = "/Users/${username}";
             system.primaryUser = username;
-            # nix-darwin defaults hostName to null; agenix-rekey's target-name needs it set.
+            # nix-darwin defaults hostName to null.
             networking.hostName = lib.mkDefault hostname;
             networking.computerName = lib.mkDefault hostname;
           })

@@ -302,13 +302,13 @@ in {
 
       # Literal path: the wrapper single-quotes it, so a secretsDir spelling stays unexpanded.
       age.secrets.exa-api-key = {
-        rekeyFile = ../../../secrets/exa-api-key.age;
+        file = ../../../secrets/exa-api-key.age;
         path = "${config.home.homeDirectory}/.pi/agent/exa-api-key";
         mode = "0600";
       };
 
       age.secrets.anthropic-api-key = {
-        rekeyFile = ../../../secrets/anthropic-api-key.age;
+        file = ../../../secrets/anthropic-api-key.age;
         path = "${config.home.homeDirectory}/.pi/agent/anthropic-api-key";
         mode = "0600";
       };

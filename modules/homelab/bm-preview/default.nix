@@ -40,9 +40,9 @@
     network = "bm";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
-      age.secrets.bm-preview-env.rekeyFile = ../../../secrets/hosts/homelab/bm-preview-env.age;
+      age.secrets.bm-preview-env.file = ../../../secrets/hosts/homelab/bm-preview-env.age;
       age.secrets.bm-preview-htpasswd = {
-        rekeyFile = ../../../secrets/hosts/homelab/bm-preview-htpasswd.age;
+        file = ../../../secrets/hosts/homelab/bm-preview-htpasswd.age;
         owner = "nginx";
       };
 
