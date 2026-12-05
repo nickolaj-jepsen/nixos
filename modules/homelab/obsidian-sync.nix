@@ -153,7 +153,8 @@
 
       # CouchDB rejects bad logins itself, which the stock nginx-http-auth jail can't see.
       services.fail2ban.jails.obsidian-couchdb = {
-        filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]+\] "[A-Z]+ [^"]*" 401 '';
+        # fail2ban cuts the date out before matching, leaving "[]": the bracket must allow empty.
+        filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]*\] "[A-Z]+ [^"]*" 401 '';
         settings = {
           enabled = true;
           port = "http,https";
