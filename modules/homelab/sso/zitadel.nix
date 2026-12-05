@@ -14,6 +14,9 @@
         owner = config.services.zitadel.user;
       };
 
+      # Console-managed: five wrong one-time codes lock an account (instance lockout policy);
+      # the org's login policy has registration off and hides unknown login names. The
+      # instance default still allows both, so never reset the org's policy to it.
       fireproof.homelab.exposure.publicVhosts."${zitadelDomain}" = "the identity provider every SSO login lands on";
       services.nginx.virtualHosts."${zitadelDomain}" = fpLib.mkVirtualHost {
         inherit port;

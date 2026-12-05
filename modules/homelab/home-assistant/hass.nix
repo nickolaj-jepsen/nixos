@@ -78,6 +78,8 @@
 
       # /api/mcp is left out: claude.ai's connector (Claude-User, shared addresses) is turned
       # away there routinely, and banning those addresses would cut the connector off.
+      # HA's own IP ban is off in-app (Settings > System > Network) for the same reason:
+      # its bans never expire and it has no such exception.
       services.fail2ban.jails.home-assistant = {
         filter.Definition = {
           failregex = ''\[homeassistant\.components\.http\.ban\] Login attempt or request with invalid authentication from \S+ \(<HOST>\)\. Requested URL: '(?!/api/mcp)'';

@@ -161,6 +161,7 @@
           # Treat embedded PGS/VobSub as absent; image subs make Jellyfin transcode.
           # Refresh Jellyfin immediately; Sonarr/Radarr import srt.
           # SRT archive: /mnt/data/.subtitle-backup/.
+          # Bound to 127.0.0.1 (Settings > General): it has no login, so the SSO gate is its only one.
           inherit user group;
           enable = true;
         };
