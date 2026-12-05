@@ -70,6 +70,17 @@
         limit_req_zone $binary_remote_addr zone=bmcmslogin:10m rate=5r/m;
       '';
 
+      # 401 is a wrong login, 503 is the rate limit above turning one away.
+      services.fail2ban.jails.bm-cms-login = {
+        filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]*\] "POST /api/users/login\S* HTTP/[^"]+" (?:401|503) .* "${lib.escapeRegex domain}"$'';
+        settings = {
+          enabled = true;
+          port = "http,https";
+          backend = "auto";
+          logpath = "/var/log/nginx/access.log";
+        };
+      };
+
       fireproof.homelab.exposure.publicVhosts."${domain}" = "the customer's CMS: editors sign in with Payload's own accounts, login is rate-limited";
       services.nginx.virtualHosts."${domain}" =
         fpLib.mkVirtualHost {

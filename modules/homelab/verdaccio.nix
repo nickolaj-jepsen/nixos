@@ -74,6 +74,18 @@
       };
       fireproof.homelab.exposure.publicVhosts."${domain}" = "npm and pnpm can't do the OIDC browser flow; publishing rests on Verdaccio's own login";
 
+      # npm login and adduser are the same PUT: 401 for a wrong password, 403 with sign-up
+      # closed. Package fetches are left out; anonymous clients get 401 there by design.
+      services.fail2ban.jails.verdaccio-login = {
+        filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]*\] "PUT /-/user/org\.couchdb\.user:\S* HTTP/[^"]+" 40[13] .* "${lib.escapeRegex domain}"$'';
+        settings = {
+          enabled = true;
+          port = "http,https";
+          backend = "auto";
+          logpath = "/var/log/nginx/access.log";
+        };
+      };
+
       fireproof.homelab.dashboard.monitors.verdaccio = {
         title = "Verdaccio";
         url = "https://${domain}";

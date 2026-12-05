@@ -117,6 +117,18 @@
       };
       fireproof.homelab.exposure.publicVhosts."${domain}" = "KOReader's OPDS and kosync auth can't do the OIDC browser flow; relies on Grimmory's per-user credentials";
 
+      # A wrong web login answers 400; OPDS and kosync answer 401. A KOReader left with a
+      # stale password off the LAN gets banned like anyone else.
+      services.fail2ban.jails.grimmory-login = {
+        filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]*\] "(?:POST /api/v1/auth/login\S* HTTP/[^"]+" 40[01]|[A-Z]+ /api/(?:v1/opds|koreader/)\S* HTTP/[^"]+" 401) .* "${lib.escapeRegex domain}"$'';
+        settings = {
+          enabled = true;
+          port = "http,https";
+          backend = "auto";
+          logpath = "/var/log/nginx/access.log";
+        };
+      };
+
       fireproof.homelab.dashboard.monitors.grimmory = {
         title = "Grimmory";
         url = "https://${domain}";
