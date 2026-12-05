@@ -27,6 +27,15 @@
           "192.168.0.0/16"
           "100.64.0.0/10" # tailnet
         ];
+        # A flat 10 minutes let the same addresses cycle back in dozens of times.
+        # Doubles per repeat, counted across jails, up to a week.
+        bantime-increment = {
+          enable = true;
+          maxtime = "168h";
+          overalljails = true;
+        };
+        # Ban history is forgotten after a day by default, which would reset the count.
+        daemonSettings.Definition.dbpurgeage = "30d";
         jails = {
           nginx-http-auth.settings = {
             enabled = true;
