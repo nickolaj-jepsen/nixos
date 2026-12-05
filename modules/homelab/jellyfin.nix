@@ -10,6 +10,7 @@
     config = lib.mkIf config.fireproof.homelab.enable {
       services.restic.backups.homelab.paths = [config.services.jellyfin.dataDir];
 
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "TV and mobile clients can't follow the SSO redirect; Jellyfin's own login";
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         port = 8096;
         websockets = true;

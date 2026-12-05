@@ -115,8 +115,7 @@
           extraConfig = "proxy_set_header Accept $grimmory_opds_accept;";
         };
       };
-      # NB: no oauth2-proxy gate — KOReader's OPDS + kosync auth can't do the OIDC
-      # browser flow, so the vhost relies on Grimmory's own per-user credentials.
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "KOReader's OPDS and kosync auth can't do the OIDC browser flow; relies on Grimmory's per-user credentials";
 
       fireproof.homelab.dashboard.monitors.grimmory = {
         title = "Grimmory";

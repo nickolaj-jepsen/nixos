@@ -98,6 +98,10 @@
         isSystemUser = true;
       };
 
+      fireproof.homelab.exposure.ungatedLocations = lib.genAttrs (map (app: "${app}.${cfg.domain}") ["radarr" "sonarr" "lidarr" "prowlarr" "sabnzbd" "bazarr"]) (_: {
+        "/api" = "API-key clients, which can't follow the SSO redirect";
+      });
+
       services = {
         # Manual UI/API settings: recycle bins at /mnt/data/.recycle/<app>, SAB
         # remove-completed, notifications and profile assignment. A mass rename

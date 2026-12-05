@@ -15,6 +15,7 @@
         owner = "oauth2-proxy";
       };
 
+      fireproof.homelab.exposure.publicVhosts."${oathproxyDomain}" = "the SSO gate's own sign-in and callback endpoints";
       services.nginx.virtualHosts."${oathproxyDomain}" = fpLib.mkVirtualHost {
         port = 4180;
         websockets = true;

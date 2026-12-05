@@ -13,6 +13,7 @@
 
       services.restic.backups.homelab.paths = ["/var/lib/audiobookshelf"];
 
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "mobile apps sign in with Audiobookshelf's own accounts";
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;

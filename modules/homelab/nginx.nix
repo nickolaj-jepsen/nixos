@@ -9,6 +9,10 @@
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       networking.firewall.allowedTCPPorts = [80 443];
+      fireproof.homelab.exposure.ports = {
+        "tcp/80" = "nginx: ACME challenges and the redirect to HTTPS";
+        "tcp/443" = "nginx: every vhost is SSO-gated or listed in exposure.publicVhosts";
+      };
 
       services.nginx = {
         enable = true;

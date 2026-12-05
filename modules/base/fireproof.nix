@@ -177,6 +177,26 @@ let
         };
         phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
         plex.enable = lib.mkEnableOption "Plex Media Server. Off by default: kept only until everyone has moved to Jellyfin";
+        # Checked by modules/homelab/exposure.nix: anything reachable that is not listed here fails the build.
+        exposure = {
+          ports = lib.mkOption {
+            type = lib.types.attrsOf lib.types.str;
+            default = {};
+            example = {"tcp/443" = "nginx";};
+            description = "Firewall openings and why: \"<proto>/<port>\", or \"<interface>:<proto>/<port>\" for one interface.";
+          };
+          publicVhosts = lib.mkOption {
+            type = lib.types.attrsOf lib.types.str;
+            default = {};
+            description = "nginx vhosts served without the SSO gate, and why.";
+          };
+          ungatedLocations = lib.mkOption {
+            type = lib.types.attrsOf (lib.types.attrsOf lib.types.str);
+            default = {};
+            example = {"radarr.example.com"."/api" = "API-key clients";};
+            description = "Locations that switch the gate off inside an SSO-gated vhost, and why: vhost, then location.";
+          };
+        };
         dashboard.monitors = lib.mkOption {
           type = lib.types.attrsOf (lib.types.submodule {
             options = {

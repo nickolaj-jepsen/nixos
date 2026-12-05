@@ -56,6 +56,7 @@
 
       services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
 
+      fireproof.homelab.exposure.ungatedLocations."${domain}"."/v1/" = "OTLP ingestion and the REST API carry a bearer key, not an SSO cookie";
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;

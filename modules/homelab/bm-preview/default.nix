@@ -68,6 +68,7 @@
         requires = ["docker-network-bm.service"];
       };
 
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "the customer's preview site, behind HTTP basic auth";
       services.nginx.virtualHosts."${domain}" =
         fpLib.mkVirtualHost {inherit port;}
         // {

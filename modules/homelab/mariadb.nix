@@ -26,6 +26,7 @@
       };
 
       networking.firewall.interfaces."docker0".allowedTCPPorts = [3306];
+      fireproof.homelab.exposure.ports."docker0:tcp/3306" = "containers reach MariaDB over the docker bridge";
 
       services.restic.backups.homelab.paths = [config.services.mysqlBackup.location];
 

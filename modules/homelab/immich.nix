@@ -11,6 +11,7 @@
     config = lib.mkIf config.fireproof.homelab.enable {
       services.restic.backups.homelab.paths = ["/var/lib/immich"];
 
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "the mobile app backs up through it; Immich's own login";
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;

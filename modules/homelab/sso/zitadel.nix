@@ -14,6 +14,7 @@
         owner = config.services.zitadel.user;
       };
 
+      fireproof.homelab.exposure.publicVhosts."${zitadelDomain}" = "the identity provider every SSO login lands on";
       services.nginx.virtualHosts."${zitadelDomain}" = fpLib.mkVirtualHost {
         inherit port;
         extraConfig = ''

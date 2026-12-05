@@ -70,6 +70,7 @@
 
       services.restic.backups.homelab.paths = [configDir];
 
+      fireproof.homelab.exposure.publicVhosts."ha.${cfg.domain}" = "companion apps and their webhooks; Home Assistant's own login";
       services.nginx.virtualHosts."ha.${cfg.domain}" = fpLib.mkVirtualHost {
         port = 8123; # HA 2026.8 keeps the port in .storage/http, not YAML; this is its default.
         websockets = true;

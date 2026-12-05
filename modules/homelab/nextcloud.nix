@@ -15,6 +15,8 @@
         group = "home";
       };
 
+      fireproof.homelab.exposure.publicVhosts.${config.services.nextcloud.hostName} = "sync clients and DAV can't follow the SSO redirect; Nextcloud's own login";
+
       services = {
         restic.backups.homelab.paths = [config.services.nextcloud.home];
 

@@ -14,7 +14,7 @@
         # DynamicUser: atticd user absent at agenix time; root reads EnvironmentFile before dropping privs, so default root:root 0400 works.
       };
 
-      # No oauth2-proxy: atticd has its own JWT auth and CI pushes with a bearer token, not browser SSO.
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "atticd has its own JWT auth; nix clients and CI push with a bearer token, not browser SSO";
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         # Each NAR is one PUT (some are several GiB); stream it instead of spooling to /tmp on the SSDs.

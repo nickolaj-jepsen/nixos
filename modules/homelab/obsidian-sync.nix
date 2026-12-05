@@ -140,6 +140,7 @@
         group = "infra";
       };
 
+      fireproof.homelab.exposure.publicVhosts.${domain} = "LiveSync clients authenticate to CouchDB directly; failed logins feed the obsidian-couchdb jail";
       services.nginx.virtualHosts.${domain} = fpLib.mkVirtualHost {
         inherit (couch) port;
         host = couch.bindAddress;

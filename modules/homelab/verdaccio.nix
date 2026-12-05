@@ -72,7 +72,7 @@
         inherit port;
         extraConfig = "client_max_body_size ${lib.removeSuffix "mb" maxBody}M;";
       };
-      # No oauth2-proxy gate: npm and pnpm can't do the OIDC browser flow, so publishing rests on Verdaccio's own login.
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "npm and pnpm can't do the OIDC browser flow; publishing rests on Verdaccio's own login";
 
       fireproof.homelab.dashboard.monitors.verdaccio = {
         title = "Verdaccio";

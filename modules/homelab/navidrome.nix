@@ -18,6 +18,7 @@
 
       services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
 
+      fireproof.homelab.exposure.ungatedLocations."${domain}"."^~ /rest" = "Subsonic API for music apps, authenticated by Navidrome itself";
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;

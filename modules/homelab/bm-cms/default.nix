@@ -70,6 +70,7 @@
         limit_req_zone $binary_remote_addr zone=bmcmslogin:10m rate=5r/m;
       '';
 
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "the customer's CMS: editors sign in with Payload's own accounts, login is rate-limited";
       services.nginx.virtualHosts."${domain}" =
         fpLib.mkVirtualHost {
           inherit port;
