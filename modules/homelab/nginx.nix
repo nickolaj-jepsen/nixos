@@ -44,6 +44,8 @@
       security.acme = {
         acceptTerms = true;
         defaults.email = cfg.acmeEmail;
+        # Let's Encrypt asks clients to request 384-bit ECDSA (2026-12-03); lego still defaults to P-256.
+        defaults.keyType = "ec384";
       };
 
       # Per-domain TLS expiry gauge, read straight from the ACME certs (no network
