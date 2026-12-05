@@ -23,8 +23,13 @@
         recommendedBrotliSettings = true;
 
         # nixpkgs spools proxied responses to /tmp, which is on the SSD mirror here.
+        # The log is combined plus the vhost, appended so fail2ban's stock filters still
+        # match: one file serves every site, and jails and audits need to tell them apart.
         appendHttpConfig = ''
           proxy_max_temp_file_size 0;
+          log_format vhost '$remote_addr - $remote_user [$time_local] "$request" '
+                           '$status $body_bytes_sent "$http_referer" "$http_user_agent" "$host"';
+          access_log /var/log/nginx/access.log vhost;
         '';
 
         # Bare-IP and unknown-name requests would otherwise fall through to the first

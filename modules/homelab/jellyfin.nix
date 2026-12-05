@@ -19,6 +19,17 @@
         '';
       };
 
+      # Jellyfin logs every client as 127.0.0.1 (it has no known proxy set), so failed logins are read from nginx.
+      services.fail2ban.jails.jellyfin-login = {
+        filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]*\] "POST /(?i:Users/AuthenticateByName)\S* HTTP/[^"]+" 401 .* "${lib.escapeRegex domain}"$'';
+        settings = {
+          enabled = true;
+          port = "http,https";
+          backend = "auto";
+          logpath = "/var/log/nginx/access.log";
+        };
+      };
+
       fireproof.homelab.dashboard.monitors.jellyfin = {
         title = "Jellyfin";
         url = "https://${domain}";

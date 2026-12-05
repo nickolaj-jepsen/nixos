@@ -76,6 +76,19 @@
         websockets = true;
       };
 
+      # /api/mcp is left out: claude.ai's connector (Claude-User, shared addresses) is turned
+      # away there routinely, and banning those addresses would cut the connector off.
+      services.fail2ban.jails.home-assistant = {
+        filter.Definition = {
+          failregex = ''\[homeassistant\.components\.http\.ban\] Login attempt or request with invalid authentication from \S+ \(<HOST>\)\. Requested URL: '(?!/api/mcp)'';
+          journalmatch = "_SYSTEMD_UNIT=home-assistant.service";
+        };
+        settings = {
+          enabled = true;
+          port = "http,https";
+        };
+      };
+
       fireproof.homelab.dashboard.monitors.home-assistant = {
         title = "Home Assistant";
         url = "https://ha.${cfg.domain}";
