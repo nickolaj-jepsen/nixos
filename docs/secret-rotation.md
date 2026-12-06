@@ -128,7 +128,7 @@ flowchart TD
   usrid["Host user identity<br/>/etc/age/user.identity or ~/.config/age/identity"]
   files["secrets/**/*.age<br/>secrets/manifest.json"]
   sys["/run/secrets/NAME<br/>system services"]
-  usr["$XDG_RUNTIME_DIR/secrets/NAME<br/>home-manager programs"]
+  usr["~/.config/age/secrets/NAME<br/>home-manager programs"]
   issuer["Issuer<br/>service, console, or random"]
 
   yk -->|"decrypt: edit, rekey, decrypt"| files

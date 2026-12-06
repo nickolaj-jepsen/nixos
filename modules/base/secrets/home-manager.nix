@@ -1,4 +1,4 @@
-# The user half: a user service decrypts into the runtime dir at login, as the user.
+# The user half: a user service decrypts at login, as the user.
 # On every host, NixOS or not: it reads nothing from the system configuration.
 # See default.nix for the whole picture.
 {lib, ...}: let
@@ -11,17 +11,26 @@ in {
   }: let
     cfg = config.age;
     inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
-    # Expanded by the shell that reads it, so not usable where nothing expands (ssh_config, ExecStart): set `path` there.
+    # Gone with the session, and on Linux a tmpfs.
     runtimeDir =
       if isDarwin
-      then "$(getconf DARWIN_USER_TEMP_DIR)"
-      else "\${XDG_RUNTIME_DIR}";
-    install = secrets.run pkgs "${config.fireproof.hostname}/user" cfg "install";
+      then "$(getconf DARWIN_USER_TEMP_DIR)/secrets"
+      else "$XDG_RUNTIME_DIR/secrets";
+    ln = lib.getExe' pkgs.coreutils "ln";
+    install = pkgs.writeShellScript "age-secrets-user" ''
+      set -eu
+      mkdir -p "${runtimeDir}" ${lib.escapeShellArg (dirOf cfg.dir)}
+      # -T: fails on a real directory at cfg.dir, where the plaintext would land on disk.
+      ${ln} -sfnT "${runtimeDir}" ${lib.escapeShellArg cfg.dir}
+      exec ${secrets.run pkgs "${config.fireproof.hostname}/user" cfg "install"}
+    '';
   in {
     options.age = secrets.options {
       # Where no system half exists. On NixOS, nixos.nix points this at the file it hands the user.
       identity = "${config.xdg.configHome}/age/identity";
-      dir = "${runtimeDir}/secrets";
+      # A link to runtimeDir: a path with nothing to expand, which ssh_config, JSON and
+      # ExecStart can hold as it is, for plaintext that never touches the disk.
+      dir = "${config.xdg.configHome}/age/secrets";
     };
 
     config = lib.mkIf (cfg.secrets != {}) {
@@ -29,7 +38,7 @@ in {
         Unit.Description = "Decrypt age secrets";
         Service = {
           Type = "oneshot";
-          ExecStart = pkgs.writeShellScript "age-secrets-user" "exec ${install}";
+          ExecStart = "${install}";
         };
         Install.WantedBy = ["default.target"];
       };
@@ -38,7 +47,7 @@ in {
         enable = true;
         config = {
           # Exits 0 whatever happened: KeepAlive is for a store that is not mounted yet, not for a secret that will never decrypt.
-          ProgramArguments = ["${pkgs.writeShellScript "age-secrets-user" "${install} || true"}"];
+          ProgramArguments = ["${pkgs.writeShellScript "age-secrets-user-agent" "${install} || true"}"];
           RunAtLoad = true;
           KeepAlive.SuccessfulExit = false;
           ProcessType = "Background";

@@ -59,8 +59,6 @@
       name = "obsidian-livesync-seed";
       runtimeInputs = [pkgs.jq pkgs.coreutils];
       text = ''
-        # HM's activation unit may run without a session, and the secret paths expand this.
-        : "''${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
         ${lib.concatMapStrings (vault: ''
             vault=${vault}
             file="$HOME/${vaultCfg.${vault}.target}/.obsidian/plugins/obsidian-livesync/data.json"

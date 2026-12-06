@@ -614,8 +614,9 @@
             "Bash(scw * reboot *)"
           ];
           # Read rules cover the file tools only — Bash can still cat these. Secrets
-          # decrypt to /run with the identities under /etc/age; the agenix paths stay
-          # denied until no host is left on a generation that used them.
+          # decrypt to /run with the identities under /etc/age; ~/.config/age holds the
+          # user's link to them, and the identity where there is no system half. The agenix
+          # paths stay denied until no host is left on a generation that used them.
           deny =
             [
               "Read(//run/secrets/**)"

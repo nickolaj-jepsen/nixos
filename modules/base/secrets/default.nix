@@ -9,7 +9,7 @@
 # host's key never leaves the host; `just host-enrol` creates it.
 #
 #   nixos.nix          root decrypts into /run/secrets during activation
-#   home-manager.nix   a user service decrypts into $XDG_RUNTIME_DIR/secrets at login
+#   home-manager.nix   a user service decrypts into ~/.config/age/secrets at login, a link into the runtime dir
 #   _install.sh        the script both run
 #   _lib.nix           the options, and the build-time check that a host can read what it declares
 #   pkgs/age-secrets   `just secret-*`: encrypts each file to whoever secretsPlan (below) says declares it

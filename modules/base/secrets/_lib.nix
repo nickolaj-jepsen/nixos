@@ -125,6 +125,5 @@
     exe = lib.getExe (installer pkgs);
     secretsTable = table pkgs reader cfg;
   in
-    # dir in double quotes: the user half's holds a variable for the shell to expand.
-    command: ''${exe} ${command} ${secretsTable} ${lib.escapeShellArg cfg.identity} "${cfg.dir}"'';
+    command: lib.escapeShellArgs [exe command secretsTable cfg.identity cfg.dir];
 }

@@ -118,7 +118,8 @@ in
 
       with subtest("home-manager decrypts as the user"):
           machine.wait_until_succeeds("test -e /run/user/1000/secrets/plain")
-          assert machine.succeed("su alice -c 'cat /run/user/1000/secrets/plain'").strip() == "user-plain"
+          assert machine.succeed("readlink /home/alice/.config/age/secrets").strip() == "/run/user/1000/secrets"
+          assert machine.succeed("su alice -c 'cat /home/alice/.config/age/secrets/plain'").strip() == "user-plain"
           assert machine.succeed("su alice -c 'cat /home/alice/.config/app/token'").strip() == "user-token"
           assert machine.succeed("stat -c '%U %a' /run/user/1000/secrets/token").strip() == "alice 600"
 

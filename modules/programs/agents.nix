@@ -27,26 +27,21 @@
       })
 
       (lib.mkIf config.fireproof.dev.pi.enable {
-        # Literal path in pi's agent dir: pi's models.json reads it there.
         age.secrets.tensorx-api-key = {
           file = ../../secrets/tensorx-api-key.age;
-          path = "${config.home.homeDirectory}/.pi/agent/tensorx-api-key";
           mode = "0600";
         };
         age.secrets.opencode-go-api-key = {
           file = ../../secrets/opencode-go-api-key.age;
-          path = "${config.home.homeDirectory}/.pi/agent/opencode-go-api-key";
           mode = "0600";
         };
         age.secrets.command-code-api-key = {
           file = ../../secrets/command-code-api-key.age;
-          path = "${config.home.homeDirectory}/.pi/agent/command-code-api-key";
           mode = "0600";
         };
         # The Kimi Code plan's API key: the pi provider and ai-usage both read it.
         age.secrets.kimi-coding-api-key = {
           file = ../../secrets/kimi-coding-api-key.age;
-          path = "${config.home.homeDirectory}/.pi/agent/kimi-coding-api-key";
           mode = "0600";
         };
       })
@@ -55,7 +50,6 @@
       (lib.mkIf config.fireproof.dev.pi.enable {
         age.secrets.typesafe-api-key = {
           file = ../../secrets/typesafe-api-key.age;
-          path = "${config.home.homeDirectory}/.pi/agent/typesafe-api-key";
           mode = "0600";
         };
       })

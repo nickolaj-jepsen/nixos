@@ -124,10 +124,8 @@ in {
     # Without the AO key, *.ao hosts fall through to the "*" IdentityFile.
     aoIdentity = lib.optionalAttrs aoKeyEnabled {IdentityFile = config.age.secrets.ssh-key-ao.path;};
   in {
-    # Explicit absolute path: ~/.ssh/config and the systemd ExecStart below don't reliably expand ${XDG_RUNTIME_DIR}.
     age.secrets.ssh-key-ao = lib.mkIf aoKeyEnabled {
       file = ../../secrets/ssh-key-ao.age;
-      path = "${config.home.homeDirectory}/.ssh/id_ed25519_ao";
       mode = "0600";
     };
 
