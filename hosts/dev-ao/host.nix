@@ -33,8 +33,6 @@
     # The box's existing key: the fallback for non-*.ao hosts.
     boxKey = "${config.home.homeDirectory}/.ssh/id_rsa";
   in {
-    age.identity = "${config.xdg.configHome}/age/identity";
-
     programs.ssh.settings = {
       "*".IdentityFile = lib.mkForce boxKey;
       # dev-01 sits on the AO network: flex and scw are reachable without a jump (staging is not).

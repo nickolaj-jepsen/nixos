@@ -116,5 +116,14 @@
       ];
   in
     lib.throwIf (problem != null) "age secrets: ${problem}"
-    (pkgs.writeText "age-secrets" (lib.concatStrings (lib.mapAttrsToList (name: secret: line name secret + "\n") cfg.secrets)));
+    (pkgs.writeText "age-secrets" (lib.concatLines (lib.mapAttrsToList line cfg.secrets)));
+
+  # `run "install"`, `run "chown"`: the _install.sh command line for one half. Bind
+  # `run pkgs reader cfg` once and call that: the table is then built once.
+  run = pkgs: reader: cfg: let
+    exe = lib.getExe (installer pkgs);
+    secretsTable = table pkgs reader cfg;
+  in
+    # dir in double quotes: the user half's holds a variable for the shell to expand.
+    command: ''${exe} ${command} ${secretsTable} ${lib.escapeShellArg cfg.identity} "${cfg.dir}"'';
 }

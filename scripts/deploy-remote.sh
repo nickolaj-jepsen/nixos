@@ -12,8 +12,6 @@ target=$2
 
 cd "$(dirname "$0")/.."
 
-nixcmd=(nix --experimental-features 'nix-command flakes')
-
 # Untracked files are invisible to the flake.
 git add -- "hosts/$host"
 
@@ -21,7 +19,7 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 
 # The age identities root and the user decrypt with, into $temp/etc/age.
-"${nixcmd[@]}" run .#age-secrets -- enrol "$host" --into "$temp"
+just host-enrol "$host" --into "$temp"
 
 # The sshd host key, which modules/system/ssh.nix also copies to the user as their login key.
 user=$(just eval fireproof.username "$host" | tr -d '"')
@@ -33,7 +31,7 @@ git add -- "secrets/hosts/$host"
 # Encrypt the host's secrets to the identities it is about to receive.
 just secret-rekey
 
-"${nixcmd[@]}" run github:nix-community/nixos-anywhere -- \
+nix --experimental-features 'nix-command flakes' run github:nix-community/nixos-anywhere -- \
     --flake ".#$host" \
     --disk-encryption-keys /luks-password <(just decrypt secrets/luks-password.age) \
     --extra-files "$temp" \

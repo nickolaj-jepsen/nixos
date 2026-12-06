@@ -13,14 +13,11 @@ if [ -d "hosts/$host" ]; then
     exit 1
 fi
 
-temp=$(mktemp -d)
-trap 'rm -rf "$temp"' EXIT
-
 echo "Setting up folders"
 mkdir -p "hosts/$host"
 
 # Discovery is the presence of host.nix.
-cat > "$temp/host.nix" <<'EOF'
+sed -e "s/@HOST@/$host/g" -e "s/@USER@/$user/g" > "hosts/$host/host.nix" <<'EOF'
 # @HOST@'s host card: the feature toggles it enables + its facts. The
 # presence of this file is what makes hosts/@HOST@/ a discovered host.
 # Every host file is a card: enable features via
@@ -37,7 +34,6 @@ cat > "$temp/host.nix" <<'EOF'
   };
 }
 EOF
-sed -e "s/@HOST@/$host/g" -e "s/@USER@/$user/g" "$temp/host.nix" > "hosts/$host/host.nix"
 
 release=$(nix --experimental-features 'nix-command flakes' eval --inputs-from . --raw nixpkgs#lib.trivial.release)
 cat > "hosts/$host/state-version.nix" <<EOF

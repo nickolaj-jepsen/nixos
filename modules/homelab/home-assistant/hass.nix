@@ -63,7 +63,6 @@
       age.secrets.hassSecrets = {
         file = ../../../secrets/hosts/homelab/hass.yaml.age;
         path = "${configDir}/secrets.yaml";
-        mode = "400";
         owner = "hass";
         group = "hass";
         restartServices = ["home-assistant"];

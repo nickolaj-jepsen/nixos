@@ -78,7 +78,7 @@
       # The Console's browser `sessionKey` cookie (sk-ant-sid…), the only auth its
       # credit balance endpoint takes. Expires about monthly or on Console logout;
       # refresh with `just secret-write <file> force=1`. Literal path: the default
-      # secretsDir spelling holds an unexpanded variable, and config.json is literal.
+      # under `age.dir` holds an unexpanded variable, and config.json is literal.
       age.secrets.anthropic-console-session = lib.mkIf fp.dev.pi.enable {
         file = ../../secrets/anthropic-console-session.age;
         path = "${config.xdg.configHome}/ai-usage/anthropic-console-session";

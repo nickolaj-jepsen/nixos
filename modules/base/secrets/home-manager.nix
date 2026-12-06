@@ -16,14 +16,11 @@ in {
       if isDarwin
       then "$(getconf DARWIN_USER_TEMP_DIR)"
       else "\${XDG_RUNTIME_DIR}";
-    install = ''${lib.getExe (secrets.installer pkgs)} install ${secrets.table pkgs "${config.fireproof.hostname}/user" cfg} ${lib.escapeShellArg cfg.identity} "${cfg.dir}"'';
+    install = secrets.run pkgs "${config.fireproof.hostname}/user" cfg "install";
   in {
     options.age = secrets.options {
-      # A NixOS host's system half hands this file to the user; elsewhere there is no system half.
-      identity =
-        if isDarwin
-        then "${config.xdg.configHome}/age/identity"
-        else "/etc/age/user.identity";
+      # Where no system half exists. On NixOS, nixos.nix points this at the file it hands the user.
+      identity = "${config.xdg.configHome}/age/identity";
       dir = "${runtimeDir}/secrets";
     };
 
@@ -32,10 +29,7 @@ in {
         Unit.Description = "Decrypt age secrets";
         Service = {
           Type = "oneshot";
-          ExecStart = pkgs.writeShellScript "age-secrets-user" ''
-            : "''${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
-            exec ${install}
-          '';
+          ExecStart = pkgs.writeShellScript "age-secrets-user" "exec ${install}";
         };
         Install.WantedBy = ["default.target"];
       };

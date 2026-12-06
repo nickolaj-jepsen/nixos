@@ -300,7 +300,7 @@ in {
       home.packages = [wrapper spellChecker agentBrowser];
       xdg.configFile."pi/extensions/parent".source = "${extensions}/parent";
 
-      # Literal path: the wrapper single-quotes it, so a secretsDir spelling stays unexpanded.
+      # Literal path: the wrapper single-quotes it, so the default under `age.dir` stays unexpanded.
       age.secrets.exa-api-key = {
         file = ../../../secrets/exa-api-key.age;
         path = "${config.home.homeDirectory}/.pi/agent/exa-api-key";

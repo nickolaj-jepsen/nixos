@@ -20,6 +20,7 @@ import functools
 import hashlib
 import json
 import os
+import re
 import secrets
 import shlex
 import string
@@ -67,6 +68,11 @@ def fingerprint(recipient):
     return hashlib.sha256(recipient.encode()).hexdigest()[:16]
 
 
+def fingerprints(recipients):
+    """A file's manifest entry: who it is encrypted to, as {reader: fingerprint}."""
+    return {reader: fingerprint(recipient) for reader, recipient in recipients.items()}
+
+
 def read_recipient(path):
     """The recipient in a .pub file; `age-plugin-yubikey --list` puts comments around it."""
     for line in map(str.strip, path.read_text().splitlines()):
@@ -76,10 +82,8 @@ def read_recipient(path):
 
 
 def render(template):
-    for placeholder, generate in GENERATORS.items():
-        while placeholder in template:
-            template = template.replace(placeholder, generate(), 1)
-    return template.encode()
+    placeholders = "|".join(map(re.escape, GENERATORS))
+    return re.sub(placeholders, lambda match: GENERATORS[match[0]](), template).encode()
 
 
 def hosts_of(readers):
@@ -154,8 +158,10 @@ class Repo:
     def state(self, rel):
         if not (self.dir / rel).exists():
             return "missing"
-        want = {reader: fingerprint(recipient) for reader, recipient in self.recipients(rel).items()}
-        return "ok" if self.manifest.get(rel) == want else "stale"
+        return "ok" if self.manifest.get(rel) == fingerprints(self.recipients(rel)) else "stale"
+
+    def states(self):
+        return {rel: self.state(rel) for rel in self.files()}
 
     def decrypt(self, rel):
         """The plaintext, read with a master: the stubs in secrets/masters/, or whatever AGE_SECRETS_IDENTITY names."""
@@ -182,7 +188,7 @@ class Repo:
             tmp.unlink(missing_ok=True)
             raise Fail(f"could not encrypt secrets/{rel}")
         os.replace(tmp, path)
-        self.manifest[rel] = {reader: fingerprint(recipient) for reader, recipient in recipients.items()}
+        self.manifest[rel] = fingerprints(recipients)
         note(f"secrets/{rel}: encrypted for {hosts_of(recipients)}")
 
     def save(self):
@@ -190,8 +196,8 @@ class Repo:
         self.manifest = {rel: entry for rel, entry in sorted(self.manifest.items()) if (self.dir / rel).exists()}
         self.manifest_path.write_text(json.dumps(self.manifest, indent=2, sort_keys=True) + "\n")
         subprocess.run(["git", "add", "--", "manifest.json", *self.manifest], cwd=self.dir, check=True)
-        if self.unenrolled():
-            note(f"Left out, not enrolled yet: {', '.join(self.unenrolled())}. `just host-enrol <host>`, then `just secret-rekey`.")
+        if unenrolled := self.unenrolled():
+            note(f"Left out, not enrolled yet: {', '.join(unenrolled)}. `just host-enrol <host>`, then `just secret-rekey`.")
 
 
 def cmd_write(repo, args):
@@ -244,7 +250,7 @@ def cmd_rotate(repo, args):
 
 
 def cmd_rekey(repo, _args):
-    states = {rel: repo.state(rel) for rel in repo.files()}
+    states = repo.states()
     try:
         for rel, state in states.items():
             if state == "stale":
@@ -259,12 +265,12 @@ def cmd_rekey(repo, _args):
 
 
 def cmd_status(repo, _args):
-    states = {rel: repo.state(rel) for rel in repo.files()}
+    states = repo.states()
     width = max(map(len, states), default=0)
     for rel, state in states.items():
         print(f"{state:<8} {rel:<{width}}  {hosts_of(repo.declared.get(rel, {}).get('readers', ()))}")
-    if repo.unenrolled():
-        print(f"\nnot enrolled: {', '.join(repo.unenrolled())}")
+    if unenrolled := repo.unenrolled():
+        print(f"\nnot enrolled: {', '.join(unenrolled)}")
     if set(states.values()) - {"ok"}:
         sys.exit(1)
 

@@ -10,8 +10,11 @@ in {
   }: let
     cfg = config.age;
     inherit (config.fireproof) hostname username;
-    run = command: "${lib.getExe (secrets.installer pkgs)} ${command} ${secrets.table pkgs "${hostname}/system" cfg} ${cfg.identity} ${cfg.dir}";
+    run = secrets.run pkgs "${hostname}/system" cfg;
     restarted = lib.unique (lib.concatMap (secret: secret.restartServices) (lib.attrValues cfg.secrets));
+    unknown = lib.filter (name: !(config.systemd.services.${name}.serviceConfig ? ExecStart)) restarted;
+    # The user half's identity. It sits in /etc so an installer can place it before the home exists.
+    userIdentity = "/etc/age/user.identity";
   in {
     options.age = secrets.options {
       identity = "/etc/age/system.identity";
@@ -43,10 +46,12 @@ in {
         }
         {
           # The trigger below would otherwise conjure an empty unit out of a typo.
-          assertion = lib.all (name: config.systemd.services.${name}.serviceConfig ? ExecStart) restarted;
-          message = "age.secrets.<name>.restartServices names no service of this host: ${lib.concatStringsSep ", " (lib.filter (name: !(config.systemd.services.${name}.serviceConfig ? ExecStart)) restarted)}";
+          assertion = unknown == [];
+          message = "age.secrets.<name>.restartServices names no service of this host: ${lib.concatStringsSep ", " unknown}";
         }
       ];
+
+      home-manager.sharedModules = [{age.identity = lib.mkDefault userIdentity;}];
 
       systemd.services = lib.mkMerge (lib.mapAttrsToList (_: secret:
         lib.genAttrs secret.restartServices (_: {restartTriggers = ["${secret.file}"];}))
@@ -64,8 +69,7 @@ in {
           deps = ["ageSecretsInstall" "users" "groups"];
           text = ''
             ${run "chown"}
-            # The user half's identity. It sits in /etc so an installer can place it before the home exists.
-            if [ -e /etc/age/user.identity ]; then chown ${username} /etc/age/user.identity; fi
+            if [ -e ${userIdentity} ]; then chown ${username} ${userIdentity}; fi
           '';
         };
       };

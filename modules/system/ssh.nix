@@ -57,7 +57,7 @@ in {
     system.activationScripts.sshUserKey = {
       deps = ["users" "groups"];
       text = userKey {
-        home = "/home/${username}";
+        inherit (config.users.users.${username}) home;
         owner = "${username}:${config.users.users.${username}.group}";
       };
     };
@@ -91,7 +91,7 @@ in {
     assertions = [(trustedHostsAgree config.fireproof)];
 
     system.activationScripts.postActivation.text = userKey {
-      home = "/Users/${username}";
+      inherit (config.users.users.${username}) home;
       owner = username;
     };
 
