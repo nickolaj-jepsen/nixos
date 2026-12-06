@@ -100,7 +100,9 @@ in
       machine.wait_for_unit("multi-user.target")
 
       with subtest("decrypted before the users are created"):
-          machine.succeed('grep -qF "$(cat /run/secrets/password)" /etc/shadow')
+          hashed = machine.succeed("cat /run/secrets/password").strip()
+          assert hashed.startswith("$6$"), hashed
+          assert f"alice:{hashed}:" in machine.succeed("cat /etc/shadow")
 
       with subtest("owner, group and mode"):
           assert machine.succeed("stat -c '%U:%G %a' /run/secrets/owned").strip() == "alice:vault 440"
@@ -113,8 +115,8 @@ in
           assert machine.succeed("cat /var/lib/probe/secret").strip() == "linked-value"
 
       with subtest("the root half hands the user its identity"):
-          assert machine.succeed("stat -c '%U %a' /etc/age/user.identity").strip() == "alice 400"
-          assert machine.succeed("stat -c '%U %a' /etc/age/system.identity").strip() == "root 400"
+          # The test installs both identities as root; only the owner of this one is the module's doing.
+          assert machine.succeed("stat -c %U /etc/age/user.identity").strip() == "alice"
 
       with subtest("home-manager decrypts as the user"):
           machine.wait_until_succeeds("test -e /run/user/1000/secrets/plain")
