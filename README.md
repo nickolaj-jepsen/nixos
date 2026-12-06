@@ -35,10 +35,10 @@ is at the top of `modules/base/secrets/default.nix`; rolling them is in
 [docs/secret-rotation.md](docs/secret-rotation.md).
 
 ```bash
-printf '%s' "$value" | just secret-write secrets/foo.age   # new secret, no YubiKey
+printf '%s' "$value" | just secret-write secrets/foo.age   # a value for the hosts that declare it, no YubiKey
 just secret-edit secrets/foo.age                           # edit in $EDITOR
 just secret-rotate secrets/foo.age                         # new random value, if it declares `generate`
-just secret-rekey                                          # after a host, identity or master changes
+just secret-rekey                                          # after a declaration, host, identity or master changes
 just secret-status                                         # who reads what
 just host-enrol <hostname> [user@host] [--rotate]          # fresh age identities for a host
 ```

@@ -7,17 +7,17 @@ cd "$(dirname "$0")"
 rm -rf identities hosts ./*.age manifest.json
 mkdir -p identities hosts/vmtest
 
-for scope in system user; do
-    age-keygen -pq -o "identities/$scope.identity" 2>/dev/null
-    age-keygen -y "identities/$scope.identity" >"hosts/vmtest/$scope.pub"
+for half in system user; do
+    age-keygen -pq -o "identities/$half.identity" 2>/dev/null
+    age-keygen -y "identities/$half.identity" >"hosts/vmtest/$half.pub"
 done
 
 entries=()
 seal() {
-    local scope=$1 name=$2 value=$3 recipient
-    recipient=$(<"hosts/vmtest/$scope.pub")
+    local half=$1 name=$2 value=$3 recipient
+    recipient=$(<"hosts/vmtest/$half.pub")
     printf '%s\n' "$value" | age -r "$recipient" -o "$name.age"
-    entries+=("\"$name.age\": {\"vmtest/$scope\": \"$(printf '%s' "$recipient" | sha256sum | cut -c1-16)\"}")
+    entries+=("\"$name.age\": {\"vmtest/$half\": \"$(printf '%s' "$recipient" | sha256sum | cut -c1-16)\"}")
 }
 
 seal system password "$(openssl passwd -6 -salt fixture test)"

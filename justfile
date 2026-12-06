@@ -216,6 +216,7 @@ secret-edit file:
 secret-write file force="":
     {{ secrets }} write {{ if force != "" { "--force" } else { "" } }} "{{ file }}"
 
+[arg('files', pattern='[a-zA-Z0-9._/-]+')]
 [doc('Give secrets that declare `generate` a new random value, or their first (PATHs to the .age files); needs no master identity')]
 [group('secret')]
 secret-rotate +files:
