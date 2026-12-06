@@ -39,4 +39,5 @@ must be `git add`ed or flake eval ignores them.
 ## Comments
 
 Put a trap at the line that causes it. Add it here only if every task needs
-it. Don't create docs pages. CLAUDE.md just `@`-includes this file.
+it. Don't create docs pages. `docs/` holds runbooks only: steps to follow under
+pressure, such as rolling secrets. CLAUDE.md just `@`-includes this file.

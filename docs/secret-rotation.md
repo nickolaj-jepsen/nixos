@@ -6,78 +6,6 @@ secrets branch. Nothing here was run against a live host or decrypted: file
 contents are inferred from the modules that read them, and every guess is
 marked **Confirm**.
 
-## 0. Migrating from agenix (once; delete this section afterwards)
-
-The branch does not build a host until that host is enrolled and the files are
-re-encrypted: age refuses to mix post-quantum and classic recipients, so there
-is no halfway state. Every step before the switches leaves the running agenix
-systems untouched. Work from the dev shell of this checkout (`nix develop`),
-which puts age 1.4.0 and age-plugin-yubikey 0.6.0 on PATH.
-
-1. **YubiKey master.** Keep slot 1 (the current identity) until step 4 has run.
-
-   ```bash
-   age-plugin-yubikey --generate --slot 2 --pin-policy once --touch-policy cached
-   age-plugin-yubikey --identity --slot 2 >secrets/masters/yubikey.identity
-   age-plugin-yubikey --list --slot 2 >secrets/masters/yubikey.pub     # must hold one age1tagpq1… line
-   ```
-
-   Not `--pin-policy never`, which is what slot 1 has today: a YubiKey cannot
-   hold ML-KEM keys yet, so the plugin stores that half as data on the key, in
-   plaintext unless a PIN seals it (touch does not protect it). On a YubiKey 5
-   the PIN is asked once per plug-in, not per file; using another applet such as
-   FIDO2 ends that session. `cached` touch is one touch per 15 seconds of rekeying.
-
-2. **Backup master.** Private half to Bitwarden, nowhere else.
-
-   ```bash
-   age-keygen -pq -o "$XDG_RUNTIME_DIR/backup.txt"        # tmpfs
-   age-keygen -y "$XDG_RUNTIME_DIR/backup.txt" >secrets/masters/backup.pub
-   # paste the file into Bitwarden, then:
-   rm "$XDG_RUNTIME_DIR/backup.txt"
-   ```
-
-3. **Enrol every host.** Only writes `/etc/age/*.identity` (macbook and dev-ao:
-   `~/.config/age/identity`) and the public halves here.
-
-   ```bash
-   just host-enrol desktop
-   just host-enrol homelab nickolaj@homelab        # likewise minilab, laptop, work, desktop-wsl, macbook
-   just host-enrol dev-ao nij@dev.ao
-   ```
-
-   A host that is offline can wait: only its own build fails until it is enrolled and rekeyed.
-
-4. **Convert.** With the YubiKey in: `just secret-rekey`. It reads each file
-   with the old identity (`secrets/masters/yubikey-legacy.identity`, slot 1) and
-   writes it for the new masters and hosts. It stops at the first file it cannot
-   read and the next run picks up the rest. Then `just secret-status` (everything
-   `ok`) and `just build <host>` for each host. Before going on, prove both new
-   masters read a converted file; the old identity no longer can:
-
-   ```bash
-   just decrypt secrets/exa-api-key.age | wc -c                         # YubiKey, slot 2
-   AGE_SECRETS_IDENTITY=/path/on/tmpfs/backup.txt just decrypt secrets/exa-api-key.age | wc -c
-   ```
-
-5. **Switch each host**, then check on it:
-
-   ```bash
-   sudo ls /run/secrets && systemctl --user status age-secrets   # macbook: ls "$(getconf DARWIN_USER_TEMP_DIR)secrets"
-   test ! -L ~/.ssh/id_ed25519 && ssh-keygen -y -f ~/.ssh/id_ed25519 | cut -d' ' -f1-2
-   ```
-
-   The macOS half (a launchd agent, log in `~/Library/Logs/age-secrets/`) was
-   only ever evaluated, never run: check macbook first-hand. A rollback to the
-   previous generation still works; it carries its own agenix files.
-
-6. **Retire the old roots** once every host has switched and rebooted cleanly:
-   `git rm secrets/masters/yubikey-legacy.identity`, clear YubiKey slot 1, and
-   keep the old X25519 backup key only as long as you might need to read history.
-
-7. Roll everything, in the order below. `secrets/hosts/*/id_ed25519.age` are
-   gone from the tree but not from history: section 4 comes first.
-
 ## 1. Why, and in what order
 
 Everything under `secrets/` has been public ciphertext, encrypted to
@@ -800,43 +728,7 @@ No module reads these. Decide, then delete or declare.
 - **`hosts/desktop/generated/paseo-env.age`**: purpose unknown. **Confirm**, roll whatever it holds at its issuer, then remove it.
 - **`yubikey-identity.age`**: passphrase-encrypted, purpose unknown. **Confirm** what it protects; if it relates to the old YubiKey identity it retires with that identity.
 
-## 7. Automation candidates
-
-Ranked by how much manual work each removes.
-
-1. **Restart on change, for the rest.** `age.secrets.<name>.restartServices`
-   exists and covers the single-reader services (section 3). Still manual: the
-   container and database pairs (`romm-env`, `grimmory-env`, `bm-cms-env`,
-   `bm-preview-env`), where the new password must reach the database role before
-   the container restarts. Each needs its setup unit read before it is listed.
-2. **One value per file, with `generate`.** In-house randoms that today share a
-   file with something else, or lack a template: `grimmory-env`
-   (`DATABASE_PASSWORD={password}`), `bm-preview-env`, `mosquitto-ha`,
-   `mosquitto-zigbee2mqtt`, the DB passwords in `romm-env` and `bm-cms-env`
-   (build `DATABASE_URI` from the parts), the oauth2-proxy cookie secret (its
-   own env file), Zigbee2MQTT's `frontend_token` and `password`, RomM's auth
-   secret. Then `just secret-rotate` over that list is one loop.
-3. **Single source for duplicated values.** Feed Zigbee2MQTT's `password` from
-   the mosquitto file instead of a second copy.
-4. **Attic end to end.** Rotate the token secret, restart, mint the CI token,
-   `gh secret set ATTIC_TOKEN`: every step has a CLI.
-5. **Declared arr API keys.** Set `SONARR__AUTH__APIKEY` / `RADARR__AUTH__APIKEY`
-   from a generated secret through the services' environment files (check the
-   option on the pinned nixpkgs); recyclarr reads the same file. Removes the UI step for the key itself.
-6. **Zitadel client secrets.** A service-user token as a secret, then
-   `_generate_client_secret`, write, restart, for oauth2-proxy and RomM.
-7. **Cloud keys with mint and revoke:** Scaleway (`scw iam api-key`), Backblaze
-   (`b2 key`), Grafana service-account and access-policy tokens, Tailscale OAuth
-   clients (needs a bootstrap credential kept outside this repo's blast radius).
-8. **Login password fan-out.** Apply the hash with `chpasswd -e` at activation,
-   or set `users.mutableUsers = false`, so the file is authoritative.
-9. **SSH roll helper.** Generate, write the `.pub`, `gh ssh-key add`, and print the hosts still to switch.
-
-Stays manual: GitHub personal tokens, the AI provider keys, the Console
-cookie, Spotify, creating a Discord webhook, anything work-owned, the Zigbee
-network key, the Zitadel master key, the LiveSync passphrase.
-
-## 8. Full-roll checklist
+## 7. Full-roll checklist
 
 Trust roots
 
