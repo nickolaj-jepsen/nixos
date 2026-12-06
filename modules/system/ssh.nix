@@ -1,6 +1,14 @@
 # ~/.ssh/id_ed25519 is a plain file that exists only on its host; git holds the public half (secrets/hosts/<host>/id_ed25519.pub).
 {config, ...}: let
   inherit (config.flake) trustedHosts;
+  # A host's SSH public key in git. `just deploy-remote` writes it; a host that only went
+  # through `just host-enrol` has none until it is copied in by hand.
+  hostKey = host: let
+    pub = ../../secrets/hosts + ("/" + host) + "/id_ed25519.pub";
+  in
+    if builtins.pathExists pub
+    then pub
+    else throw "ssh: ${host} has no SSH public key in git. Copy that machine's ~/.ssh/id_ed25519.pub to secrets/hosts/${host}/id_ed25519.pub, or its /etc/ssh/ssh_host_ed25519_key.pub if the user has no key yet, and `git add` it.";
   # Break-glass key; private half lives only in Bitwarden, not in this repo.
   backupKey = builtins.readFile ../../secrets/backup-key.pub;
   # The phone (Pixel 8 Pro) has its host card on feat/phone-vm only, but its key is
@@ -11,7 +19,7 @@
   # it only lands on hosts running the desktop, where Herdr's chat host listens.
   mobileKey = builtins.readFile ../../secrets/herdr-mobile.pub;
   # builtins-only so the list is shared across all three module halves without lib at this scope.
-  publicKeys = [backupKey phoneKey] ++ map (h: builtins.readFile (../../secrets/hosts + ("/" + h) + "/id_ed25519.pub")) trustedHosts;
+  publicKeys = [backupKey phoneKey] ++ map (h: builtins.readFile (hostKey h)) trustedHosts;
   # Each .pub already ends in "\n"; strip it so the joined file is one key per line, no blanks.
   authorizedKeysText = builtins.concatStringsSep "\n" (map (k: builtins.replaceStrings ["\n"] [""] k) publicKeys) + "\n";
   # flake.trustedHosts only sees a literal in the card's `shared`, so catch a flag set any other way.
@@ -123,7 +131,7 @@ in {
       mode = "0600";
     };
 
-    home.file.".ssh/id_ed25519.pub".source = ../../secrets/hosts + ("/" + hostname) + "/id_ed25519.pub";
+    home.file.".ssh/id_ed25519.pub".source = hostKey hostname;
 
     # darwin sshd reads authorized_keys with StrictModes on, and a symlink into the
     # group-writable /nix/store would be rejected — so write a real file as the user
