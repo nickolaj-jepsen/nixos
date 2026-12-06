@@ -6,18 +6,32 @@
   lib,
   stdenv,
   symlinkJoin,
-  writers,
+  python3Packages,
 }: let
+  inherit ((builtins.fromTOML (builtins.readFile ./pyproject.toml))) project;
   # A hybrid YubiKey identity needs age-plugin-yubikey >= 0.6.0 and an age that speaks its stanza (>= 1.4.0).
   # Switch to `unstable` and delete the nixpkgs-age input once nixos-unstable has both.
   agePkgs = import inputs.nixpkgs-age {inherit (stdenv.hostPlatform) system;};
   tools = [agePkgs.age agePkgs.age-plugin-yubikey];
-  cli =
-    writers.writePython3Bin "age-secrets" {
-      flakeIgnore = ["E501" "W503"];
-      makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath tools)];
-    }
-    (builtins.readFile ./age_secrets.py);
+  cli = python3Packages.buildPythonApplication {
+    pname = "age-secrets";
+    inherit (project) version;
+    pyproject = true;
+    src = ./.;
+
+    build-system = [python3Packages.setuptools];
+    nativeCheckInputs = [python3Packages.pytestCheckHook];
+    # The fixtures of the VM test: the tests check this tool's fingerprint against the
+    # manifest that modules/base/secrets/_lib.nix accepts there.
+    env.AGE_SECRETS_FIXTURES = "${../../modules/base/secrets/_test}";
+
+    makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath tools)];
+
+    meta = {
+      inherit (project) description;
+      mainProgram = "age-secrets";
+    };
+  };
 in
   symlinkJoin {
     name = "age-secrets";

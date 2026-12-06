@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "age-secrets"
+version = "0.1.0"
+description = "Write, re-encrypt and inspect the age files under secrets/"
+requires-python = ">=3.11"
+
+[project.scripts]
+age-secrets = "age_secrets:main"
+
+[tool.setuptools]
+py-modules = ["age_secrets"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
