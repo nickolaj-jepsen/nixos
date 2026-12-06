@@ -109,6 +109,8 @@
         # Feeds rest_command.discord's !env_var.
         serviceConfig.EnvironmentFile = config.age.secrets.discord-webhook-sys-info.path;
       };
+      # The webhook's one long-running reader; the others are one-shots that read it each run.
+      age.secrets.discord-webhook-sys-info.restartServices = ["home-assistant"];
 
       services.home-assistant = {
         enable = true;

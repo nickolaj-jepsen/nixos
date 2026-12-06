@@ -622,8 +622,8 @@ printf 'DISCORD_WEBHOOK_SYS_INFO=%s\n' "$(wl-paste -n)" \
   | just secret-write secrets/hosts/homelab/discord-webhook-sys-info.age force=1
 ```
 
-Deploy, `sudo systemctl restart home-assistant` (the other readers are
-one-shots). Revoke the old one with `curl -X DELETE '<old URL>'`.
+Deploy: the switch restarts home-assistant, and the other readers are
+one-shots. Revoke the old one with `curl -X DELETE '<old URL>'`.
 
 **`romm-env.age`** (`DB_PASSWD` is certain; **Confirm** the rest: an auth secret
 key, `OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`, metadata-provider keys). `just secret-edit`, then:
