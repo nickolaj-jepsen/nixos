@@ -12,6 +12,24 @@ failed=0
 
 log() { echo "age-secrets: $*" >&2; }
 
+# Both are called as `if ! …`, where errexit is off: every step is chained by hand,
+# so that one secret's failure is that secret's alone.
+decrypt() {
+    local name=$1 file=$2 mode=$3 tmp="$dir/.$1.tmp"
+    # stdin is the table; age must not read from it.
+    if (umask 0377 && age --decrypt -i "$identity" -o "$tmp" "$file" </dev/null) &&
+        chmod "$mode" "$tmp" &&
+        mv -f "$tmp" "$dir/$name"; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+link() {
+    mkdir -p "$(dirname "$2")" && ln -sfnT "$1" "$2"
+}
+
 case $command in
 install)
     mkdir -p "$dir"
@@ -29,18 +47,13 @@ install)
     fi
 
     while IFS='|' read -r name file path mode _ _; do
-        # stdin is the table; age must not read from it.
-        if (umask 0377 && age --decrypt -i "$identity" -o "$dir/.$name.tmp" "$file" </dev/null); then
-            chmod "$mode" "$dir/.$name.tmp"
-            mv -f "$dir/.$name.tmp" "$dir/$name"
-        else
+        if ! decrypt "$name" "$file" "$mode"; then
             log "could not decrypt $name"
-            rm -f "$dir/.$name.tmp"
             failed=1
         fi
-        if [ "$path" != - ]; then
-            mkdir -p "$(dirname "$path")"
-            ln -sfnT "$dir/$name" "$path"
+        if [ "$path" != - ] && ! link "$dir/$name" "$path"; then
+            log "could not link $path to $name"
+            failed=1
         fi
     done <"$table"
 

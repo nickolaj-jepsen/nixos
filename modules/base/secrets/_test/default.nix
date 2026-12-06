@@ -16,6 +16,7 @@ in
     nodes.machine = {
       config,
       lib,
+      pkgs,
       ...
     }: {
       imports = [
@@ -26,6 +27,9 @@ in
 
       fireproof = facts;
       age.root = ./.;
+
+      # On PATH for the subtest that hands it a table of its own.
+      environment.systemPackages = [((import ../_lib.nix {inherit lib;}).installer pkgs)];
 
       # What an installer or `just host-enrol` does on a real host.
       system.activationScripts.testIdentities.text = ''
@@ -117,6 +121,15 @@ in
           assert machine.succeed("su alice -c 'cat /run/user/1000/secrets/plain'").strip() == "user-plain"
           assert machine.succeed("su alice -c 'cat /home/alice/.config/app/token'").strip() == "user-token"
           assert machine.succeed("stat -c '%U %a' /run/user/1000/secrets/token").strip() == "alice 600"
+
+      with subtest("a secret that fails does not hold up the ones after it"):
+          # The first cannot be linked (nothing is created under /proc), the second cannot be decrypted.
+          table = "unlinkable|${./owned.age}|/proc/nowhere/secret|0400|-|-\nundecryptable|/etc/hostname|-|0400|-|-\nlast|${./linked.age}|-|0400|-|-\n"
+          machine.succeed(f"printf '{table}' >/tmp/table")
+          machine.fail("age-secrets-install install /tmp/table /etc/age/system.identity /run/isolated")
+          assert machine.succeed("cat /run/isolated/unlinkable").strip() == "owned-v1"
+          machine.fail("test -e /run/isolated/undecryptable")
+          assert machine.succeed("cat /run/isolated/last").strip() == "linked-value"
 
       with subtest("only a changed file restarts its services, and what is no longer declared goes"):
           before = starts()
