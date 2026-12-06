@@ -226,7 +226,7 @@ secret-rotate +files:
 secret-rekey:
     {{ secrets }} rekey
 
-[doc('List every secret, the hosts that read it and its state (ok, stale, missing); fails unless all are ok')]
+[doc('List every secret, the hosts that read it and its state (ok, stale, missing); fails unless all are ok and every declaring host is enrolled')]
 [group('secret')]
 secret-status:
     {{ secrets }} status

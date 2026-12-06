@@ -269,7 +269,8 @@ def cmd_status(repo, _args):
         print(f"{state:<8} {rel:<{width}}  {hosts_of(repo.declared.get(rel, {}).get('readers', ()))}")
     if unenrolled := repo.unenrolled():
         print(f"\nnot enrolled: {', '.join(unenrolled)}")
-    if set(states.values()) - {"ok"}:
+    # A file is ok without its unenrolled readers, but their host cannot build.
+    if unenrolled or set(states.values()) - {"ok"}:
         sys.exit(1)
 
 
@@ -331,7 +332,7 @@ def main():
     commands.add_parser("decrypt", help="print a secret").add_argument("file")
     commands.add_parser("rotate", help="give secrets that declare `generate` a new value, or their first").add_argument("files", nargs="+")
     commands.add_parser("rekey", help="re-encrypt the files whose readers changed")
-    commands.add_parser("status", help="every secret, the hosts that read it and its state; exits 1 unless all are ok")
+    commands.add_parser("status", help="every secret, the hosts that read it and its state; exits 1 unless all are ok and every reader is enrolled")
 
     enrol = commands.add_parser("enrol", help="give a host fresh age identities")
     enrol.add_argument("host")
