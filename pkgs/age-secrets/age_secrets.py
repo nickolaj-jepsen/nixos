@@ -36,8 +36,6 @@ POST_QUANTUM = ("age1pq1", "age1tagpq1")
 # What a `generate` template may hold; each occurrence gets its own value.
 GENERATORS = {
     "{password}": lambda: "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(48)),
-    # Six groups of five lowercase letters: 141 bits that survive being typed on a phone.
-    "{passphrase}": lambda: "-".join("".join(secrets.choice(string.ascii_lowercase) for _ in range(5)) for _ in range(6)),
 }
 
 # Run on the host that owns the identity, the new key on stdin: $1 path, $2 owner or -.

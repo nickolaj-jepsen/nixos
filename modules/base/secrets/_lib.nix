@@ -57,7 +57,8 @@
               description = ''
                 Makes the secret one this repo invents: `just secret-rotate` writes the file
                 from this template, the first time and every time after.
-                {password} is 48 random letters and digits, {passphrase} six typeable groups.
+                {password} is 48 random letters and digits.
+                Never for a value that encrypts stored data: a new one cannot read the old data.
               '';
             };
           }

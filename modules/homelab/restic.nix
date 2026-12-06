@@ -10,6 +10,7 @@
         restic
       ];
 
+      # No `generate`: the repository is encrypted with this value, and a new one cannot open it.
       age.secrets.restic-password.file = ../../secrets/hosts/homelab/restic-password.age;
       age.secrets.restic-env.file = ../../secrets/hosts/homelab/restic-env.age;
 

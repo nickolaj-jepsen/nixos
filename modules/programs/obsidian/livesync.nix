@@ -92,10 +92,8 @@
         generate = "{password}";
       };
       # LiveSync's end-to-end encryption passphrase, shared by every device; the server never sees it.
-      age.secrets.obsidian-livesync-passphrase = {
-        file = ../../../secrets/obsidian/passphrase.age;
-        generate = "{passphrase}";
-      };
+      # No `generate`: `just secret-rotate` would change this file and no device's vault.
+      age.secrets.obsidian-livesync-passphrase.file = ../../../secrets/obsidian/passphrase.age;
 
       # After reloadSystemd so the first switch has age-secrets.service already decrypted.
       home.activation.obsidianLivesyncSeed = lib.hm.dag.entryAfter ["writeBoundary" "reloadSystemd"] ''

@@ -394,7 +394,7 @@ credential; rolling cannot undo it), **undeclared** (no module reads it).
 | `obsidian/desktop.age`, `laptop.age`, `macbook.age`, `work.age` | Per-device CouchDB password                           | homelab + that device · `obsidian-sync.nix`, `programs/obsidian/livesync.nix`    | in-house (`generate`)                      | auto + device step               |
 | `obsidian/phone.age`                                            | Phone's CouchDB password                              | homelab; typed into the phone                                                    | in-house (`generate`)                      | auto + manual entry              |
 | `obsidian/minilab.age`                                          | CouchDB user for minilab                              | homelab only                                                                     | in-house (`generate`)                      | **Confirm** still needed         |
-| `obsidian/passphrase.age`                                       | LiveSync E2EE passphrase                              | desktop, laptop, macbook, work · `programs/obsidian/livesync.nix`                | in-house (`generate`)                      | manual, **stateful**             |
+| `obsidian/passphrase.age`                                       | LiveSync E2EE passphrase                              | desktop, laptop, macbook, work · `programs/obsidian/livesync.nix`                | in-house (by hand)                         | manual, **stateful**             |
 | `anthropic-api-key.age`                                         | Anthropic API key                                     | agents · `modules/programs/pi`                                                   | Anthropic                                  | manual                           |
 | `anthropic-console-session.age`                                 | Console `sessionKey` cookie                           | agents · `modules/programs/ai-usage.nix`                                         | Anthropic                                  | manual                           |
 | `exa-api-key.age`                                               | Exa API key                                           | agents · `modules/programs/pi`                                                   | Exa                                        | manual                           |
@@ -718,9 +718,10 @@ delete the file and its `_users` document.
 means re-encrypting the remote: set the new passphrase on one device and
 rebuild the remote from it, then have every other device (and the phone) fetch
 from the remote with the new passphrase; finally store it with
-`just secret-write secrets/obsidian/passphrase.age force=1`. Do not
-`secret-rotate` it: that changes the file without touching any device. It only
-matters to someone holding the CouchDB data, so it follows the admin and device passwords.
+`just secret-write secrets/obsidian/passphrase.age force=1`. `secret-rotate`
+refuses it: it declares no `generate`, because a new value in the file changes
+no device. It only matters to someone holding the CouchDB data, so it follows
+the admin and device passwords.
 
 ### 6.4 AI and API keys (home-manager, group **agents**)
 

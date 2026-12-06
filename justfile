@@ -216,8 +216,6 @@ secret-edit file:
 secret-write file force="":
     {{ secrets }} write {{ if force != "" { "--force" } else { "" } }} "{{ file }}"
 
-# A new value is fatal where the old one encrypts stored data (restic-password,
-# zitadel-master): those must never declare `generate`.
 [doc('Give secrets that declare `generate` a new random value, or their first (PATHs to the .age files); needs no master identity')]
 [group('secret')]
 secret-rotate +files:

@@ -9,6 +9,8 @@
     zitadelDomain = "sso.${config.fireproof.homelab.domain}";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
+      # No `generate`: zitadel's stored data is encrypted with this key, and a new one cannot read it.
+      # No `restartServices` either: the value never changes, so they would only restart SSO on a rekey.
       age.secrets.zitadel-master = {
         file = ../../../secrets/hosts/homelab/zitadel-master.age;
         owner = config.services.zitadel.user;
