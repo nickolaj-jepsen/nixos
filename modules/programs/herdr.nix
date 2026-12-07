@@ -125,7 +125,24 @@
             name = "${paneMod}-shift-${direction}";
             value = "pane.swap:${direction}";
           }
-        ]) ["left" "right" "up" "down"]);
+        ]) ["left" "right" "up" "down"])
+        # Resize moves the focused pane's border. Linux takes the letters:
+        # alt+shift+up/down is pi's line scroll, which a binding here would swallow.
+        // lib.mapAttrs' (key: direction: lib.nameValuePair key "pane.resize:${direction}") (
+          if isDarwin
+          then {
+            "ctrl-cmd-left" = "left";
+            "ctrl-cmd-down" = "down";
+            "ctrl-cmd-up" = "up";
+            "ctrl-cmd-right" = "right";
+          }
+          else {
+            "alt-shift-h" = "left";
+            "alt-shift-j" = "down";
+            "alt-shift-k" = "up";
+            "alt-shift-l" = "right";
+          }
+        );
       terminal =
         {
           "ctrl-shift-c" = "terminal.copy";
