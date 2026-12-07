@@ -101,11 +101,21 @@
             else "ctrl-shift-j"
           }" = "nested-spaces.next-needs";
         }
-        // builtins.listToAttrs (builtins.genList (i: {
-            name = "${appMod}-${toString (i + 1)}";
-            value = "space.select:${toString (i + 1)}";
-          })
-          9)
+        // lib.optionalAttrs isDarwin {
+          "cmd-m" = "window.minimize";
+        }
+        # Digits pick a space with the app modifier and an agent with the pane
+        # one, in the order agent.next walks them.
+        // builtins.listToAttrs (lib.concatMap (n: [
+          {
+            name = "${appMod}-${toString n}";
+            value = "space.select:${toString n}";
+          }
+          {
+            name = "${paneMod}-${toString n}";
+            value = "agent.select:${toString n}";
+          }
+        ]) (lib.range 1 9))
         // builtins.listToAttrs (lib.concatMap (direction: [
           {
             name = "${paneMod}-${direction}";
@@ -128,6 +138,7 @@
         // lib.optionalAttrs isDarwin {
           "cmd-c" = "terminal.copy";
           "cmd-v" = "terminal.paste";
+          "cmd-a" = "terminal.select_all";
         };
     };
     settings = json.generate "herdr-theme-settings.json" {
