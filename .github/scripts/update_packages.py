@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PKGS = ROOT / "pkgs"
 # The npm-sourced bumps automerge, and a broken or hijacked release is usually pulled within days.
 NPM_COOLDOWN_CUTOFF = datetime.now(timezone.utc) - timedelta(days=3)
+# lib.fakeHash: no fixed-output derivation has it, so building against it always reports the real one.
+FAKE_HASH = "sha256-" + "A" * 43 + "="
 
 
 def fetch(url: str) -> bytes:
@@ -76,6 +78,32 @@ def prefetch_npm_deps(lockfile: Path) -> str:
         capture_output=True,
         text=True,
     ).stdout.strip()
+
+
+def fod_hash(attr: str) -> str:
+    """The SRI hash fixed-output derivation `attr` should carry. It must be pinned to FAKE_HASH: nix
+    names the real hash when the build fails on the mismatch."""
+    proc = subprocess.run(["nix", "build", "--no-link", f"{ROOT}#{attr}"], capture_output=True, text=True)
+    m = re.search(r"^\s*got:\s+(sha256-\S+)\s*$", proc.stderr, flags=re.MULTILINE)
+    if not m:
+        raise RuntimeError(f"building {attr} reported no hash mismatch:\n{proc.stderr[-2000:]}")
+    return m.group(1)
+
+
+def latest_tag(repo: str) -> str:
+    """The highest `v<version>` tag of GitHub `repo`, read over git: no API rate limit."""
+    out = subprocess.run(
+        ["git", "ls-remote", "--tags", "--refs", f"https://github.com/{repo}.git", "v*"],
+        check=True,
+        capture_output=True,
+        text=True,
+        # Not in the checkout: CI's git config there sends the bot's token to github.com.
+        cwd="/",
+    ).stdout
+    tags = re.findall(r"refs/tags/v(\d+(?:\.\d+)+)$", out, flags=re.MULTILINE)
+    if not tags:
+        raise RuntimeError(f"no version tags in {repo}")
+    return max(tags, key=version_key)
 
 
 def sri_from_hex(hex_digest: str) -> str:
@@ -246,11 +274,37 @@ def update_npm_lock(name: str, *, legacy_peer_deps: bool = False) -> tuple[str, 
     )
 
 
+def update_herdr(name: str, repo: str) -> tuple[str, str]:
+    """For an override of nixpkgs' Rust and Zig build that applies while release.json is ahead of nixpkgs."""
+    path = PKGS / name / "release.json"
+    before = path.read_text()
+    new = latest_tag(repo)
+    # The version in use: the pin's, or nixpkgs' once it has caught up. A release nixpkgs has needs no pin.
+    used = subprocess.run(
+        ["nix", "eval", "--raw", f"{ROOT}#{name}.version"], check=True, capture_output=True, text=True
+    ).stdout
+    if version_key(new) <= version_key(used):
+        return used, used
+    pins = {"version": new, "srcHash": FAKE_HASH, "cargoHash": FAKE_HASH, "zigDepsHash": FAKE_HASH}
+    try:
+        # src first: the vendored crates and the Zig packages are fetched from it.
+        for key, attr in [("srcHash", "src"), ("cargoHash", "cargoDeps"), ("zigDepsHash", "zigDeps")]:
+            path.write_text(json.dumps(pins, indent=2) + "\n")
+            pins[key] = fod_hash(f"{name}.{attr}")
+        path.write_text(json.dumps(pins, indent=2) + "\n")
+    except BaseException:
+        path.write_text(before)
+        raise
+    return used, new
+
+
 # pkgs/<name> -> updater; update_bot.py holds one back by reverting that directory.
 UPDATERS = {
     "claude-code": update_claude_code,
     "claude-desktop": update_claude_desktop,
     "pi-coding-agent": update_pi_coding_agent,
+    "herdr-core": lambda: update_herdr("herdr-core", "herdrdev/herdr-core"),
+    "herdr-desktop": lambda: update_herdr("herdr-desktop", "herdrdev/herdr-app"),
     "pele": lambda: update_npm_tarball("pele"),
     "pi-packages": lambda: update_npm_lock("pi-packages", legacy_peer_deps=True),
 }

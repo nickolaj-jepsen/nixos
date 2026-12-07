@@ -1,6 +1,7 @@
 # Herdr: a desktop app for terminals and coding agents, plus herdr-core (the
-# background program they actually run in; `hc` is its CLI). Both come from
-# unstable, like pi's PI_HERDR_HC, so only one lands. They are built here rather than by
+# background program they actually run in; `hc` is its CLI). Both are the pins in
+# pkgs/, which the nightly update moves to each upstream release, and pi's
+# PI_HERDR_HC is the same herdr-core, so only one lands. They are built here rather than by
 # Herdr's installer, which means Herdr's own updater stays out of it — the
 # nixpkgs build says so in Settings → Updates. herdr-desktop carries its
 # herdr-core's store path, and herdr-core on PATH keeps `hc` beside it for
@@ -177,10 +178,10 @@
   in {
     config = lib.mkMerge [
       (lib.mkIf config.fireproof.herdr-core.enable {
-        home.packages = [pkgs.unstable.herdr-core];
+        home.packages = [pkgs.herdr-core];
       })
       (lib.mkIf config.fireproof.desktop.enable {
-        home.packages = [pkgs.unstable.herdr-desktop];
+        home.packages = [pkgs.herdr-desktop];
         fireproof.agents.updates.ui.herdr-ui = uiSource;
 
         # Link the whole mod so removed upstream files disappear on upgrades too.
