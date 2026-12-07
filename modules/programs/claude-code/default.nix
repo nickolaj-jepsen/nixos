@@ -347,6 +347,8 @@
         voice.enabled = true;
         useAutoModeDuringPlan = true;
         disableAgentView = true;
+        # The personal organization; claude-work overrides it with the work one.
+        forceLoginOrgUUID = "c7e3107b-b2ea-464c-85e3-f94e414d6de4";
         skipAutoPermissionPrompt = true;
         # Transcripts are training/eval data for the pi auto-gate judge; the
         # default prunes them after 30 days.
