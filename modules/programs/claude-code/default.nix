@@ -286,7 +286,12 @@
         ".claude/keybindings.json".text = builtins.toJSON keybindings;
       }
       (lib.mkIf cfg.work.enable {
-        ".claude-work/settings.json".source = config.home.file."${ccfg.configDir}/settings.json".source;
+        # The personal settings, pinned to the work organization so a login there
+        # can't land on the personal account.
+        ".claude-work/settings.json".source = pkgs.runCommand "claude-work-settings.json" {} ''
+          ${lib.getExe pkgs.jq} '.forceLoginOrgUUID = "cad0023d-380f-4d13-9e68-0abb879279b2"' \
+            ${config.home.file."${ccfg.configDir}/settings.json".source} > $out
+        '';
         ".claude-work/keybindings.json".source = config.home.file.".claude/keybindings.json".source;
       })
       workFiles
