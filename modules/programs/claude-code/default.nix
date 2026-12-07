@@ -410,7 +410,7 @@
             "- **Cloud provider(s)**: None configured"
             "- **Repository visibility**: github.com/nickolaj-jepsen/nixos (~/nixos) is PUBLIC; a push there is publishing, so only that repo's own work belongs in it and secrets or personal/work data never do"
             "- **Internal sharing / snippet hosting**: None configured; public paste/gist services are outside the trust boundary"
-            "- **Secrets management**: age. `*.age` files under ~/nixos/secrets are encrypted to the masters in secrets/masters (YubiKey-backed) and to each host's own identity (/etc/age/*.identity, ~/.config/age/identity), and decrypt at activation to /run/secrets and /run/user/<uid>/secrets. Changed only via `just secret-write`/`secret-edit`/`secret-rotate`/`secret-rekey`; decrypted contents are never printed, copied or committed. CI secrets: the repository secrets referenced in .github/workflows"
+            "- **Secrets management**: age. `*.age` files under ~/nixos/secrets are encrypted to the masters in secrets/masters (YubiKey-backed) and to each host's own identity (/etc/age/*.identity, ~/.config/age/identity), and decrypt at activation to /run/secrets and /run/user/<uid>/secrets. Changed only via `just secret set`/`secret edit`/`secret rotate`/`secret rekey`; decrypted contents are never printed, copied or committed. CI secrets: the repository secrets referenced in .github/workflows"
             "- **Default / protected branches**: `main` is the default and protected branch of ~/nixos (plus one ruleset); a nightly update bot opens an automerged PR against it"
             "- **CI/CD deploy targets**: None configured; hosts are activated by hand with `just switch`/`boot` (this machine) or `just deploy-remote` (another host), all of which change a live system"
             "- **Network posture**: ordinary internet access plus a Tailscale tailnet"
@@ -597,7 +597,7 @@
             "Bash(just deploy-remote:*)"
             "Bash(just gc:*)"
             # Prints plaintext to the transcript, sidestepping the Read denies on decrypted secrets.
-            "Bash(just decrypt:*)"
+            "Bash(just secret show:*)"
             "Bash(gh pr merge:*)"
             "Bash(gh pr create:*)"
             "Bash(gh pr comment:*)"

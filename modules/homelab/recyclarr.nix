@@ -1,6 +1,6 @@
 # Manual steps before `just switch`: pipe each app's API key (Settings → General)
-# into `just secret-write secrets/hosts/homelab/{sonarr,radarr}-api-key.age`, then
-# `just secret-rekey`.
+# into `just secret set {sonarr,radarr}-api-key`, then
+# `just secret rekey`.
 #
 # Deliberately explicit (no TRaSH template includes) so the grab policy is
 # reviewable here; CF definitions and default scores still come from the guides.

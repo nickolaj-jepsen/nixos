@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 # Creates hosts/<host>/ (a card, not an install). Its keys are made where the host is:
-# by `just deploy-remote` at install, or by `just host-enrol` on a machine that already runs.
+# by `just deploy-remote` at install, or by `just secret enrol` on a machine that already runs.
 # Usage: scripts/new-host.sh <host> <username>
 
 host=$1
@@ -50,7 +50,7 @@ git add -- "hosts/$host"
 echo "Host '$host' created and staged; it is discovered automatically."
 echo "Edit hosts/$host/host.nix to enable features via fireproof.*.enable — see modules/base/fireproof.nix."
 echo "It builds once it has keys: 'just deploy-remote $host root@<ip>' to install it, or"
-echo "'just host-enrol $host' on the machine itself followed by 'just secret-rekey'; that route also"
+echo "'just secret enrol $host' on the machine itself followed by 'just secret rekey'; that route also"
 echo "wants secrets/hosts/$host/id_ed25519.pub: a copy of the machine's ~/.ssh/id_ed25519.pub, or of"
 echo "its /etc/ssh/ssh_host_ed25519_key.pub if the user has no key yet (the first switch makes one from it)."
 echo "Set shared.fireproof.trusted = true there, then switch the other hosts, if its SSH key should log in across the fleet."

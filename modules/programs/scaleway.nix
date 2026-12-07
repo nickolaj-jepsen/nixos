@@ -12,15 +12,15 @@
 # Since the key carries AllProductsFullAccess, a production write is one
 # unattended command away. A genuinely read-only profile needs an IAM application
 # with AllProductsReadOnly scoped to b2c-production; once one exists, swap the two
-# key lines in the blob, `just secret-rekey`, rebuild.
+# key lines in the blob, `just secret rekey`, rebuild.
 #
 # default_project_id is not a read scope: `scw <product> list` enumerates the whole
 # organization (verified: 16 b2c-production servers show up under ao-dev) and only
 # filters when you pass project-id= yourself. So the destructive-verb asks, not the
 # profile name, are what stand between an agent and a UUID-targeted prod change.
 #
-# Rotate: edit the sealed YAML (`just secret-edit secrets/scaleway/config.age`),
-# then `just secret-rekey` and `just switch`.
+# Rotate: edit the sealed YAML (`just secret edit scw-config`),
+# then `just secret rekey` and `just switch`.
 {
   flake.modules.homeManager.scaleway = {
     config,

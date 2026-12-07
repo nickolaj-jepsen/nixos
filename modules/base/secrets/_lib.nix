@@ -1,20 +1,26 @@
 # What the system half (nixos.nix) and the user half (home-manager.nix) share.
 {lib}: rec {
-  secretsRoot = ../../../secrets;
+  # Who each .age file is encrypted to now, keyed by the file's sha256; pkgs/age-secrets writes it.
+  manifestFile = ../../../secrets/manifest.json;
+  # <name>.pub reads everything; <name>.identity is the YubiKey stub that decrypts with it.
+  mastersDir = ../../../secrets/masters;
+  # The recipient of one half (system or user) of a host; `just secret enrol` writes it.
+  recipientFile = host: half: ../../../secrets/hosts + "/${host}/${half}.pub";
 
-  # A file as secrets/manifest.json and pkgs/age-secrets name it: relative to secrets/.
-  relative = root: file: lib.removePrefix "./" (lib.path.removePrefix root file);
+  # A path as pkgs/age-secrets names it: relative to the repository root.
+  relative = file: lib.removePrefix "./" (lib.path.removePrefix ../../.. file);
 
   # The age.* options of one half. `perSecret` adds what only the system half has.
   options = {
     identity,
     dir,
+    recipient,
     perSecret ? (_: {}),
   }: {
     identity = lib.mkOption {
       type = lib.types.str;
       default = identity;
-      description = "The age identity this half decrypts with; `just host-enrol` creates it.";
+      description = "The age identity this half decrypts with; `just secret enrol` creates it.";
     };
     dir = lib.mkOption {
       type = lib.types.str;
@@ -22,11 +28,17 @@
       readOnly = true;
       description = "Where the plaintext appears, one file per secret.";
     };
-    root = lib.mkOption {
+    recipientFile = lib.mkOption {
       type = lib.types.path;
-      default = secretsRoot;
+      default = recipient;
       internal = true;
-      description = "The tree holding the encrypted files, hosts/<host>/*.pub and manifest.json; the VM test points it at fixtures.";
+      description = "The public half of `identity`; the VM test points it at a fixture.";
+    };
+    manifestFile = lib.mkOption {
+      type = lib.types.path;
+      default = manifestFile;
+      internal = true;
+      description = "Who each file is encrypted to; the VM test points it at a fixture.";
     };
     secrets = lib.mkOption {
       default = {};
@@ -39,7 +51,7 @@
           {
             file = lib.mkOption {
               type = lib.types.path;
-              description = "The encrypted file, somewhere under secrets/.";
+              description = "The encrypted file.";
             };
             path = lib.mkOption {
               type = lib.types.str;
@@ -55,7 +67,7 @@
               default = null;
               example = "[admins]\nadmin = {password}\n";
               description = ''
-                Makes the secret one this repo invents: `just secret-rotate` writes the file
+                Makes the secret one this repo invents: `just secret rotate` writes the file
                 from this template, the first time and every time after.
                 {password} is 48 random letters and digits.
                 Never for a value that encrypts stored data: a new one cannot read the old data.
@@ -77,28 +89,28 @@
   # The file _install.sh reads: one line per secret of `cfg`, the age options of one half.
   # Building it is also the check that `reader` (<host>/system or <host>/user) can decrypt
   # them all. age files do not say who can read them, so the answer comes from
-  # manifest.json, which pkgs/age-secrets writes.
+  # the manifest, which pkgs/age-secrets writes.
   #
   # A throw, not `assertions`: home-manager hands out no config at all while an assertion
   # fails, and secretsPlan must stay readable exactly then, to fix it.
   table = pkgs: reader: cfg: let
-    pub = cfg.root + "/hosts/${reader}.pub";
+    pub = cfg.recipientFile;
     # Same as fingerprint() in pkgs/age-secrets/age_secrets.py.
     fingerprint = builtins.substring 0 16 (builtins.hashString "sha256" (lib.trim (builtins.readFile pub)));
-    manifest = lib.optionalAttrs (builtins.pathExists (cfg.root + "/manifest.json")) (lib.importJSON (cfg.root + "/manifest.json"));
+    manifest = lib.optionalAttrs (builtins.pathExists cfg.manifestFile) (lib.importJSON cfg.manifestFile);
 
-    files = lib.unique (lib.mapAttrsToList (_: secret: secret.file) cfg.secrets);
-    missing = lib.filter (file: !builtins.pathExists file) files;
-    stale = lib.filter (file: (manifest.${relative cfg.root file}.${reader} or null) != fingerprint) files;
-    show = lib.concatMapStringsSep ", " (file: "secrets/${relative cfg.root file}");
+    missing = lib.filterAttrs (_: secret: !builtins.pathExists secret.file) cfg.secrets;
+    # Keyed by content, so a file that moves or is renamed needs no rekey.
+    stale = lib.filterAttrs (_: secret: (manifest.${builtins.hashFile "sha256" secret.file}.readers.${reader} or null) != fingerprint) cfg.secrets;
+    show = found: lib.concatStringsSep ", " (lib.attrNames found);
 
     problem =
       if !builtins.pathExists pub
-      then "${reader} has no age identity: run `just host-enrol ${dirOf reader}`, then `just secret-rekey`."
-      else if missing != []
-      then "declared for ${reader} but never written: ${show missing}. Pipe each value to `just secret-write <path>`, or `just secret-rotate <path>` where it declares `generate`."
-      else if stale != []
-      then "not encrypted to ${reader}: ${show stale}. Run `just secret-rekey`."
+      then "${reader} has no age identity: run `just secret enrol ${dirOf reader}`, then `just secret rekey`."
+      else if missing != {}
+      then "declared for ${reader} but never written: ${show missing}. Pipe each value to `just secret set <name>`, or `just secret rotate <name>` where it declares `generate`."
+      else if stale != {}
+      then "not encrypted to ${reader}: ${show stale}. Run `just secret rekey`."
       else null;
 
     line = name: secret:

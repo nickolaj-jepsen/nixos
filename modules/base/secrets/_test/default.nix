@@ -26,12 +26,13 @@ in
       ];
 
       fireproof = facts;
-      age.root = ./.;
+      age.recipientFile = ./hosts/vmtest/system.pub;
+      age.manifestFile = ./manifest.json;
 
       # On PATH for the subtest that hands it a table of its own.
       environment.systemPackages = [((import ../_lib.nix {inherit lib;}).installer pkgs)];
 
-      # What an installer or `just host-enrol` does on a real host.
+      # What an installer or `just secret enrol` does on a real host.
       system.activationScripts.testIdentities.text = ''
         install -D -m 0400 ${./identities/system.identity} /etc/age/system.identity
         install -D -m 0400 ${./identities/user.identity} /etc/age/user.identity
@@ -80,7 +81,8 @@ in
           modules.homeManager.secrets
         ];
         fireproof = facts;
-        age.root = ./.;
+        age.recipientFile = ./hosts/vmtest/user.pub;
+        age.manifestFile = ./manifest.json;
         age.secrets = {
           plain.file = ./plain.age;
           token = {

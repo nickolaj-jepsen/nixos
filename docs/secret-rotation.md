@@ -15,7 +15,7 @@ cannot be recalled from clones and archives. So after the migration every
 value that was ever committed is treated as disclosed-in-waiting, and two
 different operations apply:
 
-- **Rekey** (`just secret-rekey`): same plaintext, new recipient set. Protects
+- **Rekey** (`just secret rekey`): same plaintext, new recipient set. Protects
   the ciphertext committed from now on. Does nothing for the copy in history.
 - **Roll** (this document): a new value at the issuer, the old one revoked.
   The only thing that makes the old ciphertext worthless.
@@ -47,7 +47,7 @@ start on it at all.
 Order, by blast radius and by what depends on what:
 
 1. **Masters** (YubiKey hybrid identity, offline backup key). They decrypt everything.
-2. **Host identities** (`just host-enrol`). They decrypt what a host is given.
+2. **Host identities** (`just secret enrol`). They decrypt what a host is given.
 3. **SSH keys.** Each host's private key sat in git as `secrets/hosts/<host>/id_ed25519.age`
    and is both its sshd host key and its user's login key: shell on every trusted
    host, GitHub push, nixbuild.net.
@@ -86,19 +86,19 @@ flowchart TD
   files -->|"user service"| usr
   sysid --> sys
   usrid --> usr
-  issuer -->|"secret-write / secret-rotate"| files
+  issuer -->|"secret set / secret rotate"| files
 ```
 
 - A file is encrypted to every master plus each host identity that declares it
   (`secrets/manifest.json` records who). Writing needs only public keys, so
-  `secret-write` and `secret-rotate` work without the YubiKey. Reading or
+  `secret set` and `secret rotate` work without the YubiKey. Reading or
   changing recipients needs a master.
 - **Rolling a master:** add the new `secrets/masters/<name>.pub`, run
-  `just secret-rekey` while the old identity can still decrypt, then remove the
+  `just secret rekey` while the old identity can still decrypt, then remove the
   old one and rekey again. Losing every master at once means re-entering every
   secret from its issuer; hosts keep decrypting what they already have.
-- **Rolling a host identity:** `just host-enrol <host> [user@target] --rotate`,
-  then `just secret-rekey`, then switch that host. The identity file keeps the
+- **Rolling a host identity:** `just secret enrol <host> [user@target] --rotate`,
+  then `just secret rekey`, then switch that host. The identity file keeps the
   key it replaces as a second identity, so the host goes on decrypting what is
   deployed, reboots included, until the rekeyed files arrive. The next rotation
   drops that older key.
@@ -108,7 +108,7 @@ flowchart TD
   seconds of use. `secrets/masters/yubikey.identity` is a stub (serial, slot, a
   digest of the public key) and is not secret. Slots 2 and 3 hold identities
   from February 2025 that nothing here uses (**Confirm** what they were for).
-- **A host that is off** can still be enrolled: `just host-enrol <host> --into <dir>`
+- **A host that is off** can still be enrolled: `just secret enrol <host> --into <dir>`
   writes its identities into a directory instead of onto the host, and they
   are carried to it later. Keep them on tmpfs and in Bitwarden, nowhere else.
   The identity file is three lines; only the `AGE-SECRET-KEY-PQ-1…` line matters.
@@ -217,7 +217,7 @@ flowchart TD
 
 | Thing                                  | Where                                                                                              | Relation                                       |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Host age identities                    | `/etc/age/*.identity`; `~/.config/age/identity` on macbook and dev-ao                              | Never in git; made by `just host-enrol`        |
+| Host age identities                    | `/etc/age/*.identity`; `~/.config/age/identity` on macbook and dev-ao                              | Never in git; made by `just secret enrol`      |
 | Identities of hosts not yet switched   | Bitwarden notes `age identities: <host>`                                                           | Delete each once its host has switched         |
 | sshd host keys                         | `/etc/ssh/ssh_host_*`                                                                              | The Ed25519 one was in git (section 4)         |
 | ACME account and certificate keys      | `/var/lib/acme`                                                                                    | Never in git; reissued by lego                 |
@@ -232,19 +232,19 @@ flowchart TD
 
 ```bash
 # One value, typed at a hidden prompt (no shell history, no clipboard):
-systemd-ask-password "new value:" | just secret-write secrets/<file>.age force=1
+systemd-ask-password "new value:" | just secret set <name> --force
 # One value from the clipboard (macOS: pbpaste):
-wl-paste -n | just secret-write secrets/<file>.age force=1
+wl-paste -n | just secret set <name> --force
 # A file with several values (env, yaml): change one line. Needs the YubiKey.
-just secret-edit secrets/<file>.age
+just secret edit <name>
 # A secret this repo invents (declares `generate`):
-just secret-rotate secrets/<file>.age
+just secret rotate <name>
 # Who reads what, and what is stale:
-just secret-status
+just secret list
 ```
 
-- Keep the old file's shape. Variable names: `just decrypt <path> | cut -d= -f1`.
-  Trailing newline: `just decrypt <path> | tail -c1 | od -An -c`.
+- Keep the old file's shape. Variable names: `just secret show <name> | cut -d= -f1`.
+  Trailing newline: `just secret show <name> | tail -c1 | od -An -c`.
 - Commit the `.age` file together with `secrets/manifest.json`.
 - **Deploy** means: you run `just switch <host>` on the host, or
   `just switch <host> user@target` for a NixOS host. Switching is always your call.
@@ -264,7 +264,7 @@ just secret-status
   the file on their next run.
 - Home-manager secrets are read when the program runs; no restart unless noted.
 
-Host groups (from the host cards; `just secret-status` is authoritative):
+Host groups (from the host cards; `just secret list` is authoritative):
 
 | Group       | Hosts                                                         | Gate                                          |
 | ----------- | ------------------------------------------------------------- | --------------------------------------------- |
@@ -274,7 +274,7 @@ Host groups (from the host cards; `just secret-status` is authoritative):
 
 Automation levels:
 
-- **auto**: a random value this repo could invent. With a `generate` template, `just secret-rotate` does the whole roll bar the restart.
+- **auto**: a random value this repo could invent. With a `generate` template, `just secret rotate` does the whole roll bar the restart.
 - **scriptable**: the issuer has a CLI or API that mints and revokes.
 - **manual**: a web console, or another person.
 
@@ -408,8 +408,8 @@ old. Only the differences are spelled out.
 
 1. Tailscale admin console, Settings, trust credentials (OAuth clients): create
    a client with the `auth_keys` scope and `tag:fireproof`, as the current one has.
-2. `systemd-ask-password | just secret-write secrets/tailscale-authkey.age force=1`.
-   Keep any `?ephemeral=…&preauthorized=…` suffix the old value carries (**Confirm** with `just decrypt`).
+2. `systemd-ask-password | just secret set tailscale-authkey --force`.
+   Keep any `?ephemeral=…&preauthorized=…` suffix the old value carries (**Confirm** with `just secret show`).
 3. Deploy desktop, homelab, laptop, minilab. Nothing restarts; the key is only read by a node that is logged out.
 4. Revoke the old client. Then review the machine list for `tag:fireproof`
    nodes you do not recognise: `tailscale0` is a trusted firewall interface on auto-enrolled hosts.
@@ -420,7 +420,7 @@ caller holding the `oauth_keys` scope (**Confirm** the request body in the API r
 **`hashed-user-password.age`**
 
 ```bash
-mkpasswd -m yescrypt | just secret-write secrets/hashed-user-password.age force=1   # prompts on the terminal
+mkpasswd -m yescrypt | just secret set hashed-user-password --force   # prompts on the terminal
 ```
 
 Deploy each NixOS host, then apply the hash there, because the file only seeds new accounts:
@@ -446,7 +446,7 @@ Then store the install-time value, **without a trailing newline** (disko uses th
 file as a key file, where a newline would be part of the key):
 
 ```bash
-systemd-ask-password "new LUKS passphrase:" | tr -d '\n' | just secret-write secrets/luks-password.age force=1
+systemd-ask-password "new LUKS passphrase:" | tr -d '\n' | just secret set luks-password --force
 ```
 
 Exposure needs the disk or an image of it. `luksChangeKey` keeps the volume
@@ -467,11 +467,11 @@ All consumed on homelab. Deploy = `just switch homelab` there or
 
 ```bash
 printf 'ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=%s\n' "$(openssl genrsa -traditional 4096 | base64 -w0)" \
-  | just secret-write secrets/hosts/homelab/atticd-env.age force=1
+  | just secret set atticd-env --force
 ```
 
 **Confirm** the variable name first (`RS256` vs the older `HS256`); if the file
-holds more lines, use `just secret-edit`. Deploy, `sudo systemctl restart atticd`.
+holds more lines, use `just secret edit`. Deploy, `sudo systemctl restart atticd`.
 Every issued token is now void. Re-issue:
 
 ```bash
@@ -494,7 +494,7 @@ openssl rand -base64 32 | tr -- '+/' '-_'      # new cookie secret
 Client secret: Zitadel console, the oauth2-proxy application, regenerate client
 secret. Scriptable with a service-user token:
 `POST https://sso.<domain>/management/v1/projects/<project>/apps/<app>/oidc_config/_generate_client_secret`
-(check against the running Zitadel version). Then `just secret-edit`, deploy,
+(check against the running Zitadel version). Then `just secret edit`, deploy,
 `sudo systemctl restart oauth2-proxy`. Zitadel holds one secret per client, so
 every gated vhost fails between regenerating and restarting; a new cookie secret logs everyone out.
 
@@ -513,7 +513,7 @@ Never give this file a `generate` template.
 **`couchdb-admin.age`**
 
 ```bash
-just secret-rotate secrets/hosts/homelab/couchdb-admin.age
+just secret rotate couchdb-admin
 ```
 
 Deploy, then:
@@ -530,7 +530,7 @@ delete the `admin =` line under `[admins]` in that file and restart again.
 CouchDB is public, so do this early.
 
 **`phoenix-env.age`**: `PHOENIX_SECRET=$(openssl rand -hex 32)` via
-`just secret-edit`, deploy, `sudo systemctl restart docker-phoenix`. Per the
+`just secret edit`, deploy, `sudo systemctl restart docker-phoenix`. Per the
 module comment this voids sessions and API keys and makes stored provider
 credentials unreadable: afterwards create a new system API key, roll
 `phoenix-client-key.age` (6.4), and re-enter provider credentials in the UI.
@@ -542,7 +542,7 @@ Security, regenerate the API key (or stop the service, replace `<ApiKey>` in its
 `config.xml`, start it). Then:
 
 ```bash
-wl-paste -n | just secret-write secrets/hosts/homelab/sonarr-api-key.age force=1
+wl-paste -n | just secret set sonarr-api-key --force
 ```
 
 Deploy, `sudo systemctl start recyclarr`, and update every app that talks to it
@@ -558,7 +558,7 @@ umask 077; openssl rand -base64 32 > /dev/shm/restic-next
 sudo restic-homelab key add --new-password-file /dev/shm/restic-next
 sudo restic-homelab key list                      # note the old key's ID
 # on the machine with the checkout
-ssh homelab cat /dev/shm/restic-next | just secret-write secrets/hosts/homelab/restic-password.age force=1
+ssh homelab cat /dev/shm/restic-next | just secret set restic-password --force
 ssh homelab shred -u /dev/shm/restic-next
 ```
 
@@ -573,7 +573,7 @@ the wrapper `services.restic.backups.homelab` installs (**Confirm** it is on PAT
 b2 key create --bucket fireproof-backup restic-homelab-$(date +%F) \
   listBuckets,listFiles,readFiles,writeFiles,deleteFiles
 printf 'B2_ACCOUNT_ID=%s\nB2_ACCOUNT_KEY=%s\n' <keyID> <applicationKey> \
-  | just secret-write secrets/hosts/homelab/restic-env.age force=1
+  | just secret set restic-env --force
 ```
 
 Deploy, `sudo restic-homelab snapshots`, then `b2 key delete <old keyID>`. Both keys work in between.
@@ -584,7 +584,7 @@ tokens: a token with only `read:packages`. Write, deploy,
 start), delete the old token. Running containers are unaffected in between.
 GitHub has no API for minting these.
 
-**`glance-env.age`**: `just secret-edit`. `GITHUB_TOKEN` (**Confirm** its scopes;
+**`glance-env.age`**: `just secret edit`. `GITHUB_TOKEN` (**Confirm** its scopes;
 the widgets only read pull requests) and `LINEAR_API_KEY` (Linear, Settings,
 Security & access, personal API keys) are created and revoked by hand.
 `WEATHER_LOCATION` and the `URL_*` values are disclosures. Deploy,
@@ -592,7 +592,7 @@ Security & access, personal API keys) are created and revoked by hand.
 
 **`grafana-cloud-env.age`**: Grafana Cloud portal, access policies, add a token
 to the policy the current one belongs to; replace `PROM_TOKEN` and `LOKI_TOKEN`
-with `just secret-edit`; deploy; `sudo systemctl restart alloy`; confirm fresh
+with `just secret edit`; deploy; `sudo systemctl restart alloy`; confirm fresh
 samples in Explore; delete the old token. The access-policy token API does the
 same given an org token with `accesspolicies:write`. The tokens can only push.
 
@@ -601,14 +601,14 @@ Webhooks, create a new one.
 
 ```bash
 printf 'DISCORD_WEBHOOK_SYS_INFO=%s\n' "$(wl-paste -n)" \
-  | just secret-write secrets/hosts/homelab/discord-webhook-sys-info.age force=1
+  | just secret set discord-webhook-sys-info --force
 ```
 
 Deploy: the switch restarts home-assistant, and the other readers are
 one-shots. Revoke the old one with `curl -X DELETE '<old URL>'`.
 
 **`romm-env.age`** (`DB_PASSWD` is certain; **Confirm** the rest: an auth secret
-key, `OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`, metadata-provider keys). `just secret-edit`, then:
+key, `OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`, metadata-provider keys). `just secret edit`, then:
 
 - `DB_PASSWD`: letters and digits only (it is interpolated into SQL). Deploy,
   `sudo systemctl restart postgresql-setup docker-romm`; the setup unit re-applies the role password.
@@ -620,13 +620,13 @@ key, `OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`, metadata-provider keys). `just secre
 
 ```bash
 printf 'DATABASE_PASSWORD=%s\n' "$(openssl rand -hex 24)" \
-  | just secret-write secrets/hosts/homelab/grimmory-env.age force=1
+  | just secret set grimmory-env --force
 ```
 
 Deploy, `sudo systemctl restart mysql docker-grimmory` (the MariaDB post-start
 hook re-applies it; every MariaDB client blips).
 
-**`bm-cms-env.age`**: `just secret-edit`. `DATABASE_PASSWORD` and the password
+**`bm-cms-env.age`**: `just secret edit`. `DATABASE_PASSWORD` and the password
 inside `DATABASE_URI` must stay equal. Deploy,
 `sudo systemctl restart postgresql-setup docker-bm-cms`. **Confirm** the other
 lines; a CMS signing secret would log users out and may void API keys, and a
@@ -636,7 +636,7 @@ deploy-hook URL is a credential rolled at its host. Customer-facing: pick a quie
 
 ```bash
 printf 'PREVIEW_SECRET=%s\n' "$(openssl rand -hex 32)" \
-  | just secret-write secrets/hosts/homelab/bm-preview-env.age force=1
+  | just secret set bm-preview-env --force
 ```
 
 Deploy, `sudo systemctl restart docker-bm-preview docker-bm-cms` (both read it).
@@ -645,12 +645,12 @@ Deploy, `sudo systemctl restart docker-bm-preview docker-bm-cms` (both read it).
 
 ```bash
 nix shell nixpkgs#apacheHttpd -c htpasswd -nB <customer user> \
-  | just secret-write secrets/hosts/homelab/bm-preview-htpasswd.age force=1
+  | just secret set bm-preview-htpasswd --force
 ```
 
 Deploy; nginx reads the file per request. Give the customer the new password out of band.
 
-**`navidrome-env.age`**: **Confirm** contents (`just decrypt … | cut -d= -f1`).
+**`navidrome-env.age`**: **Confirm** contents (`just secret show … | cut -d= -f1`).
 External API credentials roll at their provider; a password-encryption key
 would be stateful. Deploy, `sudo systemctl restart navidrome`.
 
@@ -658,8 +658,8 @@ would be stateful. Deploy, `sudo systemctl restart navidrome`.
 
 ```bash
 new=$(openssl rand -hex 24)
-printf '%s' "$new" | just secret-write secrets/hosts/homelab/mosquitto-zigbee2mqtt.age force=1
-just secret-edit secrets/hosts/homelab/zigbee2mqtt-secret.yaml.age     # set password: to the same value
+printf '%s' "$new" | just secret set mosquitto-zigbee2mqtt --force
+just secret edit zigbee2mqtt-secret.yaml     # set password: to the same value
 unset new
 ```
 
@@ -682,7 +682,7 @@ revoke. **Confirm** it holds no credential.
 **Device passwords** (`secrets/obsidian/<device>.age`)
 
 ```bash
-just secret-rotate secrets/obsidian/<device>.age
+just secret rotate obsidian-livesync-<device>
 ```
 
 1. Deploy homelab, `sudo systemctl restart couchdb-obsidian-provision` (it resets a changed password).
@@ -690,7 +690,7 @@ just secret-rotate secrets/obsidian/<device>.age
 3. On the device, Obsidian closed, per vault: delete
    `<vault>/.obsidian/plugins/obsidian-livesync/data.json`, run `obsidian-livesync-seed`.
    Or change the password in the plugin's settings.
-4. Phone: `just decrypt secrets/obsidian/phone.age`, enter it in the plugin.
+4. Phone: `just secret show obsidian-livesync-phone`, enter it in the plugin.
 
 The device cannot sync between steps 1 and 3. `minilab.age` has no device-side
 reader (minilab has no desktop): **Confirm** it is still wanted; otherwise
@@ -700,7 +700,7 @@ delete the file and its `_users` document.
 means re-encrypting the remote: set the new passphrase on one device and
 rebuild the remote from it, then have every other device (and the phone) fetch
 from the remote with the new passphrase; finally store it with
-`just secret-write secrets/obsidian/passphrase.age force=1`. `secret-rotate`
+`just secret set obsidian-livesync-passphrase --force`. `secret rotate`
 refuses it: it declares no `generate`, because a new value in the file changes
 no device. It only matters to someone holding the CouchDB data, so it follows
 the admin and device passwords.
@@ -711,7 +711,7 @@ Same steps for `anthropic-api-key`, `exa-api-key`, `opencode-go-api-key`,
 `command-code-api-key`, `kimi-coding-api-key`, `tensorx-api-key`, `typesafe-api-key`:
 
 1. Create a second key in the provider's dashboard.
-2. `wl-paste -n | just secret-write secrets/<name>.age force=1`
+2. `wl-paste -n | just secret set <name> --force`
 3. Deploy each host in the group (all seven for a full roll).
 4. Verify with one `pi` request on that provider, or `ai-usage` for the two it reads.
 5. Delete the old key at the provider.
@@ -724,7 +724,7 @@ Both keys are valid in between. All manual: none of these is known to offer key 
 - **`phoenix-client-key.age`**: Phoenix UI, Settings, API keys, create a system
   key; write; deploy the group; delete the old key. Must be redone whenever `PHOENIX_SECRET` rolls.
 - **`grafana-homelab-env.age`**: in the Grafana stack, the service account's
-  page, add a token; replace the token line with `just secret-edit`; deploy;
+  page, add a token; replace the token line with `just secret edit`; deploy;
   delete the old token. API: `POST /api/serviceaccounts/<id>/tokens`, then
   `DELETE /api/serviceaccounts/<id>/tokens/<tokenId>`, with an admin token.
 - **`spotify-player.age`**: Spotify account page, sign out everywhere, then:
@@ -732,7 +732,7 @@ Both keys are valid in between. All manual: none of these is known to offer key 
   ```bash
   d=$(mktemp -d)
   spotify_player --cache-folder "$d" authenticate
-  just secret-write secrets/spotify-player.age force=1 < "$d/credentials.json"
+  just secret set spotify-player --force < "$d/credentials.json"
   rm -rf "$d"
   ```
 
@@ -754,7 +754,7 @@ rolled and may need to be told.
 
   ```bash
   scw iam api-key create user-id=<your IAM user> description="cli $(date +%F)"
-  just secret-edit secrets/scaleway/config.age        # both profiles
+  just secret edit scw-config        # both profiles
   # deploy workdev hosts, then: scw account project list && scw -p ao-prod account project list
   scw iam api-key delete <old access key>
   ```
@@ -763,17 +763,17 @@ rolled and may need to be told.
 
 - **`ssh-key-ao.age`**: a key shared with others. Its administrator issues a
   replacement and removes the old public key from AO hosts. Then
-  `just secret-write secrets/ssh-key-ao.age force=1 < <new key file>`, deploy
+  `just secret set ssh-key-ao --force < <new key file>`, deploy
   the six hosts, `ssh-add -D; systemctl --user restart add-ssh-keys`.
   The key is at `~/.config/age/secrets/ssh-key-ao`; the old
   `~/.ssh/id_ed25519_ao` link is gone, so anything typed by hand needs the new path.
 - **`k8s/ao-dev.age`, `k8s/ao-prod.age`**: **Confirm** how they authenticate. If
   they carry a cluster admin token (Scaleway Kapsule:
   `scw k8s cluster reset-admin-token <cluster>`, then
-  `scw k8s kubeconfig get <cluster> | just secret-write secrets/k8s/ao-dev.age force=1`),
+  `scw k8s kubeconfig get <cluster> | just secret set k8s-ao-dev --force`),
   the reset cuts off everyone using that token: coordinate it.
 - **`grafana-mcp-env.age`**: a token on work's Grafana; whoever administers it
-  issues a new one and deletes the old. `just secret-edit`, deploy desktop, dev-ao, macbook, work.
+  issues a new one and deletes the old. `just secret edit`, deploy desktop, dev-ao, macbook, work.
 - The `URL_*` lines in `glance-env.age` are work hostnames: a disclosure to report, not roll.
 
 ### 6.6 Undeclared
@@ -789,7 +789,7 @@ No module reads these. Decide, then delete or declare.
 Trust roots
 
 - [x] New YubiKey hybrid identity and new backup key in `secrets/masters/`; backup private half in Bitwarden, tested once (2026-12-07)
-- [x] `just host-enrol` for every host; `just secret-rekey`; `just secret-status` shows nothing stale (2026-12-07)
+- [x] `just secret enrol` for every host; `just secret rekey`; `just secret list` shows nothing stale (2026-12-07)
 - [x] Switched: desktop, homelab, minilab, macbook, dev-ao (2026-12-07)
 - [ ] Switched: laptop, work, desktop-wsl, each from its Bitwarden note; note deleted afterwards
 - [ ] Every host rebooted once on the new scheme (minilab done)
@@ -872,4 +872,4 @@ Undeclared
 Afterwards
 
 - [ ] Old keys and tokens revoked at every issuer, not just replaced
-- [ ] `just secret-status` clean; `secrets/manifest.json` committed
+- [ ] `just secret check` passes; `secrets/manifest.json` committed

@@ -1,5 +1,5 @@
-# `age-secrets`: writes, rekeys and rotates the files under secrets/ and enrols
-# host identities; the justfile's secret-* and host-enrol recipes run it. The
+# `age-secrets`: writes, rekeys and rotates the repository's age files and enrols
+# host identities; `just secret <verb>` (modules/base/secrets/secret.just) runs it. The
 # output also carries the age and age-plugin-yubikey it uses, for the dev shell.
 {
   inputs,
@@ -25,7 +25,9 @@
     # manifest that modules/base/secrets/_lib.nix accepts there.
     env.AGE_SECRETS_FIXTURES = "${../../modules/base/secrets/_test}";
 
-    makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath tools)];
+    # PYTHONPATH wins over the module this wrapper was built with, and a dev shell entered
+    # before a change to this tool still exports the old build's.
+    makeWrapperArgs = ["--prefix" "PATH" ":" (lib.makeBinPath tools) "--unset" "PYTHONPATH"];
 
     meta = {
       inherit (project) description;

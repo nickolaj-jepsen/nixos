@@ -42,7 +42,7 @@ install)
     fi
 
     if [ ! -r "$identity" ]; then
-        log "no identity at $identity: enrol this host with 'just host-enrol', then 'just secret-rekey'"
+        log "no identity at $identity: enrol this host with 'just secret enrol', then 'just secret rekey'"
         exit 1
     fi
 

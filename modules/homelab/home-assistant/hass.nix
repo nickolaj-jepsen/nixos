@@ -60,7 +60,7 @@
     };
   in {
     config = lib.mkIf cfg.enable {
-      age.secrets.hassSecrets = {
+      age.secrets.hass-secrets = {
         file = ../../../secrets/hosts/homelab/hass.yaml.age;
         path = "${configDir}/secrets.yaml";
         owner = "hass";

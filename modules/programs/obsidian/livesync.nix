@@ -13,7 +13,9 @@
     vaultCfg = config.programs.obsidian.vaults;
     vaults = lib.attrNames vaultCfg;
 
-    passwordPath = config.age.secrets.obsidian-livesync-password.path;
+    # The homelab declares the same file under the same name: modules/homelab/obsidian-sync.nix.
+    passwordSecret = "obsidian-livesync-${hostname}";
+    passwordPath = config.age.secrets.${passwordSecret}.path;
     passphrasePath = config.age.secrets.obsidian-livesync-passphrase.path;
     serverUri = "https://obsidian.${config.fireproof.homelab.domain}";
 
@@ -85,12 +87,12 @@
   in {
     config = lib.mkIf config.fireproof.desktop.obsidian-livesync.enable {
       # Per-device CouchDB login; the homelab provisions the same file as this device's user.
-      age.secrets.obsidian-livesync-password = {
+      age.secrets.${passwordSecret} = {
         file = ../../../secrets/obsidian + "/${hostname}.age";
         generate = "{password}";
       };
       # LiveSync's end-to-end encryption passphrase, shared by every device; the server never sees it.
-      # No `generate`: `just secret-rotate` would change this file and no device's vault.
+      # No `generate`: `just secret rotate` would change this file and no device's vault.
       age.secrets.obsidian-livesync-passphrase.file = ../../../secrets/obsidian/passphrase.age;
 
       # After reloadSystemd so the first switch has age-secrets.service already decrypted.

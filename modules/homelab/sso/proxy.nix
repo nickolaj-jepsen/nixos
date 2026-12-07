@@ -10,7 +10,7 @@
     oathproxyDomain = "oauth2-proxy.${rootDomain}";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
-      age.secrets.oauth2-proxy = {
+      age.secrets.oauth2-proxy-keyfile = {
         file = ../../../secrets/hosts/homelab/oauth2-proxy-keyfile.age;
         owner = "oauth2-proxy";
         restartServices = ["oauth2-proxy"];
@@ -30,7 +30,7 @@
         redirectURL = "https://${oathproxyDomain}/oauth2/callback";
         validateURL = "https://${zitadelDomain}/oauth2/";
         oidcIssuerUrl = "https://${zitadelDomain}:443";
-        keyFile = config.age.secrets.oauth2-proxy.path;
+        keyFile = config.age.secrets.oauth2-proxy-keyfile.path;
         passBasicAuth = true;
         setXauthrequest = true;
         nginx.domain = oathproxyDomain;

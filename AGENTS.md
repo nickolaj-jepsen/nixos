@@ -14,8 +14,9 @@ just try <app>           # One app with the new home-manager config, sandboxed; 
 just switch [host]       # NEEDS EXPLICIT USER APPROVAL, same for `just boot`
 just fmt                 # ALWAYS run before finishing
 just check               # Full flake check (slow, use sparingly)
-just secret-write <path> # Secret from stdin; PATH to the .age file, not a bare name. No YubiKey
-just secret-rekey        # Needs the user's YubiKey, like secret-edit and decrypt
+just secret              # Every secret by name and its state; `just --list secret` for the verbs
+just secret set <name>   # Secret from stdin, by the name it is declared under. No YubiKey
+just secret rekey        # Needs the user's YubiKey, like `secret edit` and `secret show`
 ```
 
 ## Architecture in brief

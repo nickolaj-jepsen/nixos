@@ -17,7 +17,8 @@ seal() {
     local half=$1 name=$2 value=$3 recipient
     recipient=$(<"hosts/vmtest/$half.pub")
     printf '%s\n' "$value" | age -r "$recipient" -o "$name.age"
-    entries+=("\"$name.age\": {\"vmtest/$half\": \"$(printf '%s' "$recipient" | sha256sum | cut -c1-16)\"}")
+    # As pkgs/age-secrets writes it: the file's sha256, and the fingerprint of each reader.
+    entries+=("\"$(sha256sum "$name.age" | cut -c1-64)\": {\"name\": \"$name\", \"readers\": {\"vmtest/$half\": \"$(printf '%s' "$recipient" | sha256sum | cut -c1-16)\"}}")
 }
 
 seal system password "$(openssl passwd -6 -salt fixture test)"

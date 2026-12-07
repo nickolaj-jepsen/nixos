@@ -19,6 +19,7 @@ in {
     options.age = secrets.options {
       identity = "/etc/age/system.identity";
       dir = "/run/secrets";
+      recipient = secrets.recipientFile hostname "system";
       perSecret = secret: {
         owner = lib.mkOption {
           type = lib.types.str;

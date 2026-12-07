@@ -15,7 +15,7 @@
       }
       # The key nickolaj-jepsen/agents' CI signs its turbo remote cache with; that repo's .envrc
       # exports it from this file. Without it turbo counts every remote hit as a miss, silently.
-      # Left out until `just secret-edit secrets/turbo-signature-key.age` has made the file.
+      # Left out until `just secret edit turbo-signature-key` has made the file.
       (lib.mkIf (builtins.pathExists ../../secrets/turbo-signature-key.age) {
         age.secrets.turbo-signature-key = {
           file = ../../secrets/turbo-signature-key.age;

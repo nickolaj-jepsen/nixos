@@ -19,7 +19,7 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 
 # The age identities root and the user decrypt with, into $temp/etc/age.
-just host-enrol "$host" --into "$temp"
+just secret enrol "$host" --into "$temp"
 
 # The sshd host key, which modules/system/ssh.nix also copies to the user as their login key.
 user=$(just eval fireproof.username "$host" | tr -d '"')
@@ -29,11 +29,11 @@ cp "$temp/etc/ssh/ssh_host_ed25519_key.pub" "secrets/hosts/$host/id_ed25519.pub"
 git add -- "secrets/hosts/$host"
 
 # Encrypt the host's secrets to the identities it is about to receive.
-just secret-rekey
+just secret rekey
 
 nix --experimental-features 'nix-command flakes' run github:nix-community/nixos-anywhere -- \
     --flake ".#$host" \
-    --disk-encryption-keys /luks-password <(just decrypt secrets/luks-password.age) \
+    --disk-encryption-keys /luks-password <(just secret show luks-password) \
     --extra-files "$temp" \
     --target-host "$target"
 

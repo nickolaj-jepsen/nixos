@@ -5,8 +5,9 @@ set no-exit-message
 
 nixcmd := "nix --experimental-features 'nix-command flakes'"
 
-# pkgs/age-secrets, run from the flake so it uses the age the lock pins.
-secrets := nixcmd + " run .#age-secrets --"
+[doc('Secrets by name: `just secret` lists them, `just --list secret` the verbs (show, edit, set, rotate, rekey, check, enrol)')]
+[group('secret')]
+mod secret 'modules/base/secrets/secret.just'
 
 [default]
 [doc('List the recipes')]
@@ -180,7 +181,7 @@ why-depends package hostname=`just _this-host`:
     {{ nixcmd }} why-depends --all ".#$activation" ".#nixosConfigurations.{{ hostname }}.pkgs.{{ package }}"
 
 [arg('username', pattern='[a-z_][a-z0-9_-]*')]
-[doc('Create the host card for a new host; deploy-remote or host-enrol gives it keys')]
+[doc('Create the host card for a new host; deploy-remote or `secret enrol` gives it keys')]
 [group('install')]
 new-host hostname username:
     scripts/new-host.sh {{ hostname }} {{ username }}
@@ -197,46 +198,6 @@ deploy-remote hostname target:
 [group('install')]
 factor hostname=`just _this-host` target='':
     scripts/factor.sh {{ hostname }} '{{ target }}'
-
-[arg('file', pattern='[a-zA-Z0-9._/-]+')]
-[doc('Print a secret (PATH to the .age file); needs a master identity')]
-[group('secret')]
-decrypt file:
-    {{ secrets }} decrypt "{{ file }}"
-
-[arg('file', pattern='[a-zA-Z0-9._/-]+')]
-[doc('Edit a secret in $EDITOR (PATH to the .age file); needs a master identity')]
-[group('secret')]
-secret-edit file:
-    {{ secrets }} edit "{{ file }}"
-
-[arg('file', pattern='[a-zA-Z0-9._/-]+')]
-[doc('Write a secret from stdin (PATH to the .age file) for every host that declares it. Needs no master identity; refuses to overwrite unless force=1')]
-[group('secret')]
-secret-write file force="":
-    {{ secrets }} write {{ if force != "" { "--force" } else { "" } }} "{{ file }}"
-
-[arg('files', pattern='[a-zA-Z0-9._/-]+')]
-[doc('Give secrets that declare `generate` a new random value, or their first (PATHs to the .age files); needs no master identity')]
-[group('secret')]
-secret-rotate +files:
-    {{ secrets }} rotate {{ files }}
-
-[doc('Re-encrypt the secrets whose readers changed (host, identity or master); needs a master identity. Delete secrets/manifest.json first to redo them all')]
-[group('secret')]
-secret-rekey:
-    {{ secrets }} rekey
-
-[doc('List every secret, the hosts that read it and its state (ok, stale, missing); fails unless all are ok and every declaring host is enrolled')]
-[group('secret')]
-secret-status:
-    {{ secrets }} status
-
-[arg('hostname', pattern='[a-zA-Z0-9._-]+')]
-[doc('Give a host fresh age identities: on this machine, or over ssh when ARGS names user@host; --rotate replaces existing ones. Follow with secret-rekey')]
-[group('secret')]
-host-enrol hostname=`just _this-host` *ARGS:
-    {{ secrets }} enrol "{{ hostname }}" {{ ARGS }}
 
 [arg('input', pattern='[a-zA-Z0-9._-]*')]
 [doc("Update flake.lock; cache-gated inputs stay put until their build is cached")]
@@ -257,10 +218,11 @@ update-packages *names:
 fmt:
     {{ nixcmd }} fmt
 
-[doc('Run flake check to validate configuration')]
+[doc('Check the secrets, then run flake check to validate configuration')]
 [exit-message]
 [group('maintenance')]
 check:
+    just secret check
     {{ nixcmd }} flake check
 
 [arg('days', pattern='[0-9]+')]

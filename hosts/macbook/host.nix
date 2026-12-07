@@ -1,6 +1,6 @@
 # First deploy: `sudo ssh-keygen -A`; replace the dummy pub/age pair with the
 # real /etc/ssh/ssh_host_ed25519_key{,.pub} (encrypt as in scripts/new-host.sh);
-# `just secret-rekey`. Until darwin-rebuild is on PATH:
+# `just secret rekey`. Until darwin-rebuild is on PATH:
 # `nix run nix-darwin/nix-darwin-26.11#darwin-rebuild -- switch --flake .#macbook`.
 # Review homebrew.onActivation.cleanup first. Enable Remote Login with
 # `sudo systemsetup -setremotelogin on`; Nix only manages sshd's config.

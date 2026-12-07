@@ -2,7 +2,7 @@
 {config, ...}: let
   inherit (config.flake) trustedHosts;
   # A host's SSH public key in git. `just deploy-remote` writes it; a host that only went
-  # through `just host-enrol` has none until it is copied in by hand.
+  # through `just secret enrol` has none until it is copied in by hand.
   hostKey = host: let
     pub = ../../secrets/hosts + ("/" + host) + "/id_ed25519.pub";
   in

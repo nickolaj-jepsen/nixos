@@ -35,7 +35,7 @@ let
         sshKey.enable = cascade (config.fireproof.work.enable && config.fireproof.trusted) "Decrypt the shared AO SSH key and load it into ssh-agent";
       };
 
-      # Enabling a host needs `just secret-rekey` — the body is a secret.
+      # Enabling a host needs `just secret rekey` — the body is a secret.
       scripts.tunnel-home.enable = lib.mkEnableOption "tunnel-home, an sshuttle wrapper for reaching a remote network over SSH";
 
       desktop = {

@@ -34,6 +34,7 @@ in {
       # A link into the runtime directory: a path with nothing to expand, which ssh_config, JSON and
       # ExecStart can hold as it is, for plaintext that never touches the disk.
       dir = "${config.xdg.configHome}/age/secrets";
+      recipient = secrets.recipientFile config.fireproof.hostname "user";
     };
 
     config = lib.mkIf (cfg.secrets != {}) {

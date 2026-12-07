@@ -77,7 +77,7 @@
 
       # The Console's browser `sessionKey` cookie (sk-ant-sid…), the only auth its
       # credit balance endpoint takes. Expires about monthly or on Console logout;
-      # refresh with `just secret-write <file> force=1`.
+      # refresh with `just secret set anthropic-console-session --force`.
       age.secrets.anthropic-console-session = lib.mkIf fp.dev.pi.enable {
         file = ../../secrets/anthropic-console-session.age;
         mode = "0600";
