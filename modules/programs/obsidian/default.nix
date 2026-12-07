@@ -44,10 +44,7 @@
         # darwin installs the Homebrew cask (below); the nixpkgs build is Linux-only.
         package =
           if pkgs.stdenv.hostPlatform.isLinux
-          # Electron 44+ routes worker requests through webRequest with no frame; Obsidian's app:// filter
-          # (1.15.1) throws on frame.origin and never answers, hanging the metadata worker and every rename.
-          # Drop the pin once Obsidian handles a missing frame.
-          then pkgs.unstable.obsidian.override {electron = pkgs.unstable.electron_43;}
+          then pkgs.unstable.obsidian
           else null;
 
         defaultSettings = {
