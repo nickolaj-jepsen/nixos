@@ -52,7 +52,7 @@
         # Keys: password (MQTT), network_key (Zigbee, list of 16 ints), frontend_token.
         # Rotating network_key means re-pairing every device.
         "zigbee2mqtt-secret.yaml" = {
-          file = ../../../secrets/hosts/homelab/zigbee2mqtt-secret.yaml.age;
+          file = ./zigbee2mqtt-secret.yaml.age;
           description = "Zigbee2MQTT password, network_key and frontend_token";
           issuer = "in-house";
           roll = "auto";
@@ -62,14 +62,14 @@
           restartServices = ["zigbee2mqtt"];
         };
         mosquitto-zigbee2mqtt = {
-          file = ../../../secrets/hosts/homelab/mosquitto-zigbee2mqtt.age;
+          file = ./mosquitto-zigbee2mqtt.age;
           description = "MQTT broker password of user zigbee2mqtt";
           issuer = "in-house";
           roll = "auto";
           restartServices = ["mosquitto"];
         };
         mosquitto-ha = {
-          file = ../../../secrets/hosts/homelab/mosquitto-ha.age;
+          file = ./mosquitto-ha.age;
           description = "MQTT broker password of user homeassistant";
           issuer = "in-house";
           roll = "auto";

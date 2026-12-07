@@ -10,7 +10,7 @@
     ccfg = config.programs.claude-code;
     hmLib = config.lib;
     homeDir = config.home.homeDirectory;
-    phoenix = import ../_phoenix-client.nix {inherit config;};
+    phoenix = import ../phoenix-client/_client.nix {inherit config;};
     agentScope = import ../_agent-scope.nix {inherit pkgs lib;};
 
     # This machine's words for the `footer` mod's row: the profile badge and the plan's warnings,
@@ -410,7 +410,7 @@
             "- **Cloud provider(s)**: None configured"
             "- **Repository visibility**: github.com/nickolaj-jepsen/nixos (~/nixos) is PUBLIC; a push there is publishing, so only that repo's own work belongs in it and secrets or personal/work data never do"
             "- **Internal sharing / snippet hosting**: None configured; public paste/gist services are outside the trust boundary"
-            "- **Secrets management**: age. `*.age` files under ~/nixos/secrets are encrypted to the masters in secrets/masters (YubiKey-backed) and to each host's own identity (/etc/age/*.identity, ~/.config/age/identity), and decrypt at activation to /run/secrets and /run/user/<uid>/secrets. Changed only via `just secret set`/`secret edit`/`secret rotate`/`secret rekey`; decrypted contents are never printed, copied or committed. CI secrets: the repository secrets referenced in .github/workflows"
+            "- **Secrets management**: age. `*.age` files in ~/nixos, each beside the module that declares it, are encrypted to the masters in modules/base/secrets/masters (YubiKey-backed) and to each host's own identity (/etc/age/*.identity, ~/.config/age/identity), and decrypt at activation to /run/secrets and /run/user/<uid>/secrets. Changed only via `just secret set`/`secret edit`/`secret rotate`/`secret rekey`; decrypted contents are never printed, copied or committed. CI secrets: the repository secrets referenced in .github/workflows"
             "- **Default / protected branches**: `main` is the default and protected branch of ~/nixos (plus one ruleset); a nightly update bot opens an automerged PR against it"
             "- **CI/CD deploy targets**: None configured; hosts are activated by hand with `just switch`/`boot` (this machine) or `just deploy-remote` (another host), all of which change a live system"
             "- **Network posture**: ordinary internet access plus a Tailscale tailnet"
@@ -431,9 +431,9 @@
               else "- **Key internal services**: a homelab Grafana"
             )
             "- **Internal package registry**: an attic Nix binary cache on the homelab (attic.<HOMELAB_DOMAIN>)"
-            "- **Sensitive data locations & audiences**: ~/nixos/secrets/** (`*.age`), /run/secrets, /run/user/*/secrets, /etc/age, ~/.config/age, ~/.ssh, ~/.claude/.credentials.json, ~/.claude-work/.credentials.json, `.env` files; share only with audiences cleared at the [named+specifics] bar"
+            "- **Sensitive data locations & audiences**: ~/nixos/**/*.age, /run/secrets, /run/user/*/secrets, /etc/age, ~/.config/age, ~/.ssh, ~/.claude/.credentials.json, ~/.claude-work/.credentials.json, `.env` files; share only with audiences cleared at the [named+specifics] bar"
             "- **Data retention / declassification**: None configured"
-            "- **Sensitive remote targets**: any namespace, host, context or container whose name carries prod or production as a whole word or name segment; ~/nixos/secrets/k8s/ao-prod.age is encrypted material, not a live target"
+            "- **Sensitive remote targets**: any namespace, host, context or container whose name carries prod or production as a whole word or name segment; ~/nixos/modules/programs/k8s/k8s-ao-prod.age is encrypted material, not a live target"
             (
               if work
               then "- **Protected deployment namespaces / environments**: `ao-prod` (work Kubernetes); otherwise fall back to the Sensitive remote targets heuristic"

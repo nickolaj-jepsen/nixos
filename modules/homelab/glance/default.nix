@@ -36,7 +36,7 @@
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.glance-env = {
-        file = ../../../secrets/hosts/homelab/glance-env.age;
+        file = ./glance-env.age;
         description = "GITHUB_TOKEN, LINEAR_API_KEY, location and work URLs";
         issuer = "GitHub, Linear";
         roll = "manual";

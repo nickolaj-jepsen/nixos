@@ -71,7 +71,7 @@
     # instead of maintained as hand-written `imports = [ … ]` lists.
     import-tree.url = "github:vic/import-tree";
 
-    # Only for pkgs/age-secrets: age 1.4.0 and age-plugin-yubikey 0.6.0, which a hybrid
+    # Only for modules/base/secrets/_cli: age 1.4.0 and age-plugin-yubikey 0.6.0, which a hybrid
     # post-quantum YubiKey identity needs. Delete once nixos-unstable carries both.
     nixpkgs-age.url = "github:nixos/nixpkgs/498cf0643363357c9eeb59c5b3ebb6d73a3721c4";
 

@@ -54,7 +54,7 @@ in {
     pkgs,
     ...
   }: let
-    phoenix = import ../_phoenix-client.nix {inherit config;};
+    phoenix = import ../phoenix-client/_client.nix {inherit config;};
     agentScope = import ../_agent-scope.nix {inherit pkgs lib;};
     phoenixTelemetry = "${piPackages}/node_modules/@amaster.ai/pi-telemetry/dist/index.js";
     pi = pkgs.pi-coding-agent;
@@ -302,7 +302,7 @@ in {
 
       # Not at the default path: the dev shell of nickolaj-jepsen/agents falls back to this one.
       age.secrets.exa-api-key = {
-        file = ../../../secrets/exa-api-key.age;
+        file = ./exa-api-key.age;
         description = "Exa API key";
         issuer = "Exa";
         roll = "manual";
@@ -311,7 +311,7 @@ in {
       };
 
       age.secrets.anthropic-api-key = {
-        file = ../../../secrets/anthropic-api-key.age;
+        file = ./anthropic-api-key.age;
         description = "Anthropic API key";
         issuer = "Anthropic";
         roll = "manual";

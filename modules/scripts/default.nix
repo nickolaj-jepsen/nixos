@@ -112,7 +112,7 @@
         };
       };
     };
-    # The remote end needs SetEnv to reach it (sshd's AcceptEnv in modules/system/ssh.nix) and
+    # The remote end needs SetEnv to reach it (sshd's AcceptEnv in modules/system/ssh/default.nix) and
     # the forward to be there before it starts.
     programs.ssh.settings = lib.mkIf editorBridge (
       lib.genAttrs forwardHosts (host: {
@@ -123,7 +123,7 @@
 
     age.secrets = lib.optionalAttrs (config.fireproof.scripts.tunnel-home.enable && pkgs.stdenv.hostPlatform.isLinux) {
       tunnel-home = {
-        file = ../../secrets/tunnel-home.age;
+        file = ./tunnel-home.age;
         description = "Body of the tunnel-home script";
         issuer = "in-house";
         flags = ["disclosure"];

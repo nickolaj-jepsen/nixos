@@ -13,7 +13,7 @@
     vaultCfg = config.programs.obsidian.vaults;
     vaults = lib.attrNames vaultCfg;
 
-    # The homelab declares the same file under the same name: modules/homelab/obsidian-sync.nix.
+    # The homelab declares the same file under the same name: modules/homelab/obsidian-sync/default.nix.
     passwordSecret = "obsidian-livesync-${hostname}";
     passwordPath = config.age.secrets.${passwordSecret}.path;
     passphrasePath = config.age.secrets.obsidian-livesync-passphrase.path;
@@ -88,7 +88,8 @@
     config = lib.mkIf config.fireproof.desktop.obsidian-livesync.enable {
       # Per-device CouchDB login; the homelab provisions the same file as this device's user.
       age.secrets.${passwordSecret} = {
-        file = ../../../secrets/obsidian + "/${hostname}.age";
+        # The one path into another module: the server owns the list of devices.
+        file = ../../homelab/obsidian-sync/devices + "/${passwordSecret}.age";
         description = "LiveSync CouchDB password of ${hostname}";
         issuer = "in-house";
         roll = "auto";
@@ -97,7 +98,7 @@
       # LiveSync's end-to-end encryption passphrase, shared by every device; the server never sees it.
       # No `generate`: `just secret rotate` would change this file and no device's vault.
       age.secrets.obsidian-livesync-passphrase = {
-        file = ../../../secrets/obsidian/passphrase.age;
+        file = ./obsidian-livesync-passphrase.age;
         description = "LiveSync end-to-end encryption passphrase";
         issuer = "in-house (by hand)";
         roll = "manual";

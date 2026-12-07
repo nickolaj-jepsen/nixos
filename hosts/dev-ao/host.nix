@@ -40,7 +40,7 @@
       "scw.ao".ProxyJump = "none";
       "bastion.ao".HostName = "192.168.2.6";
     };
-    # secrets/hosts/dev-ao/id_ed25519.pub is the box's RSA key; don't plant it under an ed25519 name.
+    # keys/ssh.pub is the box's RSA key; don't plant it under an ed25519 name.
     home.file.".ssh/id_ed25519.pub".enable = false;
 
     programs.git.settings.user.email = lib.mkForce "nij@ao.dk";

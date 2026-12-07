@@ -1,13 +1,13 @@
 # What the system half (nixos.nix) and the user half (home-manager.nix) share.
 {lib}: rec {
-  # Who each .age file is encrypted to now, keyed by the file's sha256; pkgs/age-secrets writes it.
-  manifestFile = ../../../secrets/manifest.json;
+  # Who each .age file is encrypted to now, keyed by the file's sha256; _cli writes it.
+  manifestFile = ./manifest.json;
   # <name>.pub reads everything; <name>.identity is the YubiKey stub that decrypts with it.
-  mastersDir = ../../../secrets/masters;
+  mastersDir = ./masters;
   # The recipient of one half (system or user) of a host; `just secret enrol` writes it.
-  recipientFile = host: half: ../../../secrets/hosts + "/${host}/${half}.pub";
+  recipientFile = host: half: ../../../hosts + "/${host}/keys/age-${half}.pub";
 
-  # A path as pkgs/age-secrets names it: relative to the repository root.
+  # A path as _cli names it: relative to the repository root.
   relative = file: lib.removePrefix "./" (lib.path.removePrefix ../../.. file);
 
   # The age.* options of one half. `perSecret` adds what only the system half has.
@@ -118,13 +118,13 @@
   # The file _install.sh reads: one line per secret of `cfg`, the age options of one half.
   # Building it is also the check that `reader` (<host>/system or <host>/user) can decrypt
   # them all. age files do not say who can read them, so the answer comes from
-  # the manifest, which pkgs/age-secrets writes.
+  # the manifest, which _cli writes.
   #
   # A throw, not `assertions`: home-manager hands out no config at all while an assertion
   # fails, and secretsPlan must stay readable exactly then, to fix it.
   table = pkgs: reader: cfg: let
     pub = cfg.recipientFile;
-    # Same as fingerprint() in pkgs/age-secrets/age_secrets.py.
+    # Same as fingerprint() in _cli/age_secrets.py.
     fingerprint = builtins.substring 0 16 (builtins.hashString "sha256" (lib.trim (builtins.readFile pub)));
     manifest = lib.optionalAttrs (builtins.pathExists cfg.manifestFile) (lib.importJSON cfg.manifestFile);
 

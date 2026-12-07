@@ -41,13 +41,13 @@
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.bm-preview-env = {
-        file = ../../../secrets/hosts/homelab/bm-preview-env.age;
+        file = ./bm-preview-env.age;
         description = "bm-preview's PREVIEW_SECRET";
         issuer = "in-house";
         roll = "auto";
       };
       age.secrets.bm-preview-htpasswd = {
-        file = ../../../secrets/hosts/homelab/bm-preview-htpasswd.age;
+        file = ./bm-preview-htpasswd.age;
         description = "The customer's basic-auth line for bm-preview";
         issuer = "in-house";
         roll = "manual";

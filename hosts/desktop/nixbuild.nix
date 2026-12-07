@@ -1,5 +1,5 @@
 # aarch64-linux only: x86_64 stays local, and binfmt emulation is the fallback when nixbuild.net is unreachable.
-# The account must list this host's secrets/hosts/desktop/id_ed25519.pub.
+# The account must list this host's keys/ssh.pub.
 {
   nixos = {config, ...}: {
     nix = {

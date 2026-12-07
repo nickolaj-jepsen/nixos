@@ -12,7 +12,7 @@
       # No `generate`: zitadel's stored data is encrypted with this key, and a new one cannot read it.
       # No `restartServices` either: the value never changes, so they would only restart SSO on a rekey.
       age.secrets.zitadel-master = {
-        file = ../../../secrets/hosts/homelab/zitadel-master.age;
+        file = ./zitadel-master.age;
         description = "Zitadel master key";
         issuer = "in-house";
         roll = "manual";

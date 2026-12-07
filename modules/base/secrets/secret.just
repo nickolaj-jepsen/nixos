@@ -1,4 +1,4 @@
-# `just secret <verb>`: the recipes of pkgs/age-secrets. The justfile at the root loads this
+# `just secret <verb>`: the recipes of the tool in _cli/. The justfile at the root loads this
 # as a module, and a module has its own settings.
 #
 # A secret goes by its name, the attribute it is declared under (`just secret list`).

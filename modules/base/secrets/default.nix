@@ -1,12 +1,13 @@
-# Secrets are plain age files. Each secrets/**/*.age is encrypted to its readers:
+# Secrets are plain age files. Each sits beside the module that declares it, as
+# <name>.age, and is encrypted to its readers:
 #
-#   master/<name>   secrets/masters/<name>.pub        reads everything (YubiKey, backup key)
-#   <host>/system   secrets/hosts/<host>/system.pub   root on a NixOS host
-#   <host>/user     secrets/hosts/<host>/user.pub     home-manager on any host
+#   master/<name>   masters/<name>.pub                 reads everything (YubiKey, backup key)
+#   <host>/system   hosts/<host>/keys/age-system.pub   root on a NixOS host
+#   <host>/user     hosts/<host>/keys/age-user.pub     home-manager on any host
 #
-# A host reads a file because it declares it: `age.secrets.<name>.file = …` in a nixos
-# half for <host>/system, in a homeManager half for <host>/user. The private half of a
-# host's key never leaves the host; `just secret enrol` creates it.
+# A host reads a file because it declares it: `age.secrets.<name>.file = ./<name>.age` in
+# a nixos half for <host>/system, in a homeManager half for <host>/user. The private half
+# of a host's key never leaves the host; `just secret enrol` creates it.
 #
 # The attribute name is the secret's name everywhere: `just secret edit <name>`.
 #
@@ -14,8 +15,10 @@
 #   home-manager.nix   a user service decrypts into ~/.config/age/secrets at login, a link into the runtime dir
 #   _install.sh        the script both run
 #   _lib.nix           the options, and the build-time check that a host can read what it declares
-#   pkgs/age-secrets   the tool: encrypts each file to whoever secretsPlan (below) says declares it
+#   _cli/              the tool (`.#age-secrets`): encrypts each file to whoever secretsPlan (below) says declares it
 #   secret.just        `just secret <verb>`, its recipes
+#   manifest.json      who each file is encrypted to now, by the file's sha256; the tool writes it
+#   masters/           the masters' recipients, and the YubiKey's identity stub
 #   _test/             a VM through the whole of it: `nix build .#checks.x86_64-linux.age-secrets`
 {
   config,
@@ -39,15 +42,15 @@
   # Secrets no host decrypts: a script reads them with a master. Declared like a host's, see _lib.nix.
   tools = {
     luks-password = {
-      file = ../../../secrets/luks-password.age;
+      file = ./luks-password.age;
       description = "Disk passphrase scripts/deploy-remote.sh installs a host with";
       issuer = "in-house";
       roll = "scriptable";
     };
   };
 in {
-  # Everything pkgs/age-secrets knows of this repository: where the keys and the manifest
-  # are, and who declares what.
+  # Everything _cli knows of this repository: where the keys and the manifest are, and
+  # who declares what.
   flake.secretsPlan = {
     manifest = secrets.relative secrets.manifestFile;
     masters = secrets.relative secrets.mastersDir;
@@ -79,11 +82,15 @@ in {
     pkgs,
     system,
     ...
-  }:
-    lib.optionalAttrs (system == "x86_64-linux") {
-      checks.age-secrets = import ./_test {
+  }: {
+    # Here and not under pkgs/: no host installs it, and its tests read _test/.
+    packages.age-secrets = pkgs.callPackage ./_cli/package.nix {inherit inputs;};
+
+    checks = lib.optionalAttrs (system == "x86_64-linux") {
+      age-secrets = import ./_test {
         inherit pkgs inputs;
         inherit (config.flake) modules;
       };
     };
+  };
 }

@@ -68,7 +68,7 @@ in
           path = "/var/lib/probe/secret";
         };
       };
-      specialisation.rolled.configuration.age.secrets.owned.file = lib.mkForce ./owned-rolled.age;
+      specialisation.rolled.configuration.age.secrets.owned.file = lib.mkForce ./rolled/owned.age;
 
       systemd.services.probe = {
         wantedBy = ["multi-user.target"];

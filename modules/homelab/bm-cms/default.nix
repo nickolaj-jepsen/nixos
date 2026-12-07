@@ -14,7 +14,7 @@
       # No DEPLOY_HOOK_URL: CMS just warns, publish looks fine but never rebuilds.
       # DATABASE_PASSWORD must match DATABASE_URI's password (nix can't derive it).
       age.secrets.bm-cms-env = {
-        file = ../../../secrets/hosts/homelab/bm-cms-env.age;
+        file = ./bm-cms-env.age;
         description = "bm-cms DB password and URI, CMS secret";
         issuer = "in-house";
         roll = "auto";
@@ -22,7 +22,7 @@
         owner = "postgres";
       };
       age.secrets.ghcr-pull-token = {
-        file = ../../../secrets/hosts/homelab/ghcr-pull-token.age;
+        file = ./ghcr-pull-token.age;
         description = "GitHub token, package read";
         issuer = "GitHub";
         roll = "manual";

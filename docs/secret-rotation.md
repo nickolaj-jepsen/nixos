@@ -9,7 +9,7 @@ every guess is marked **Confirm**.
 
 ## 1. Why, and in what order
 
-Everything under `secrets/` has been public ciphertext, encrypted to
+Every `.age` file here has been public ciphertext, encrypted to
 pre-quantum recipients (YubiKey P-256, X25519, per-host Ed25519). Git history
 cannot be recalled from clones and archives. So after the migration every
 value that was ever committed is treated as disclosed-in-waiting, and two
@@ -32,7 +32,7 @@ under the old recipients.
   and dev-ao have switched. laptop, work and desktop-wsl were off: their
   identities wait in Bitwarden, one secure note each (`age identities: <host>`)
   with the steps to install them.
-- **Old roots, still present:** `secrets/masters/yubikey-legacy.identity`, the
+- **Old roots, still present:** `modules/base/secrets/masters/yubikey-legacy.identity`, the
   YubiKey's slot 1 it points at, and the old X25519 backup key in Bitwarden.
   They read nothing in the tree any more, only history.
 
@@ -71,11 +71,11 @@ conversations first, they have the longest lead time.
 
 ```mermaid
 flowchart TD
-  yk["YubiKey master<br/>secrets/masters/*.pub"]
+  yk["YubiKey master<br/>modules/base/secrets/masters/*.pub"]
   bk["Backup master<br/>private half in Bitwarden"]
   sysid["Host system identity<br/>/etc/age/system.identity"]
   usrid["Host user identity<br/>/etc/age/user.identity or ~/.config/age/identity"]
-  files["secrets/**/*.age<br/>secrets/manifest.json"]
+  files["NAME.age beside its module<br/>modules/base/modules/base/secrets/manifest.json"]
   sys["/run/secrets/NAME<br/>system services"]
   usr["~/.config/age/secrets/NAME<br/>home-manager programs"]
   issuer["Issuer<br/>service, console, or random"]
@@ -90,10 +90,10 @@ flowchart TD
 ```
 
 - A file is encrypted to every master plus each host identity that declares it
-  (`secrets/manifest.json` records who). Writing needs only public keys, so
+  (`modules/base/secrets/manifest.json` records who). Writing needs only public keys, so
   `secret set` and `secret rotate` work without the YubiKey. Reading or
   changing recipients needs a master.
-- **Rolling a master:** add the new `secrets/masters/<name>.pub`, run
+- **Rolling a master:** add the new `modules/base/secrets/masters/<name>.pub`, run
   `just secret rekey` while the old identity can still decrypt, then remove the
   old one and rekey again. Losing every master at once means re-entering every
   secret from its issuer; hosts keep decrypting what they already have.
@@ -105,7 +105,7 @@ flowchart TD
 - A rolled master or host identity does not retire old ciphertext. If a key is
   believed stolen (not merely old), every value it could read gets rolled too.
 - **The YubiKey master** is slot 4: the PIN once per plug-in, a touch every 15
-  seconds of use. `secrets/masters/yubikey.identity` is a stub (serial, slot, a
+  seconds of use. `modules/base/secrets/masters/yubikey.identity` is a stub (serial, slot, a
   digest of the public key) and is not secret. Slots 2 and 3 hold identities
   from February 2025 that nothing here uses (**Confirm** what they were for).
 - **A host that is off** can still be enrolled: `just secret enrol <host> --into <dir>`
@@ -119,7 +119,7 @@ Once every host has switched and come back from a reboot on the new scheme:
 
 1. Delete each `age identities: <host>` note from Bitwarden as soon as that
    host has switched.
-2. `git rm secrets/masters/yubikey-legacy.identity`.
+2. `git rm modules/base/secrets/masters/yubikey-legacy.identity`.
 3. Clear the YubiKey's slot 1. `age-plugin-yubikey` has no delete; YubiKey
    Manager does it, where retired slot 1 is PIV slot 82:
    `ykman piv certificates delete 82`, and `ykman piv keys delete 82` on
@@ -135,7 +135,7 @@ It removes the keys that read it the easy way.
 ```mermaid
 flowchart LR
   key["host key = user key<br/>/etc/ssh/ssh_host_ed25519_key<br/>~/.ssh/id_ed25519"]
-  pub["secrets/hosts/HOST/id_ed25519.pub"]
+  pub["hosts/HOST/keys/ssh.pub"]
   fleet["authorized_keys on every host<br/>fireproof.trusted"]
   gh["GitHub account keys"]
   nb["nixbuild.net account<br/>hosts/desktop/nixbuild.nix"]
@@ -147,15 +147,15 @@ flowchart LR
   key --> kh
 ```
 
-- `modules/system/ssh.nix` builds every host's `authorized_keys` from
-  `secrets/backup-key.pub`, the phone's key, and `id_ed25519.pub` of each host
+- `modules/system/ssh/default.nix` builds every host's `authorized_keys` from
+  `keys/backup.pub` beside it, the phone's key, and `hosts/<host>/keys/ssh.pub` of each host
   whose card sets `fireproof.trusted`. Changing one host's `.pub` therefore
   needs a switch on **every** host before the new key works everywhere.
 - The same key material is the sshd host key, so clients hold it in
   `known_hosts` (nothing in the repo pins it except nixbuild's own key).
-- The break-glass key (`secrets/backup-key.pub`), the phone key and
-  `secrets/herdr-mobile.pub` never had a private half in git. No roll needed for this event.
-- The AO key (`secrets/ssh-key-ao.age`) is a separate, work-owned key loaded
+- The break-glass key (`modules/system/ssh/keys/backup.pub`), the phone key and
+  `herdr-mobile.pub` beside it never had a private half in git. No roll needed for this event.
+- The AO key (`ssh-key-ao.age`) is a separate, work-owned key loaded
   beside this one; it rolls on its owner's schedule (5.5).
 
 ### Homelab service chains
@@ -172,9 +172,9 @@ flowchart TD
   mh["mosquitto-ha"] <-->|"same value"| ha["Home Assistant MQTT integration<br/>.storage, set in the UI"]
 
   ca["couchdb-admin"] --> prov["couchdb-obsidian-provision"]
-  dev["obsidian/DEVICE.age"] --> prov
+  dev["obsidian-livesync-DEVICE.age"] --> prov
   dev --> seed["device: plugin data.json<br/>seeded once"]
-  pp["obsidian/passphrase.age"] --> seed
+  pp["obsidian-livesync-passphrase.age"] --> seed
 
   at["atticd-env<br/>token signing secret"] --> tok["issued tokens"]
   tok --> ci["GitHub Actions ATTIC_TOKEN"]
@@ -195,8 +195,8 @@ flowchart TD
 - **MQTT.** Each mosquitto user's password exists twice: in the mosquitto file
   and at its client. For Zigbee2MQTT both halves are in this repo; for Home
   Assistant the client half lives in HA's `.storage`.
-- **Obsidian.** The homelab enumerates `secrets/obsidian/*.age` (all but
-  `passphrase`) and makes one CouchDB user per file. A device reads the same
+- **Obsidian.** The homelab enumerates `modules/homelab/obsidian-sync/devices/*.age`
+  and makes one CouchDB user per file. A device reads the same
   file home-manager-side and seeds the plugin's `data.json` once. The E2EE
   passphrase never reaches the server.
 - **Attic.** `atticd-env` signs access tokens; the cache's NAR signing key is a
@@ -209,7 +209,7 @@ flowchart TD
 - **Login password.** `users.mutableUsers` is not disabled anywhere, so
   `hashedPasswordFile` only seeds a newly created account. Existing hosts keep
   whatever `passwd` last set.
-- **LUKS.** `secrets/luks-password.age` is fed to disko at install by
+- **LUKS.** `luks-password.age` is fed to disko at install by
   `scripts/deploy-remote.sh`. Installed hosts hold the passphrase in their own
   LUKS header.
 
@@ -245,7 +245,7 @@ just secret list
 
 - Keep the old file's shape. Variable names: `just secret show <name> | cut -d= -f1`.
   Trailing newline: `just secret show <name> | tail -c1 | od -An -c`.
-- Commit the `.age` file together with `secrets/manifest.json`.
+- Commit the `.age` file together with `modules/base/secrets/manifest.json`.
 - **Deploy** means: you run `just switch <host>` on the host, or
   `just switch <host> user@target` for a NixOS host. Switching is always your call.
   macbook and dev-ao switch only on the machine itself, from its own checkout;
@@ -279,11 +279,11 @@ to deploy for a secret are its HOSTS column. Its ROLL column is the best case:
 Every host's key was committed (encrypted) as `secrets/hosts/<host>/id_ed25519.age`.
 Roll both uses of it, one host at a time. Precondition: the host has switched to
 the age-native configuration and `~/.ssh/id_ed25519` is a real file
-(`test ! -L ~/.ssh/id_ed25519`); before that, `modules/system/ssh.nix` still
+(`test ! -L ~/.ssh/id_ed25519`); before that, `modules/system/ssh/default.nix` still
 copies the host key into place. On 2026-12-07 that holds on desktop, homelab,
 minilab and macbook; laptop, work and desktop-wsl have yet to switch.
 
-Key type: `ed25519` below matches the file name `modules/system/ssh.nix`
+Key type: `ed25519` below matches the file name `modules/system/ssh/default.nix`
 hard-codes and what GitHub and nixbuild.net accept. Moving the fleet to another
 type is a separate change.
 
@@ -291,7 +291,7 @@ type is a separate change.
 
 ```bash
 ssh-keygen -t ed25519 -N '' -C "$USER@H" -f ~/.ssh/id_ed25519.next
-cp ~/.ssh/id_ed25519.next.pub ~/nixos/secrets/hosts/H/id_ed25519.pub   # or into the checkout you deploy from; commit it
+cp ~/.ssh/id_ed25519.next.pub ~/nixos/hosts/H/keys/ssh.pub   # or into the checkout you deploy from; commit it
 gh ssh-key add ~/.ssh/id_ed25519.next.pub --title "H $(date +%F)"       # old key still authenticates gh
 ```
 
@@ -322,11 +322,11 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub    # fingerprint to compare on 
 ```
 
 On every client: `ssh-keygen -R <name or address>` for each name `H` is reached
-by (the `programs.ssh` aliases in `modules/system/ssh.nix`), then reconnect and
+by (the `programs.ssh` aliases in `modules/system/ssh/default.nix`), then reconnect and
 compare the fingerprint. macOS: Remote Login regenerates a missing key on the
 next connection.
 
-**dev-ao** uses the box's own `~/.ssh/id_rsa`; `secrets/hosts/dev-ao/id_ed25519.pub`
+**dev-ao** uses the box's own `~/.ssh/id_rsa`; `hosts/dev-ao/keys/ssh.pub`
 is that RSA key. **Confirm:** what `secrets/hosts/dev-ao/id_ed25519.age` held. If
 it was that private key, roll it the same way and tell the box's owner.
 
@@ -610,12 +610,12 @@ string (restart `zigbee2mqtt`, re-enter it in the browser). `network_key`
 means re-pairing every device, and the module notes an older plaintext key is
 already in git history; exploiting it needs radio range. A decision, not a routine roll.
 
-**`hass.yaml.age`** holds the home's coordinates. A disclosure; nothing to
+**`hass-secrets.age`** holds the home's coordinates. A disclosure; nothing to
 revoke. **Confirm** it holds no credential.
 
 ### 5.3 Obsidian LiveSync
 
-**Device passwords** (`secrets/obsidian/<device>.age`)
+**Device passwords** (`obsidian-livesync-<device>.age`)
 
 ```bash
 just secret rotate obsidian-livesync-<device>
@@ -628,11 +628,11 @@ just secret rotate obsidian-livesync-<device>
    Or change the password in the plugin's settings.
 4. Phone: `just secret show obsidian-livesync-phone`, enter it in the plugin.
 
-The device cannot sync between steps 1 and 3. `minilab.age` has no device-side
+The device cannot sync between steps 1 and 3. `obsidian-livesync-minilab.age` has no device-side
 reader (minilab has no desktop): **Confirm** it is still wanted; otherwise
 delete the file and its `_users` document.
 
-**`obsidian/passphrase.age`** encrypts vault content end to end. Rolling it
+**`obsidian-livesync-passphrase.age`** encrypts vault content end to end. Rolling it
 means re-encrypting the remote: set the new passphrase on one device and
 rebuild the remote from it, then have every other device (and the phone) fetch
 from the remote with the new passphrase; finally store it with
@@ -685,7 +685,7 @@ Both keys are valid in between. All manual: none of these is known to offer key 
 These sat in a public repo as ciphertext; their owner decides how they are
 rolled and may need to be told.
 
-- **`scaleway/config.age`**: one IAM API key shared by both profiles, with
+- **`scw-config.age`**: one IAM API key shared by both profiles, with
   production write access. If your IAM user may manage its own keys:
 
   ```bash
@@ -703,7 +703,7 @@ rolled and may need to be told.
   the six hosts, `ssh-add -D; systemctl --user restart add-ssh-keys`.
   The key is at `~/.config/age/secrets/ssh-key-ao`; the old
   `~/.ssh/id_ed25519_ao` link is gone, so anything typed by hand needs the new path.
-- **`k8s/ao-dev.age`, `k8s/ao-prod.age`**: **Confirm** how they authenticate. If
+- **`k8s-ao-dev.age`, `k8s-ao-prod.age`**: **Confirm** how they authenticate. If
   they carry a cluster admin token (Scaleway Kapsule:
   `scw k8s cluster reset-admin-token <cluster>`, then
   `scw k8s kubeconfig get <cluster> | just secret set k8s-ao-dev --force`),
@@ -726,7 +726,7 @@ commit before the removal and run `just decrypt <path>` there.
 
 Trust roots
 
-- [x] New YubiKey hybrid identity and new backup key in `secrets/masters/`; backup private half in Bitwarden, tested once (2026-12-07)
+- [x] New YubiKey hybrid identity and new backup key in `modules/base/secrets/masters/`; backup private half in Bitwarden, tested once (2026-12-07)
 - [x] `just secret enrol` for every host; `just secret rekey`; `just secret list` shows nothing stale (2026-12-07)
 - [x] Switched: desktop, homelab, minilab, macbook, dev-ao (2026-12-07)
 - [ ] Switched: laptop, work, desktop-wsl, each from its Bitwarden note; note deleted afterwards
@@ -743,9 +743,9 @@ SSH (section 4)
 
 Infrastructure access
 
-- [ ] `scaleway/config.age`
+- [ ] `scw-config.age`
 - [ ] `ssh-key-ao.age` (owner contacted)
-- [ ] `k8s/ao-dev.age`, `k8s/ao-prod.age` (owner contacted)
+- [ ] `k8s-ao-dev.age`, `k8s-ao-prod.age` (owner contacted)
 - [ ] `grafana-mcp-env.age` (owner contacted)
 - [ ] `atticd-env.age`; CI token and local logins re-issued
 - [ ] `oauth2-proxy-keyfile.age`: client secret and cookie secret
@@ -760,7 +760,7 @@ Infrastructure access
 Internet-facing services
 
 - [ ] `couchdb-admin.age`
-- [ ] `obsidian/desktop.age`, `laptop.age`, `macbook.age`, `work.age`, `phone.age`; `minilab.age` kept or removed
+- [ ] `obsidian-livesync-<device>.age` for desktop, laptop, macbook, work and phone; minilab's kept or removed
 - [ ] `phoenix-env.age`, then `phoenix-client-key.age`
 - [ ] `sonarr-api-key.age`, `radarr-api-key.age`; dependent apps updated
 - [ ] `bm-preview-htpasswd.age`; customer informed
@@ -796,12 +796,12 @@ Decisions, not routine rolls
 
 - [ ] `zitadel-master.age`: keep or rebuild
 - [ ] `zigbee2mqtt-secret.yaml.age` `network_key`: keep or re-pair
-- [ ] `obsidian/passphrase.age`: rebuild the remote or keep
+- [ ] `obsidian-livesync-passphrase.age`: rebuild the remote or keep
 - [ ] restic repository: new repository or keep (with the backup redesign)
 
 Disclosures to note, nothing to roll
 
-- [ ] `hosts-private.age`, `tunnel-home.age`, `hass.yaml.age`, the location and `URL_*` lines of `glance-env.age`
+- [ ] `hosts-private.age`, `tunnel-home.age`, `hass-secrets.age`, the location and `URL_*` lines of `glance-env.age`
 
 Removed from the tree
 
@@ -810,4 +810,4 @@ Removed from the tree
 Afterwards
 
 - [ ] Old keys and tokens revoked at every issuer, not just replaced
-- [ ] `just secret check` passes; `secrets/manifest.json` committed
+- [ ] `just secret check` passes; `modules/base/secrets/manifest.json` committed

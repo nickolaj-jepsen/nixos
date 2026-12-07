@@ -21,12 +21,12 @@ trap 'rm -rf "$temp"' EXIT
 # The age identities root and the user decrypt with, into $temp/etc/age.
 just secret enrol "$host" --into "$temp"
 
-# The sshd host key, which modules/system/ssh.nix also copies to the user as their login key.
+# The sshd host key, which modules/system/ssh/default.nix also copies to the user as their login key.
 user=$(just eval fireproof.username "$host" | tr -d '"')
 install -d -m755 "$temp/etc/ssh"
 ssh-keygen -q -t ed25519 -N "" -C "$user@$host" -f "$temp/etc/ssh/ssh_host_ed25519_key"
-cp "$temp/etc/ssh/ssh_host_ed25519_key.pub" "secrets/hosts/$host/id_ed25519.pub"
-git add -- "secrets/hosts/$host"
+cp "$temp/etc/ssh/ssh_host_ed25519_key.pub" "hosts/$host/keys/ssh.pub"
+git add -- "hosts/$host/keys"
 
 # Encrypt the host's secrets to the identities it is about to receive.
 just secret rekey
@@ -37,4 +37,4 @@ nix --experimental-features 'nix-command flakes' run github:nix-community/nixos-
     --extra-files "$temp" \
     --target-host "$target"
 
-echo "Installed. Commit secrets/; a trusted host's new SSH key reaches the others at their next switch."
+echo "Installed. Commit hosts/$host/keys and what the rekey staged; a trusted host's new SSH key reaches the others at their next switch."

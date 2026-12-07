@@ -29,10 +29,11 @@ just deploy-remote <hostname> root@<ip>   # nixos-anywhere: makes its keys, reke
 
 ## Secrets
 
-`secrets/**/*.age` are age files encrypted to the masters in `secrets/masters/`
-and to each host that declares them; private keys never enter git. How it works
-is at the top of `modules/base/secrets/default.nix`; rolling them is in
-[docs/secret-rotation.md](docs/secret-rotation.md).
+A secret is an age file beside the module that declares it (`age.secrets.foo.file
+= ./foo.age`), encrypted to the masters and to each host that declares it;
+private keys never enter git. Everything else about secrets is one directory,
+`modules/base/secrets/`, and how it works is at the top of its `default.nix`.
+Rolling them is in [docs/secret-rotation.md](docs/secret-rotation.md).
 
 ```bash
 just secret                                       # every secret by name, its state and who reads it

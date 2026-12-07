@@ -61,7 +61,7 @@
   in {
     config = lib.mkIf cfg.enable {
       age.secrets.hass-secrets = {
-        file = ../../../secrets/hosts/homelab/hass.yaml.age;
+        file = ./hass-secrets.age;
         description = "Home Assistant secrets.yaml: latitude, longitude, elevation";
         issuer = "in-house";
         flags = ["disclosure"];

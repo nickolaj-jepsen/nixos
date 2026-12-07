@@ -16,7 +16,7 @@
         nix-output-monitor # Pretty `nix build` output for `just build`
         nurl # Generate Nix fetcher calls from URLs
 
-        config.packages.age-secrets # `just secret-*` runs it; also puts age and age-plugin-yubikey on PATH
+        config.packages.age-secrets # `just secret <verb>` runs it; also puts age and age-plugin-yubikey on PATH
 
         just
         python3 # `just update` / `just update-packages` scripts (stdlib only)
