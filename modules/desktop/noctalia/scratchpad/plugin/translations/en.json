@@ -1,0 +1,8 @@
+{
+  "settings.scratchpad.label": "Scratchpad",
+  "settings.scratchpad.description": "The umbriel scratchpad this button toggles, by name.",
+  "settings.glyph.label": "Glyph",
+  "settings.glyph.description": "The button's icon.",
+  "settings.label.label": "Tooltip",
+  "settings.label.description": "Shown on hover; the scratchpad's name when empty."
+}

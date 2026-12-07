@@ -1,0 +1,38 @@
+# One bar button for one umbriel scratchpad: a click toggles it, and the glyph takes the
+# accent while the scratchpad is open. Add an instance per scratchpad.
+
+id = "fireproof/scratchpad"
+name = "Scratchpad"
+version = "1.0.0"
+# noctalia.compositor.subscribe is level 54.
+plugin_api = 54
+author = "fireproof"
+license = "MIT"
+icon = "app-window"
+description = "A button that toggles an umbriel scratchpad, lit while it is open."
+dependencies = ["umbriel"]
+
+[[widget]]
+id = "button"
+entry = "button.luau"
+
+  [[widget.setting]]
+  key = "scratchpad"
+  type = "string"
+  label_key = "settings.scratchpad.label"
+  description_key = "settings.scratchpad.description"
+  default = ""
+
+  [[widget.setting]]
+  key = "glyph"
+  type = "glyph"
+  label_key = "settings.glyph.label"
+  description_key = "settings.glyph.description"
+  default = "app-window"
+
+  [[widget.setting]]
+  key = "label"
+  type = "string"
+  label_key = "settings.label.label"
+  description_key = "settings.label.description"
+  default = ""
