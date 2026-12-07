@@ -100,6 +100,12 @@
             then "cmd-shift-j"
             else "ctrl-shift-j"
           }" = "nested-spaces.next-needs";
+          # Answer that agent's question from where you are.
+          "${
+            if isDarwin
+            then "cmd-shift-a"
+            else "ctrl-shift-a"
+          }" = "nested-spaces.answer";
         }
         // lib.optionalAttrs isDarwin {
           "cmd-m" = "window.minimize";
