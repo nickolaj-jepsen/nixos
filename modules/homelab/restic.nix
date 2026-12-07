@@ -11,8 +11,19 @@
       ];
 
       # No `generate`: the repository is encrypted with this value, and a new one cannot open it.
-      age.secrets.restic-password.file = ../../secrets/hosts/homelab/restic-password.age;
-      age.secrets.restic-env.file = ../../secrets/hosts/homelab/restic-env.age;
+      age.secrets.restic-password = {
+        file = ../../secrets/hosts/homelab/restic-password.age;
+        description = "restic repository password";
+        issuer = "in-house";
+        roll = "scriptable";
+        flags = ["stateful"];
+      };
+      age.secrets.restic-env = {
+        file = ../../secrets/hosts/homelab/restic-env.age;
+        description = "Backblaze B2 application key";
+        issuer = "Backblaze";
+        roll = "scriptable";
+      };
 
       services.restic.backups.homelab = {
         repository = "b2:fireproof-backup";

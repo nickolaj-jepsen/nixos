@@ -28,14 +28,22 @@
   # What the plan says of one secret; every path in the plan is relative to the repository root.
   entry = name: secret: {
     inherit name;
+    inherit (secret) description;
     file = secrets.relative secret.file;
     generate = secret.generate or null;
+    issuer = secret.issuer or null;
+    roll = secret.roll or null;
+    flags = secret.flags or [];
   };
 
-  # Secrets no host decrypts: a script reads them with a master.
+  # Secrets no host decrypts: a script reads them with a master. Declared like a host's, see _lib.nix.
   tools = {
-    # scripts/deploy-remote.sh hands it to nixos-anywhere as the disk passphrase.
-    luks-password.file = ../../../secrets/luks-password.age;
+    luks-password = {
+      file = ../../../secrets/luks-password.age;
+      description = "Disk passphrase scripts/deploy-remote.sh installs a host with";
+      issuer = "in-house";
+      roll = "scriptable";
+    };
   };
 in {
   # Everything pkgs/age-secrets knows of this repository: where the keys and the manifest

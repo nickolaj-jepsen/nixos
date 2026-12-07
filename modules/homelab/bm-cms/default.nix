@@ -15,9 +15,18 @@
       # DATABASE_PASSWORD must match DATABASE_URI's password (nix can't derive it).
       age.secrets.bm-cms-env = {
         file = ../../../secrets/hosts/homelab/bm-cms-env.age;
+        description = "bm-cms DB password and URI, CMS secret";
+        issuer = "in-house";
+        roll = "auto";
+        flags = ["stateful"];
         owner = "postgres";
       };
-      age.secrets.ghcr-pull-token.file = ../../../secrets/hosts/homelab/ghcr-pull-token.age;
+      age.secrets.ghcr-pull-token = {
+        file = ../../../secrets/hosts/homelab/ghcr-pull-token.age;
+        description = "GitHub token, package read";
+        issuer = "GitHub";
+        roll = "manual";
+      };
 
       virtualisation.docker.enableOnBoot = true;
 

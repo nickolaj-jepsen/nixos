@@ -19,6 +19,9 @@
       (lib.mkIf (builtins.pathExists ../../secrets/turbo-signature-key.age) {
         age.secrets.turbo-signature-key = {
           file = ../../secrets/turbo-signature-key.age;
+          description = "Turbo remote-cache signing key";
+          issuer = "in-house, shared with the agents repo's CI";
+          roll = "auto";
           path = "${config.xdg.configHome}/turborepo/signature-key";
           mode = "0600";
         };

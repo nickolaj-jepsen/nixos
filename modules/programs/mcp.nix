@@ -22,6 +22,9 @@
       (lib.mkIf config.fireproof.dev.mcp.homelab.enable {
         age.secrets.grafana-homelab-env = {
           file = ../../secrets/grafana-homelab-env.age;
+          description = "Homelab Grafana URL and service-account token";
+          issuer = "Grafana Cloud";
+          roll = "scriptable";
           mode = "0600";
         };
 
@@ -33,6 +36,9 @@
       (lib.mkIf (config.fireproof.work.enable && config.fireproof.claude-code.work.enable) {
         age.secrets.grafana-mcp-env = {
           file = ../../secrets/grafana-mcp-env.age;
+          description = "Work Grafana URL and token";
+          issuer = "work Grafana";
+          flags = ["shared"];
           mode = "0600";
         };
 

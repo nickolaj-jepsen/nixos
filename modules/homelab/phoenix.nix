@@ -20,6 +20,10 @@
       # makes stored provider credentials unreadable. Backups contain trace content.
       age.secrets.phoenix-env = {
         file = ../../secrets/hosts/homelab/phoenix-env.age;
+        description = "PHOENIX_SECRET and the initial admin password";
+        issuer = "in-house";
+        roll = "auto";
+        flags = ["stateful"];
         restartServices = ["docker-phoenix"];
       };
       virtualisation.docker.enableOnBoot = true;

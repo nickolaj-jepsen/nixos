@@ -22,9 +22,9 @@ def recipient(reader):
     return f"age1pq1{reader.replace('/', '')}"
 
 
-def secret(file, generate=None):
+def secret(file, generate=None, description="A token"):
     """A declaration as the plan lists it: the name is the file's, as the attribute's would be."""
-    return {"name": Path(file).stem, "file": file, "generate": generate}
+    return {"name": Path(file).stem, "file": file, "generate": generate, "description": description, "issuer": None, "roll": "manual", "flags": ["shared"]}
 
 
 def digest(content=CIPHERTEXT):
@@ -258,8 +258,24 @@ def test_check_passes_when_every_file_is_ok_and_every_reader_enrolled(make_repo,
     plan = {"box": {"user": [secret("token.age")]}}
     repo = make_repo(plan, enrolled=["box/user"], files=["token.age"], manifest={digest(): recorded("box/user")})
     cmd_check(repo, argparse.Namespace())
+    assert capsys.readouterr().out == ""
+
+
+def test_list_is_the_catalogue(make_repo, capsys):
+    plan = {"box": {"user": [secret("token.age")]}}
+    repo = make_repo(plan, enrolled=["box/user"], files=["token.age", "stray.age"], manifest={digest(): recorded("box/user")})
     cmd_list(repo, argparse.Namespace())
-    assert capsys.readouterr().out.split() == ["ok", "token", "box"]
+    assert capsys.readouterr().out.splitlines() == [
+        "STATE       NAME       WHAT     ISSUER  ROLL            HOSTS",
+        "undeclared  stray.age  -        -       -               the masters only",
+        "ok          token      A token  -       manual, shared  box",
+    ]
+
+
+def test_declared_refuses_two_descriptions_for_one_file(make_repo):
+    repo = make_repo({"box": {"user": [secret("token.age")]}, "pad": {"user": [secret("token.age", description="Another")]}})
+    with pytest.raises(Fail, match="different `description`"):
+        _ = repo.declared
 
 
 def test_save_keeps_the_entries_of_the_files_that_exist_and_names_them(make_repo, monkeypatch):

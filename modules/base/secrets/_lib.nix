@@ -62,6 +62,35 @@
               type = lib.types.str;
               default = "0400";
             };
+            # What `just secret list` prints: the catalogue of every secret is these four.
+            description = lib.mkOption {
+              type = lib.types.str;
+              example = "Backblaze B2 application key";
+              description = "What the secret is. Required: nothing is declared without saying what it holds.";
+            };
+            issuer = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "Backblaze";
+              description = "Who mints a new value: a service, a person, or in-house. null where nobody has found out.";
+            };
+            roll = lib.mkOption {
+              type = lib.types.nullOr (lib.types.enum ["auto" "scriptable" "manual"]);
+              default = null;
+              description = ''
+                The least work a new value takes. auto: a random value this repo invents (`generate` makes
+                `just secret rotate` do it). scriptable: the issuer has a CLI or API that mints and revokes.
+                manual: a web console, or another person.
+              '';
+            };
+            flags = lib.mkOption {
+              type = lib.types.listOf (lib.types.enum ["stateful" "shared" "disclosure"]);
+              default = [];
+              description = ''
+                stateful: a new value changes or strands stored data. shared: rolling it needs someone else.
+                disclosure: not a credential, so a new value cannot undo a leak.
+              '';
+            };
             generate = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
@@ -128,8 +157,10 @@
         (secret.group or "-")
       ];
   in
+    # The seq makes a declaration without a description fail the build, not only `just secret list`.
     lib.throwIf (problem != null) "age secrets: ${problem}"
-    (pkgs.writeText "age-secrets" (lib.concatLines (lib.mapAttrsToList line cfg.secrets)));
+    (builtins.deepSeq (lib.mapAttrsToList (_: secret: secret.description) cfg.secrets)
+      (pkgs.writeText "age-secrets" (lib.concatLines (lib.mapAttrsToList line cfg.secrets))));
 
   # `run "install"`, `run "chown"`: the _install.sh command line for one half. Bind
   # `run pkgs reader cfg` once and call that: the table is then built once.

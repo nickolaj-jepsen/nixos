@@ -9,6 +9,9 @@
       age.secrets.hosts-private = {
         # Contains IP addresses that i have no business sharing
         file = ../../secrets/hosts-private.age;
+        description = "/etc/hosts block of private addresses";
+        issuer = "in-house";
+        flags = ["disclosure"];
       };
 
       # Inject the private hosts file, because setting networking.hostFiles doesn't work.

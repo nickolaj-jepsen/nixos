@@ -14,6 +14,7 @@
 
       age.secrets.navidrome-env = {
         file = ../../secrets/hosts/homelab/navidrome-env.age;
+        description = "Navidrome environment";
         restartServices = ["navidrome"];
       };
 

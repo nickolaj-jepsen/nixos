@@ -23,6 +23,9 @@
 
       age.secrets.spotify-player = {
         file = ../../secrets/spotify-player.age;
+        description = "Cached Spotify credentials";
+        issuer = "Spotify";
+        roll = "manual";
         path = "${config.home.homeDirectory}/.cache/spotify-player/credentials.json";
         mode = "0600";
       };

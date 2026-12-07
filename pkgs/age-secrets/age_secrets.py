@@ -131,7 +131,10 @@ class Repo:
 
     @functools.cached_property
     def declared(self):
-        """{file: {"name": ..., "readers": {"<host>/<half>", ...}, "generate": template or None}} for every declared file."""
+        """{file: {"name": ..., "readers": {"<host>/<half>", ...}, "generate": template or None, "description": ..., ...}}
+
+        Every declared file, with what its declarations say of it: they must all say the same.
+        """
         found = {}
         declarations = [("a script", secret) for secret in self.plan["tools"]]
         declarations += [(reader, secret) for reader, facts in self.readers.items() for secret in facts["secrets"]]
@@ -330,10 +333,15 @@ def cmd_rekey(repo, _args):
 
 
 def cmd_list(repo, _args):
-    states = repo.states()
-    width = max((len(repo.label(file)) for file in states), default=0)
-    for file, state in states.items():
-        print(f"{state:<10} {repo.label(file):<{width}}  {hosts_of(repo.declared.get(file, {}).get('readers', ()))}")
+    """The catalogue: what each declaration says of its secret, and the state of its file."""
+    rows = [("STATE", "NAME", "WHAT", "ISSUER", "ROLL", "HOSTS")]
+    for file, state in repo.states().items():
+        facts = repo.declared.get(file, {})
+        roll = ", ".join(filter(None, [facts.get("roll"), *facts.get("flags", ())]))
+        rows.append((state, repo.label(file), facts.get("description") or "-", facts.get("issuer") or "-", roll or "-", hosts_of(facts.get("readers", ()))))
+    widths = [max(map(len, column)) for column in zip(*rows)]
+    for row in rows:
+        print("  ".join(f"{cell:<{width}}" for cell, width in zip(row, widths)).rstrip())
     if unenrolled := repo.unenrolled():
         print(f"\nnot enrolled: {', '.join(unenrolled)}")
 
@@ -409,7 +417,7 @@ def main():
     parser.add_argument("--root", help="the repository; the nearest flake.nix from here upwards when omitted")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("list", help="every secret, its state (ok, stale, missing, undeclared) and the hosts that read it")
+    commands.add_parser("list", help="every secret: its state (ok, stale, missing, undeclared), what it is, how it rolls and the hosts that read it")
     commands.add_parser("check", help="exit 1 unless every secret is ok and every declaring host is enrolled")
     commands.add_parser("show", help="print a secret").add_argument("secret")
     commands.add_parser("edit", help="edit a secret in $EDITOR").add_argument("secret")

@@ -122,7 +122,12 @@
     );
 
     age.secrets = lib.optionalAttrs (config.fireproof.scripts.tunnel-home.enable && pkgs.stdenv.hostPlatform.isLinux) {
-      tunnel-home.file = ../../secrets/tunnel-home.age;
+      tunnel-home = {
+        file = ../../secrets/tunnel-home.age;
+        description = "Body of the tunnel-home script";
+        issuer = "in-house";
+        flags = ["disclosure"];
+      };
     };
 
     home.packages =

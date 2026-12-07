@@ -126,6 +126,10 @@ in {
   in {
     age.secrets.ssh-key-ao = lib.mkIf aoKeyEnabled {
       file = ../../secrets/ssh-key-ao.age;
+      description = "Shared AO SSH private key";
+      issuer = "work";
+      roll = "manual";
+      flags = ["shared"];
       mode = "0600";
     };
 

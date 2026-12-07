@@ -12,6 +12,9 @@
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.oauth2-proxy-keyfile = {
         file = ../../../secrets/hosts/homelab/oauth2-proxy-keyfile.age;
+        description = "OIDC client id and secret, cookie secret";
+        issuer = "Zitadel and in-house";
+        roll = "scriptable";
         owner = "oauth2-proxy";
         restartServices = ["oauth2-proxy"];
       };

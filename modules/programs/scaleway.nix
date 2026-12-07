@@ -35,6 +35,10 @@
 
       age.secrets.scw-config = {
         file = ../../secrets/scaleway/config.age;
+        description = "scw config with both profiles' API keys";
+        issuer = "Scaleway IAM (work org)";
+        roll = "scriptable";
+        flags = ["shared"];
         path = "${homeDirectory}/.config/scw/config.yaml";
         # 0400 so `scw config set` / `config profile activate` fail instead of
         # silently repointing a profile's credentials or the active profile.

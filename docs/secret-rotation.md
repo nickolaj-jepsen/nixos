@@ -156,7 +156,7 @@ flowchart LR
 - The break-glass key (`secrets/backup-key.pub`), the phone key and
   `secrets/herdr-mobile.pub` never had a private half in git. No roll needed for this event.
 - The AO key (`secrets/ssh-key-ao.age`) is a separate, work-owned key loaded
-  beside this one; it rolls on its owner's schedule (6.5).
+  beside this one; it rolls on its owner's schedule (5.5).
 
 ### Homelab service chains
 
@@ -239,7 +239,7 @@ wl-paste -n | just secret set <name> --force
 just secret edit <name>
 # A secret this repo invents (declares `generate`):
 just secret rotate <name>
-# Who reads what, and what is stale:
+# Every secret: what it is, who issues it, how it rolls, who reads it, and what is stale:
 just secret list
 ```
 
@@ -264,19 +264,15 @@ just secret list
   the file on their next run.
 - Home-manager secrets are read when the program runs; no restart unless noted.
 
-Host groups (from the host cards; `just secret list` is authoritative):
-
-| Group       | Hosts                                                         | Gate                                          |
-| ----------- | ------------------------------------------------------------- | --------------------------------------------- |
-| **nixos**   | desktop, desktop-wsl, homelab, laptop, minilab, work          | every NixOS host (system side)                |
-| **agents**  | desktop, desktop-wsl, homelab, laptop, macbook, minilab, work | `dev.enable` and `trusted` (home-manager)     |
-| **workdev** | desktop, desktop-wsl, dev-ao, laptop, macbook, work           | `dev.enable` and `work.enable` (home-manager) |
-
-Automation levels:
+The catalogue is `just secret list`, printed from the declarations: the hosts
+to deploy for a secret are its HOSTS column. Its ROLL column is the best case:
 
 - **auto**: a random value this repo could invent. With a `generate` template, `just secret rotate` does the whole roll bar the restart.
 - **scriptable**: the issuer has a CLI or API that mints and revokes.
 - **manual**: a web console, or another person.
+- **stateful**: rolling changes or strands stored data.
+- **shared**: needs someone else.
+- **disclosure**: not a credential; rolling cannot undo it.
 
 ## 4. SSH keys
 
@@ -337,72 +333,12 @@ it was that private key, roll it the same way and tell the box's owner.
 Level: scriptable per host; the fleet-wide switch and the GitHub and nixbuild
 steps keep it from being one command.
 
-## 5. Catalogue
-
-55 files. "Level" is the best case; flags: **stateful** (rolling changes or
-strands stored data), **shared** (needs someone else), **disclosure** (not a
-credential; rolling cannot undo it), **undeclared** (no module reads it).
-
-| File (`secrets/…`)                                              | What                                                  | Consumers                                                                        | Issuer                                     | Level                            |
-| --------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------- |
-| `hashed-user-password.age`                                      | Login password hash                                   | nixos · `modules/system/user.nix`                                                | in-house (`mkpasswd`)                      | scriptable                       |
-| `tailscale-authkey.age`                                         | Tailscale OAuth client secret, `tag:fireproof`        | desktop, homelab, laptop, minilab · `modules/system/tailscale.nix`               | Tailscale                                  | manual                           |
-| `hosts-private.age`                                             | `/etc/hosts` block of private addresses               | nixos · `modules/system/hosts.nix`                                               | in-house                                   | **disclosure**                   |
-| `luks-password.age`                                             | Disk passphrase used at install                       | `scripts/deploy-remote.sh`                                                       | in-house                                   | scriptable, per host             |
-| `tunnel-home.age`                                               | Body of the `tunnel-home` script                      | desktop · `modules/scripts/default.nix`                                          | in-house                                   | **disclosure**                   |
-| `hosts/homelab/atticd-env.age`                                  | Attic token signing secret                            | homelab · `modules/homelab/attic.nix`                                            | in-house                                   | auto, then re-issue tokens       |
-| `hosts/homelab/oauth2-proxy-keyfile.age`                        | OIDC client id + secret, cookie secret                | homelab · `modules/homelab/sso/proxy.nix`                                        | Zitadel + in-house                         | scriptable                       |
-| `hosts/homelab/zitadel-master.age`                              | Zitadel master key                                    | homelab · `modules/homelab/sso/zitadel.nix`                                      | in-house                                   | manual, **stateful**             |
-| `hosts/homelab/couchdb-admin.age`                               | CouchDB `[admins]` snippet                            | homelab · `modules/homelab/obsidian-sync.nix`                                    | in-house (`generate`)                      | auto                             |
-| `hosts/homelab/phoenix-env.age`                                 | `PHOENIX_SECRET`, initial admin password              | homelab · `modules/homelab/phoenix.nix`                                          | in-house                                   | auto, **stateful**               |
-| `hosts/homelab/sonarr-api-key.age`                              | Sonarr API key                                        | homelab · `modules/homelab/recyclarr.nix`                                        | Sonarr                                     | scriptable                       |
-| `hosts/homelab/radarr-api-key.age`                              | Radarr API key                                        | homelab · `modules/homelab/recyclarr.nix`                                        | Radarr                                     | scriptable                       |
-| `hosts/homelab/restic-password.age`                             | restic repository password                            | homelab · `modules/homelab/restic.nix`                                           | in-house                                   | scriptable, **stateful**         |
-| `hosts/homelab/restic-env.age`                                  | Backblaze B2 application key                          | homelab · `modules/homelab/restic.nix`                                           | Backblaze                                  | scriptable                       |
-| `hosts/homelab/ghcr-pull-token.age`                             | GitHub token, package read                            | homelab · `modules/homelab/bm-cms`, `bm-preview`                                 | GitHub                                     | manual                           |
-| `hosts/homelab/glance-env.age`                                  | `GITHUB_TOKEN`, `LINEAR_API_KEY`, location, work URLs | homelab · `modules/homelab/glance`                                               | GitHub, Linear                             | manual, part **disclosure**      |
-| `hosts/homelab/grafana-cloud-env.age`                           | Grafana Cloud push URLs, users, tokens                | homelab · `modules/homelab/alloy.nix`                                            | Grafana Cloud                              | scriptable                       |
-| `hosts/homelab/discord-webhook-sys-info.age`                    | `DISCORD_WEBHOOK_SYS_INFO`                            | homelab · `notify.nix`, `home-assistant/hass.nix`, `health.nix`, `nextcloud.nix` | Discord                                    | manual                           |
-| `hosts/homelab/romm-env.age`                                    | DB password, app secret, OIDC client, provider keys   | homelab · `modules/homelab/romm.nix`                                             | mixed                                      | mixed                            |
-| `hosts/homelab/grimmory-env.age`                                | `DATABASE_PASSWORD`                                   | homelab · `modules/homelab/grimmory.nix`                                         | in-house                                   | auto                             |
-| `hosts/homelab/bm-cms-env.age`                                  | DB password + URI, CMS secret                         | homelab · `modules/homelab/bm-cms`                                               | in-house                                   | auto, part **stateful**          |
-| `hosts/homelab/bm-preview-env.age`                              | `PREVIEW_SECRET`                                      | homelab · `modules/homelab/bm-preview`                                           | in-house                                   | auto                             |
-| `hosts/homelab/bm-preview-htpasswd.age`                         | Customer's basic-auth line                            | homelab · `modules/homelab/bm-preview`                                           | in-house                                   | manual, **shared**               |
-| `hosts/homelab/navidrome-env.age`                               | Navidrome environment                                 | homelab · `modules/homelab/navidrome.nix`                                        | **Confirm**                                | **Confirm**                      |
-| `hosts/homelab/mosquitto-zigbee2mqtt.age`                       | Broker password, user `zigbee2mqtt`                   | homelab · `home-assistant/mqtt.nix`, `_z2m-mqtt.nix`                             | in-house                                   | auto                             |
-| `hosts/homelab/mosquitto-ha.age`                                | Broker password, user `homeassistant`                 | homelab · `home-assistant/mqtt.nix`                                              | in-house                                   | auto + UI step                   |
-| `hosts/homelab/zigbee2mqtt-secret.yaml.age`                     | `password`, `network_key`, `frontend_token`           | homelab · `home-assistant/mqtt.nix`                                              | in-house                                   | auto, `network_key` **stateful** |
-| `hosts/homelab/hass.yaml.age`                                   | HA `secrets.yaml`: latitude, longitude, elevation     | homelab · `home-assistant/hass.nix`                                              | in-house                                   | **disclosure**                   |
-| `obsidian/desktop.age`, `laptop.age`, `macbook.age`, `work.age` | Per-device CouchDB password                           | homelab + that device · `obsidian-sync.nix`, `programs/obsidian/livesync.nix`    | in-house (`generate`)                      | auto + device step               |
-| `obsidian/phone.age`                                            | Phone's CouchDB password                              | homelab; typed into the phone                                                    | in-house (`generate`)                      | auto + manual entry              |
-| `obsidian/minilab.age`                                          | CouchDB user for minilab                              | homelab only                                                                     | in-house (`generate`)                      | **Confirm** still needed         |
-| `obsidian/passphrase.age`                                       | LiveSync E2EE passphrase                              | desktop, laptop, macbook, work · `programs/obsidian/livesync.nix`                | in-house (by hand)                         | manual, **stateful**             |
-| `anthropic-api-key.age`                                         | Anthropic API key                                     | agents · `modules/programs/pi`                                                   | Anthropic                                  | manual                           |
-| `anthropic-console-session.age`                                 | Console `sessionKey` cookie                           | agents · `modules/programs/ai-usage.nix`                                         | Anthropic                                  | manual                           |
-| `exa-api-key.age`                                               | Exa API key                                           | agents · `modules/programs/pi`                                                   | Exa                                        | manual                           |
-| `opencode-go-api-key.age`                                       | OpenCode Go key                                       | agents · `agents.nix`, `ai-usage.nix`                                            | OpenCode                                   | manual                           |
-| `command-code-api-key.age`                                      | Command Code key                                      | agents · `agents.nix`, `ai-usage.nix`                                            | Command Code                               | manual                           |
-| `kimi-coding-api-key.age`                                       | Kimi Code plan key                                    | agents · `agents.nix`                                                            | Kimi                                       | manual                           |
-| `tensorx-api-key.age`                                           | TensorX key                                           | agents · `agents.nix`                                                            | TensorX                                    | manual                           |
-| `typesafe-api-key.age`                                          | typesafe key                                          | agents · `agents.nix`                                                            | typesafe                                   | manual                           |
-| `phoenix-client-key.age`                                        | Phoenix system API key                                | agents · `modules/programs/phoenix-client.nix`                                   | own Phoenix                                | manual                           |
-| `grafana-homelab-env.age`                                       | Grafana URL + service-account token                   | agents · `modules/programs/mcp.nix`                                              | Grafana Cloud                              | scriptable                       |
-| `spotify-player.age`                                            | Cached Spotify credentials                            | desktop, laptop, work · `modules/programs/spotify.nix`                           | Spotify                                    | manual                           |
-| `turbo-signature-key.age`                                       | Turbo remote-cache signing key                        | every dev host incl. dev-ao · `modules/programs/javascript.nix`                  | in-house, shared with the agents repo's CI | auto + CI secret                 |
-| `ssh-key-ao.age`                                                | Shared AO SSH private key                             | desktop, desktop-wsl, laptop, macbook, work, dev-ao · `modules/system/ssh.nix`   | work                                       | manual, **shared**               |
-| `k8s/ao-dev.age`, `k8s/ao-prod.age`                             | AO kubeconfigs                                        | workdev · `modules/programs/k8s.nix`                                             | work                                       | **shared**                       |
-| `scaleway/config.age`                                           | `scw` config, both profiles' API key                  | workdev · `modules/programs/scaleway.nix`                                        | Scaleway IAM (work org)                    | scriptable, **shared**           |
-| `grafana-mcp-env.age`                                           | Work Grafana URL + token                              | desktop, dev-ao, macbook, work · `modules/programs/mcp.nix`                      | work Grafana                               | **shared**                       |
-| `kagi-api-key.age`                                              | Kagi API key                                          | none                                                                             | Kagi                                       | **undeclared**                   |
-| `hosts/desktop/generated/paseo-env.age`                         | unknown                                               | none                                                                             | unknown                                    | **undeclared**                   |
-| `yubikey-identity.age`                                          | unknown, passphrase-encrypted                         | none                                                                             | unknown                                    | **undeclared**                   |
-
-## 6. Procedures
+## 5. Procedures
 
 Each follows the same arc: issue new, write, deploy, restart, verify, revoke
 old. Only the differences are spelled out.
 
-### 6.1 Base and infrastructure
+### 5.1 Base and infrastructure
 
 **`tailscale-authkey.age`**
 
@@ -458,7 +394,7 @@ network layout. Nothing to revoke. Renumbering what you control is the only
 remedy; otherwise treat the content as known and keep sealing future edits.
 **Confirm** `tunnel-home` embeds no credential; if it does, roll that at its issuer.
 
-### 6.2 Homelab services
+### 5.2 Homelab services
 
 All consumed on homelab. Deploy = `just switch homelab` there or
 `just switch homelab <user@target>`.
@@ -533,7 +469,7 @@ CouchDB is public, so do this early.
 `just secret edit`, deploy, `sudo systemctl restart docker-phoenix`. Per the
 module comment this voids sessions and API keys and makes stored provider
 credentials unreadable: afterwards create a new system API key, roll
-`phoenix-client-key.age` (6.4), and re-enter provider credentials in the UI.
+`phoenix-client-key.age` (5.4), and re-enter provider credentials in the UI.
 The admin password line only applies at first start; change the admin password
 in the UI. **Confirm** the full variable list.
 
@@ -677,7 +613,7 @@ already in git history; exploiting it needs radio range. A decision, not a routi
 **`hass.yaml.age`** holds the home's coordinates. A disclosure; nothing to
 revoke. **Confirm** it holds no credential.
 
-### 6.3 Obsidian LiveSync
+### 5.3 Obsidian LiveSync
 
 **Device passwords** (`secrets/obsidian/<device>.age`)
 
@@ -705,14 +641,14 @@ refuses it: it declares no `generate`, because a new value in the file changes
 no device. It only matters to someone holding the CouchDB data, so it follows
 the admin and device passwords.
 
-### 6.4 AI and API keys (home-manager, group **agents**)
+### 5.4 AI and API keys (home-manager)
 
 Same steps for `anthropic-api-key`, `exa-api-key`, `opencode-go-api-key`,
 `command-code-api-key`, `kimi-coding-api-key`, `tensorx-api-key`, `typesafe-api-key`:
 
 1. Create a second key in the provider's dashboard.
 2. `wl-paste -n | just secret set <name> --force`
-3. Deploy each host in the group (all seven for a full roll).
+3. Deploy each host that reads it (all seven for a full roll).
 4. Verify with one `pi` request on that provider, or `ai-usage` for the two it reads.
 5. Delete the old key at the provider.
 
@@ -744,7 +680,7 @@ Both keys are valid in between. All manual: none of these is known to offer key 
   deploy dev hosts. Cache entries signed with the old key become silent misses.
   This personal key also lands on dev-ao, a box where others have root.
 
-### 6.5 Work-owned
+### 5.5 Work-owned
 
 These sat in a public repo as ciphertext; their owner decides how they are
 rolled and may need to be told.
@@ -755,7 +691,7 @@ rolled and may need to be told.
   ```bash
   scw iam api-key create user-id=<your IAM user> description="cli $(date +%F)"
   just secret edit scw-config        # both profiles
-  # deploy workdev hosts, then: scw account project list && scw -p ao-prod account project list
+  # deploy the hosts that read it, then: scw account project list && scw -p ao-prod account project list
   scw iam api-key delete <old access key>
   ```
 
@@ -776,15 +712,17 @@ rolled and may need to be told.
   issues a new one and deletes the old. `just secret edit`, deploy desktop, dev-ao, macbook, work.
 - The `URL_*` lines in `glance-env.age` are work hostnames: a disclosure to report, not roll.
 
-### 6.6 Undeclared
+### 5.6 Removed from the tree
 
-No module reads these. Decide, then delete or declare.
+Nothing read these, so they were deleted on 2026-12-07. History still holds the
+ciphertext, so what they held is still to revoke. To read one, check out the
+commit before the removal and run `just decrypt <path>` there.
 
-- **`kagi-api-key.age`**: if unused, revoke the key at Kagi and `git rm` the file.
-- **`hosts/desktop/generated/paseo-env.age`**: purpose unknown. **Confirm**, roll whatever it holds at its issuer, then remove it.
-- **`yubikey-identity.age`**: passphrase-encrypted, purpose unknown. **Confirm** what it protects; if it relates to the old YubiKey identity it retires with that identity.
+- **`secrets/kagi-api-key.age`**: revoke the key at Kagi.
+- **`secrets/hosts/desktop/generated/paseo-env.age`**: purpose unknown. **Confirm**, then roll whatever it holds at its issuer.
+- **`secrets/yubikey-identity.age`**: passphrase-encrypted, from the agenix era; most likely the old YubiKey's identity stub. It retires with the old roots (section 2).
 
-## 7. Full-roll checklist
+## 6. Full-roll checklist
 
 Trust roots
 
@@ -865,9 +803,9 @@ Disclosures to note, nothing to roll
 
 - [ ] `hosts-private.age`, `tunnel-home.age`, `hass.yaml.age`, the location and `URL_*` lines of `glance-env.age`
 
-Undeclared
+Removed from the tree
 
-- [ ] `kagi-api-key.age`, `hosts/desktop/generated/paseo-env.age`, `yubikey-identity.age`: purpose confirmed; removed or declared
+- [ ] Kagi key revoked; what `paseo-env.age` held confirmed and rolled
 
 Afterwards
 

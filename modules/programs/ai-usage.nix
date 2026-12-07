@@ -80,6 +80,9 @@
       # refresh with `just secret set anthropic-console-session --force`.
       age.secrets.anthropic-console-session = lib.mkIf fp.dev.pi.enable {
         file = ../../secrets/anthropic-console-session.age;
+        description = "Anthropic Console sessionKey cookie";
+        issuer = "Anthropic";
+        roll = "manual";
         mode = "0600";
       };
     };

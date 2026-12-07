@@ -11,6 +11,9 @@
       # values via sys.env("…").
       age.secrets.grafana-cloud-env = {
         file = ../../secrets/hosts/homelab/grafana-cloud-env.age;
+        description = "Grafana Cloud push URLs, users and tokens";
+        issuer = "Grafana Cloud";
+        roll = "scriptable";
         restartServices = ["alloy"];
       };
 

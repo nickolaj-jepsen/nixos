@@ -89,11 +89,20 @@
       # Per-device CouchDB login; the homelab provisions the same file as this device's user.
       age.secrets.${passwordSecret} = {
         file = ../../../secrets/obsidian + "/${hostname}.age";
+        description = "LiveSync CouchDB password of ${hostname}";
+        issuer = "in-house";
+        roll = "auto";
         generate = "{password}";
       };
       # LiveSync's end-to-end encryption passphrase, shared by every device; the server never sees it.
       # No `generate`: `just secret rotate` would change this file and no device's vault.
-      age.secrets.obsidian-livesync-passphrase.file = ../../../secrets/obsidian/passphrase.age;
+      age.secrets.obsidian-livesync-passphrase = {
+        file = ../../../secrets/obsidian/passphrase.age;
+        description = "LiveSync end-to-end encryption passphrase";
+        issuer = "in-house (by hand)";
+        roll = "manual";
+        flags = ["stateful"];
+      };
 
       # After reloadSystemd so the first switch has age-secrets.service already decrypted.
       home.activation.obsidianLivesyncSeed = lib.hm.dag.entryAfter ["writeBoundary" "reloadSystemd"] ''

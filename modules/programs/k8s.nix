@@ -35,12 +35,18 @@
 
       age.secrets.k8s-ao-dev = {
         file = ../../secrets/k8s/ao-dev.age;
+        description = "AO dev kubeconfig";
+        issuer = "work";
+        flags = ["shared"];
         path = "${homeDirectory}/.kube/config.ao-dev";
         mode = "0600";
       };
 
       age.secrets.k8s-ao-prod = {
         file = ../../secrets/k8s/ao-prod.age;
+        description = "AO prod kubeconfig";
+        issuer = "work";
+        flags = ["shared"];
         path = "${homeDirectory}/.kube/config.ao-prod";
         mode = "0600";
       };

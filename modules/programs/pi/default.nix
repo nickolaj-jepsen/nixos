@@ -303,12 +303,18 @@ in {
       # Not at the default path: the dev shell of nickolaj-jepsen/agents falls back to this one.
       age.secrets.exa-api-key = {
         file = ../../../secrets/exa-api-key.age;
+        description = "Exa API key";
+        issuer = "Exa";
+        roll = "manual";
         path = "${config.home.homeDirectory}/.pi/agent/exa-api-key";
         mode = "0600";
       };
 
       age.secrets.anthropic-api-key = {
         file = ../../../secrets/anthropic-api-key.age;
+        description = "Anthropic API key";
+        issuer = "Anthropic";
+        roll = "manual";
         mode = "0600";
       };
 

@@ -28,6 +28,9 @@
         {
           couchdb-admin = {
             file = ../../secrets/hosts/homelab/couchdb-admin.age;
+            description = "CouchDB [admins] snippet";
+            issuer = "in-house";
+            roll = "auto";
             owner = "couchdb";
             generate = "[admins]\nadmin = {password}\n";
             restartServices = ["couchdb" "couchdb-obsidian-provision"];
@@ -36,6 +39,10 @@
         // lib.listToAttrs (map (device:
           lib.nameValuePair (deviceSecret device) {
             file = ../../secrets/obsidian + "/${device}.age";
+            # The device declares the same secret, and the two must agree: modules/programs/obsidian/livesync.nix.
+            description = "LiveSync CouchDB password of ${device}";
+            issuer = "in-house";
+            roll = "auto";
             generate = "{password}";
             restartServices = ["couchdb-obsidian-provision"];
           })

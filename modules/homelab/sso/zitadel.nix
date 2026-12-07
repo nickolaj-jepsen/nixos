@@ -13,6 +13,10 @@
       # No `restartServices` either: the value never changes, so they would only restart SSO on a rekey.
       age.secrets.zitadel-master = {
         file = ../../../secrets/hosts/homelab/zitadel-master.age;
+        description = "Zitadel master key";
+        issuer = "in-house";
+        roll = "manual";
+        flags = ["stateful"];
         owner = config.services.zitadel.user;
       };
 

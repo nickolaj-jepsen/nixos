@@ -37,6 +37,9 @@
       # reads it regardless.
       age.secrets.grimmory-env = {
         file = ../../secrets/hosts/homelab/grimmory-env.age;
+        description = "Grimmory's DATABASE_PASSWORD";
+        issuer = "in-house";
+        roll = "auto";
         owner = "mysql";
       };
 

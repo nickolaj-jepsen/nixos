@@ -50,9 +50,13 @@ in
       };
 
       age.secrets = {
-        password.file = ./password.age;
+        password = {
+          file = ./password.age;
+          description = "alice's password hash";
+        };
         owned = {
           file = ./owned.age;
+          description = "A file with an owner, group and mode";
           owner = "alice";
           group = "vault";
           mode = "0440";
@@ -60,6 +64,7 @@ in
         };
         linked = {
           file = ./linked.age;
+          description = "A file with a path of its own";
           path = "/var/lib/probe/secret";
         };
       };
@@ -84,9 +89,13 @@ in
         age.recipientFile = ./hosts/vmtest/user.pub;
         age.manifestFile = ./manifest.json;
         age.secrets = {
-          plain.file = ./plain.age;
+          plain = {
+            file = ./plain.age;
+            description = "A user's file";
+          };
           token = {
             file = ./token.age;
+            description = "A user's file with a path and mode of its own";
             path = "/home/alice/.config/app/token";
             mode = "0600";
           };

@@ -19,6 +19,9 @@
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.romm-env = {
         file = ../../secrets/hosts/homelab/romm-env.age;
+        description = "RomM DB password, app secret, OIDC client and provider keys";
+        issuer = "in-house, Zitadel and the metadata providers";
+        roll = "manual";
         owner = "postgres";
       };
 
