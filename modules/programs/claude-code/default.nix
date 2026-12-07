@@ -341,6 +341,7 @@
         tui = "fullscreen";
         voice.enabled = true;
         useAutoModeDuringPlan = true;
+        disableAgentView = true;
         skipAutoPermissionPrompt = true;
         # Transcripts are training/eval data for the pi auto-gate judge; the
         # default prunes them after 30 days.
