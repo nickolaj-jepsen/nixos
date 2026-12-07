@@ -1,10 +1,11 @@
 # Rolling secrets
 
 How to replace every secret this repo holds, what each one is wired to, and
-how much of it can be scripted. Written 2026-12-05 against the age-native
-secrets branch. Nothing here was run against a live host or decrypted: file
-contents are inferred from the modules that read them, and every guess is
-marked **Confirm**.
+how much of it can be scripted. Written 2026-12-05, before the move to
+age-native secrets; that move ran on 2026-12-07 and section 1 says where it
+stands. None of the rolling procedures has been run yet, and no file was read
+to write them: contents are inferred from the modules that read them, and
+every guess is marked **Confirm**.
 
 ## 1. Why, and in what order
 
@@ -22,6 +23,26 @@ different operations apply:
 Roll only after the migration has landed (post-quantum masters, every host
 enrolled, everything rekeyed). A value rolled before that is published again
 under the old recipients.
+
+### Where the migration stands (2026-12-07)
+
+- **Masters:** new. The YubiKey's slot 4 and a new backup key, both proven to
+  decrypt. Every file is encrypted to post-quantum recipients only.
+- **Hosts:** all eight enrolled and rekeyed. desktop, homelab, minilab, macbook
+  and dev-ao have switched. laptop, work and desktop-wsl were off: their
+  identities wait in Bitwarden, one secure note each (`age identities: <host>`)
+  with the steps to install them.
+- **Old roots, still present:** `secrets/masters/yubikey-legacy.identity`, the
+  YubiKey's slot 1 it points at, and the old X25519 backup key in Bitwarden.
+  They read nothing in the tree any more, only history.
+
+So steps 1 and 2 below are done for this event: the new masters and host
+identities were never under the old recipients. What is left of them is
+retiring the old roots (section 2). Rolling starts at step 3.
+
+A host that has not switched still runs its old copy of every value. Revoking
+a value at its issuer cuts that host off until it switches, and section 4 cannot
+start on it at all.
 
 Order, by blast radius and by what depends on what:
 
@@ -83,6 +104,31 @@ flowchart TD
   drops that older key.
 - A rolled master or host identity does not retire old ciphertext. If a key is
   believed stolen (not merely old), every value it could read gets rolled too.
+- **The YubiKey master** is slot 4: the PIN once per plug-in, a touch every 15
+  seconds of use. `secrets/masters/yubikey.identity` is a stub (serial, slot, a
+  digest of the public key) and is not secret. Slots 2 and 3 hold identities
+  from February 2025 that nothing here uses (**Confirm** what they were for).
+- **A host that is off** can still be enrolled: `just host-enrol <host> --into <dir>`
+  writes its identities into a directory instead of onto the host, and they
+  are carried to it later. Keep them on tmpfs and in Bitwarden, nowhere else.
+  The identity file is three lines; only the `AGE-SECRET-KEY-PQ-1…` line matters.
+
+### Retiring the old roots
+
+Once every host has switched and come back from a reboot on the new scheme:
+
+1. Delete each `age identities: <host>` note from Bitwarden as soon as that
+   host has switched.
+2. `git rm secrets/masters/yubikey-legacy.identity`.
+3. Clear the YubiKey's slot 1. `age-plugin-yubikey` has no delete; YubiKey
+   Manager does it, where retired slot 1 is PIV slot 82:
+   `ykman piv certificates delete 82`, and `ykman piv keys delete 82` on
+   firmware that has it (**Confirm** with `ykman piv --help`).
+4. Keep the old X25519 backup key in Bitwarden only as long as you may want to
+   read history, then delete it.
+
+None of this protects the ciphertext in history; only rolling the values does.
+It removes the keys that read it the easy way.
 
 ### SSH
 
@@ -171,6 +217,8 @@ flowchart TD
 
 | Thing                                  | Where                                                                                              | Relation                                       |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Host age identities                    | `/etc/age/*.identity`; `~/.config/age/identity` on macbook and dev-ao                              | Never in git; made by `just host-enrol`        |
+| Identities of hosts not yet switched   | Bitwarden notes `age identities: <host>`                                                           | Delete each once its host has switched         |
 | sshd host keys                         | `/etc/ssh/ssh_host_*`                                                                              | The Ed25519 one was in git (section 4)         |
 | ACME account and certificate keys      | `/var/lib/acme`                                                                                    | Never in git; reissued by lego                 |
 | Tailscale node keys                    | `/var/lib/tailscale`                                                                               | Never in git                                   |
@@ -200,6 +248,11 @@ just secret-status
 - Commit the `.age` file together with `secrets/manifest.json`.
 - **Deploy** means: you run `just switch <host>` on the host, or
   `just switch <host> user@target` for a NixOS host. Switching is always your call.
+  macbook and dev-ao switch only on the machine itself, from its own checkout;
+  the macbook's `sudo` asks for a password, so not over a plain ssh command.
+- **A homelab switch that restarts atticd or nginx takes the binary cache down**
+  for a minute or two. CI builds running at that moment fail with `HTTP error 502`
+  from the cache: re-run them, nothing is wrong with the commit.
 - **A switch re-decrypts, and restarts only what a secret names.** The plaintext
   path does not change, so a unit restarts on its own only where the declaration
   lists it in `restartServices`: today alloy, atticd, couchdb and its
@@ -231,7 +284,8 @@ Every host's key was committed (encrypted) as `secrets/hosts/<host>/id_ed25519.a
 Roll both uses of it, one host at a time. Precondition: the host has switched to
 the age-native configuration and `~/.ssh/id_ed25519` is a real file
 (`test ! -L ~/.ssh/id_ed25519`); before that, `modules/system/ssh.nix` still
-copies the host key into place.
+copies the host key into place. On 2026-12-07 that holds on desktop, homelab,
+minilab and macbook; laptop, work and desktop-wsl have yet to switch.
 
 Key type: `ed25519` below matches the file name `modules/system/ssh.nix`
 hard-codes and what GitHub and nixbuild.net accept. Moving the fleet to another
@@ -711,6 +765,8 @@ rolled and may need to be told.
   replacement and removes the old public key from AO hosts. Then
   `just secret-write secrets/ssh-key-ao.age force=1 < <new key file>`, deploy
   the six hosts, `ssh-add -D; systemctl --user restart add-ssh-keys`.
+  The key is at `~/.config/age/secrets/ssh-key-ao`; the old
+  `~/.ssh/id_ed25519_ao` link is gone, so anything typed by hand needs the new path.
 - **`k8s/ao-dev.age`, `k8s/ao-prod.age`**: **Confirm** how they authenticate. If
   they carry a cluster admin token (Scaleway Kapsule:
   `scw k8s cluster reset-admin-token <cluster>`, then
@@ -732,9 +788,12 @@ No module reads these. Decide, then delete or declare.
 
 Trust roots
 
-- [ ] New YubiKey hybrid identity and new backup key in `secrets/masters/`; backup private half in Bitwarden, tested once
-- [ ] `just host-enrol` for every host; `just secret-rekey`; every host switched
-- [ ] `just secret-status` shows nothing stale; old master identities removed
+- [x] New YubiKey hybrid identity and new backup key in `secrets/masters/`; backup private half in Bitwarden, tested once (2026-12-07)
+- [x] `just host-enrol` for every host; `just secret-rekey`; `just secret-status` shows nothing stale (2026-12-07)
+- [x] Switched: desktop, homelab, minilab, macbook, dev-ao (2026-12-07)
+- [ ] Switched: laptop, work, desktop-wsl, each from its Bitwarden note; note deleted afterwards
+- [ ] Every host rebooted once on the new scheme (minilab done)
+- [ ] Old roots retired (section 2): legacy identity file, YubiKey slot 1, old backup key
 
 SSH (section 4)
 
