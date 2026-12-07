@@ -7,6 +7,7 @@ Use the repository’s instructions and tools first. These are defaults.
 - Manage persistent system and user configuration in `~/nixos` (NixOS, home-manager or nix-darwin), not through `apt`, global npm/pip installs or edits to `/etc`. For a one-off tool, use `nix run nixpkgs#<tool>` or `nix shell nixpkgs#<tool>`.
 - Put throwaway work in your scratchpad or a directory from `mktemp -d`. Leave disposable files there.
 - Write persistent agent files and notes through `.agents/store`, the project store shared by all checkouts, not directly in `~`.
+- Do not add rules to a repository’s agent instructions (`AGENTS.md`, `CLAUDE.md`) on your own, not even for a pattern you have just built. Suggest the rule in your reply and let the user decide. Correcting a line that is wrong is fine.
 
 ## Tool preferences
 
