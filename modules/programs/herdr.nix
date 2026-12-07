@@ -199,6 +199,36 @@
         # Walkthrough stores reports/preferences outside its source directory.
         xdg.configFile."herdr-app/mods/walkthrough".source = "${walkthrough}/mods/walkthrough";
 
+        # Herdr's own AGENTS.md sends every agent working in this folder here.
+        # Without it they edit the deployed copies, which the next switch or
+        # `agents update` replaces.
+        xdg.configFile."herdr-app/AGENTS.local.md".text = ''
+          # This machine's Herdr setup
+
+          Most of this folder is generated, so an edit made here does not last.
+          Make it at the source:
+
+          - **The `nested` layout and the mods it uses** come from
+            `apps/herdr-ui` in the `agents` checkout at
+            `${config.fireproof.agents.devCheckout}`: the files under its
+            `src/layouts` and `src/mods`. Read its README, change them there,
+            and publish with `agents update herdr-ui`. `agents reset herdr-ui`
+            goes back to the pinned version, and `agents status` says which is
+            live. Herdr's own shipped layouts and mods are left as they are.
+          - **`keys.json`** is the whole key map, written from
+            `modules/programs/herdr.nix` in `~/nixos` and replaced on every
+            switch. The `fireproof` theme and the values that file sets in
+            `settings.json` and `programs.json` come from there too, and win
+            again on the next switch.
+          - **`mods/walkthrough`** is a pinned third-party mod, linked from the
+            Nix store.
+          - **Herdr and herdr-core** are Nix packages pinned in `~/nixos`; they
+            do not update themselves.
+
+          This file is written from `~/nixos` as well and is read-only: a
+          lasting note about this setup goes in that repository.
+        '';
+
         xdg.configFile."herdr-app/themes/fireproof.json".source = json.generate "herdr-fireproof.json" {
           background = "#${c.bg}";
           foreground = "#${c.fg}";
