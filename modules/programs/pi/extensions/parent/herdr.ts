@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { AGENTS_STATE_EVENT, AGENTS_STATE_REQUEST_EVENT } from "./hub.ts";
+import { createAskLabel } from "./herdr/ask.ts";
 import { createHerdrBridge } from "./herdr/bridge.ts";
 import { createAgentContext } from "./herdr/context.ts";
 const exec = promisify(execFile);
@@ -10,6 +11,7 @@ const exec = promisify(execFile);
 export default function herdr(pi: ExtensionAPI) {
   let bridge: Awaited<ReturnType<typeof createHerdrBridge>> | undefined;
   let context: ReturnType<typeof createAgentContext> | undefined;
+  let ask: ReturnType<typeof createAskLabel> | undefined;
   let unsubscribe: (() => void) | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   const request = () => pi.events.emit(AGENTS_STATE_REQUEST_EVENT, { protocol: 1 });
@@ -31,6 +33,11 @@ export default function herdr(pi: ExtensionAPI) {
       );
       return;
     }
+    const run = async (args: string[]) =>
+      (await exec(hc, args, { timeout: 5000, maxBuffer: 1048576 })).stdout;
+    ask = createAskLabel({ parent, run });
+    // A pi that died mid-question left its label on this terminal.
+    void ask.clear();
     context = createAgentContext(ctx.cwd);
     context.restore(ctx.sessionManager.getBranch());
     let warned = false;
@@ -40,7 +47,7 @@ export default function herdr(pi: ExtensionAPI) {
       cwd: ctx.cwd,
       monitor: fileURLToPath(new URL("./herdr/monitor.mjs", import.meta.url)),
       context: (id, name) => context?.get(id, name) ?? {},
-      run: async (args) => (await exec(hc, args, { timeout: 5000, maxBuffer: 1048576 })).stdout,
+      run,
       onError: () => {
         if (warned) return;
         warned = true;
@@ -72,10 +79,12 @@ export default function herdr(pi: ExtensionAPI) {
     request();
     void bridge.refresh();
   });
-  pi.on("tool_execution_start", (event) =>
-    context?.start(event.toolCallId, event.toolName, event.args),
-  );
+  pi.on("tool_execution_start", (event) => {
+    ask?.start(event.toolCallId, event.toolName, event.args);
+    context?.start(event.toolCallId, event.toolName, event.args);
+  });
   pi.on("tool_execution_end", (event) => {
+    ask?.end(event.toolCallId, event.toolName);
     context?.result(event.toolCallId, event.toolName, event.result);
   });
   pi.registerCommand("herdr", {
@@ -105,7 +114,10 @@ export default function herdr(pi: ExtensionAPI) {
     unsubscribe?.();
     unsubscribe = undefined;
     const old = bridge;
+    const oldAsk = ask;
     bridge = undefined;
+    ask = undefined;
+    await oldAsk?.clear();
     context = undefined;
     await old?.dispose();
   });
