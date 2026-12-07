@@ -11,24 +11,27 @@ in {
   }: let
     cfg = config.age;
     inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
-    # Gone with the session, and on Linux a tmpfs.
-    runtimeDir =
+    # Where the secrets directory goes: gone with the session, and on Linux a tmpfs.
+    runtimeParent =
       if isDarwin
-      then "$(getconf DARWIN_USER_TEMP_DIR)/secrets"
-      else "$XDG_RUNTIME_DIR/secrets";
+      then "$(getconf DARWIN_USER_TEMP_DIR)"
+      else "$XDG_RUNTIME_DIR";
     ln = lib.getExe' pkgs.coreutils "ln";
     install = pkgs.writeShellScript "age-secrets-user" ''
       set -eu
-      mkdir -p "${runtimeDir}" ${lib.escapeShellArg (dirOf cfg.dir)}
+      parent="${runtimeParent}"
+      # macOS answers with a trailing slash.
+      runtime="''${parent%/}/secrets"
+      mkdir -p "$runtime" ${lib.escapeShellArg (dirOf cfg.dir)}
       # -T: fails on a real directory at cfg.dir, where the plaintext would land on disk.
-      ${ln} -sfnT "${runtimeDir}" ${lib.escapeShellArg cfg.dir}
+      ${ln} -sfnT "$runtime" ${lib.escapeShellArg cfg.dir}
       exec ${secrets.run pkgs "${config.fireproof.hostname}/user" cfg "install"}
     '';
   in {
     options.age = secrets.options {
       # Where no system half exists. On NixOS, nixos.nix points this at the file it hands the user.
       identity = "${config.xdg.configHome}/age/identity";
-      # A link to runtimeDir: a path with nothing to expand, which ssh_config, JSON and
+      # A link into the runtime directory: a path with nothing to expand, which ssh_config, JSON and
       # ExecStart can hold as it is, for plaintext that never touches the disk.
       dir = "${config.xdg.configHome}/age/secrets";
     };
