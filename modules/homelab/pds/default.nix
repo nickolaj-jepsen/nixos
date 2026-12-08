@@ -85,6 +85,8 @@
         # Not in settings: the build-time validation would then demand client_id and
         # client_secret, which only exist in the tranquil-oidc file. Env beats the TOML.
         environment.SSO_OIDC_ENABLED = "true";
+        # The upstream module writes settings to /etc but never restarts on a change.
+        restartTriggers = [config.environment.etc."tranquil-pds/config.toml".source];
       };
 
       fireproof.homelab.exposure.publicVhosts.${domain} = "AT Protocol PDS: relays, app views and other PDSes fetch the repo and blobs; it authenticates writes itself";
