@@ -125,5 +125,9 @@
 
     # Tangled (git forge on AT Protocol): the homelab's knot and spindle modules.
     tangled.url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is";
+
+    # Tranquil PDS: the homelab's AT Protocol PDS. Upstream, not nixpkgs: nixpkgs lags a
+    # release behind, and 0.10.0 closed an SSRF.
+    tranquil.url = "git+https://tangled.org/tranquil.farm/tranquil-pds";
   };
 }

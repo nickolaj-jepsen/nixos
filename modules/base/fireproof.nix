@@ -186,6 +186,7 @@ let
             description = "DID of the tangled.org account (fireproof.tngl.sh) that owns the knot and spindle.";
           };
         };
+        pds.enable = lib.mkEnableOption "a Tranquil AT Protocol PDS at pds.fireproof.website, for the owner's own accounts";
         # Checked by modules/homelab/exposure.nix: anything reachable that is not listed here fails the build.
         exposure = {
           ports = lib.mkOption {
