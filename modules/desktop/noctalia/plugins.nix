@@ -1,16 +1,4 @@
 {inputs, ...}: {
-  flake.modules.nixos.noctalia-plugins = {
-    config,
-    lib,
-    ...
-  }: {
-    config = lib.mkIf config.fireproof.desktop.enable {
-      # screen_recorder's focused-window and region sources capture through gsr-kms-server,
-      # which needs the capability wrapper; the default portal source works without it.
-      programs.gpu-screen-recorder.enable = true;
-    };
-  };
-
   flake.modules.homeManager.noctalia-plugins = {
     config,
     lib,
@@ -29,7 +17,7 @@
           nativeBuildInputs = [pkgs.makeWrapper];
           postBuild = ''
             wrapProgram $out/bin/noctalia \
-              --prefix PATH : ${lib.makeBinPath (with pkgs; [slurp nix-search-tv fzf sqlite])}
+              --prefix PATH : ${lib.makeBinPath (with pkgs; [nix-search-tv fzf sqlite])}
           '';
           inherit (pkgs.noctalia) meta;
         };
@@ -52,11 +40,7 @@
               }
             ];
             enabled =
-              [
-                # No bar widget: `noctalia msg plugin noctalia/screen_recorder:service all toggle`.
-                "noctalia/screen_recorder"
-                "knyrps/nix-search"
-              ]
+              ["knyrps/nix-search"]
               # zeditor only exists on dev hosts.
               ++ lib.optional dev.enable "cleboost/zed-provider";
           };
