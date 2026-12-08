@@ -3,6 +3,7 @@
   stdenvNoCC,
   fetchurl,
   unzip,
+  python3,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "openmono-nerd";
@@ -12,9 +13,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     url = "https://github.com/anomalyco/openmono/releases/download/v${finalAttrs.version}/OpenMonoNerd-${finalAttrs.version}.zip";
     hash = "sha256-HOQfwJ7BgCROzBwV0B2it1X+SRKMR5ZLiiPnYx3A5mc=";
   };
-  nativeBuildInputs = [unzip];
+  nativeBuildInputs = [unzip (python3.withPackages (p: [p.fonttools]))];
 
-  dontBuild = true;
+  # No ligatures in any app, including those with no setting for them.
+  buildPhase = ''
+    runHook preBuild
+    python3 ${./strip-ligatures.py} ttf/*.ttf
+    runHook postBuild
+  '';
   installPhase = ''
     runHook preInstall
     install -Dm644 -t "$out/share/fonts/truetype" ttf/*.ttf
