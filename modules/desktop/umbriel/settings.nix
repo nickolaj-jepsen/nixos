@@ -374,8 +374,9 @@
               "Mod+Comma" = "window-consume-or-expel-left";
               "Mod+Period" = "window-consume-or-expel-right";
 
-              # umbriel has no screenshot actions. The others copy to the clipboard only, like
-              # niri's built-in screenshots with screenshot-path null.
+              # umbriel has no screenshot actions. `screenshot` (modules/scripts/screenshot.bash)
+              # opens Noctalia's annotation editor on a region. The others copy to the clipboard
+              # only, like niri's built-in screenshots with screenshot-path null.
               "Mod+Print" = "spawn screenshot";
               "Print" = "spawn noctalia msg screenshot-region --no-annotate --copy-to-clipboard --no-save-to-file";
               "Ctrl+Print" = "spawn noctalia msg screenshot-fullscreen --no-annotate --copy-to-clipboard --no-save-to-file";

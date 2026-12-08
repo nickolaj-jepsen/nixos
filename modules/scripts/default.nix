@@ -207,18 +207,10 @@
           '';
         })
       ]
-      # Wayland screenshot tooling — Linux desktop only.
+      # Linux desktop only. It talks to the running Noctalia, so `noctalia` comes from the
+      # session's PATH: the client that matches the shell.
       ++ lib.optionals (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) [
-        (makeScript {
-          path = ./screenshot.bash;
-          runtimeInputs = with pkgs; [
-            slurp
-            grim
-            satty
-            wl-clipboard
-            libnotify
-          ];
-        })
+        (makeScript {path = ./screenshot.bash;})
       ];
   };
 }
