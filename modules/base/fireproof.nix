@@ -177,6 +177,15 @@ let
         };
         phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
         plex.enable = lib.mkEnableOption "Plex Media Server. Off by default: kept only until everyone has moved to Jellyfin";
+        tangled = {
+          enable = lib.mkEnableOption "a Tangled knot: git hosting for repositories on tangled.org";
+          spindle.enable = cascade config.fireproof.homelab.tangled.enable "a Tangled spindle: CI for those repositories, in KVM microVMs";
+          owner = lib.mkOption {
+            type = lib.types.str;
+            default = "did:plc:fmio36f4p2yebfvfagq3rmca";
+            description = "DID of the tangled.org account (fireproof.tngl.sh) that owns the knot and spindle.";
+          };
+        };
         # Checked by modules/homelab/exposure.nix: anything reachable that is not listed here fails the build.
         exposure = {
           ports = lib.mkOption {

@@ -10,6 +10,7 @@
     fireproof.herdr-core.enable = true; # reachable from Herdr as a machine
     fireproof.homelab.enable = true;
     fireproof.homelab.phoenix.enable = true;
+    fireproof.homelab.tangled.enable = true;
     fireproof.networkd.enable = true;
   };
 

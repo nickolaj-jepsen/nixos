@@ -122,5 +122,8 @@
     # Keep agents' build toolchain pinned: following ours changes plugin store paths and misses Cachix.
     agents.inputs.flake-parts.follows = "flake-parts";
     agents.inputs.treefmt-nix.follows = "treefmt-nix";
+
+    # Tangled (git forge on AT Protocol): the homelab's knot and spindle modules.
+    tangled.url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is";
   };
 }
