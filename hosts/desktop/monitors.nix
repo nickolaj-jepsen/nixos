@@ -19,7 +19,7 @@
     # Center: Gigabyte GO27Q24A.
     {
       identity = "GIGA-BYTE TECHNOLOGY CO., LTD. GO27Q24A 0x01010101";
-      name = "DP-2";
+      name = "DP-1";
       primary = true;
       resolution = {
         width = 2560;
@@ -34,7 +34,7 @@
     # Right: Acer XB271HU.
     {
       identity = "Acer Technologies XB271HU A #ASMc3OUUl2fd";
-      name = "DP-1";
+      name = "DP-2";
       resolution = {
         width = 2560;
         height = 1440;
