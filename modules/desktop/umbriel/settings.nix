@@ -210,8 +210,8 @@
               hover_raises = false;
             };
             cursor = {
-              theme = "Adwaita";
-              size = 24;
+              theme = config.home.pointerCursor.name;
+              inherit (config.home.pointerCursor) size;
               follows_focus = false;
             };
           };

@@ -12,6 +12,7 @@
     autologin = pkgs.writers.writePython3Bin "greetd-autologin" {} (builtins.readFile ./autologin.py);
     always = config.fireproof.desktop.autologin.enable;
     palette = import ../noctalia/_palette.nix config.fireproof.theme.colors;
+    cursor = fpLib.mkCursor pkgs;
     system = pkgs.stdenv.hostPlatform.system;
     inherit (inputs.walldye.packages.${system}.default) mkWallpaper;
 
@@ -69,9 +70,9 @@
               refresh_rate = perOutput (m: toString (builtins.floor (m.refreshRate + 0.5)));
             };
           cursor = {
-            theme = "Adwaita";
-            size = 24;
-            path = "${pkgs.adwaita-icon-theme}/share/icons";
+            theme = cursor.name;
+            inherit (cursor) size;
+            path = "${cursor.package}/share/icons";
           };
           keyboard = {
             layout = "eu";

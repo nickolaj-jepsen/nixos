@@ -70,6 +70,13 @@ in {
     path = "%t/${runtimeDirectory}/workspaces.toml";
   };
 
+  # The pointer of the session (GTK, umbriel) and of the greeter.
+  mkCursor = pkgs: {
+    name = "Adwaita";
+    size = 24;
+    package = pkgs.adwaita-icon-theme;
+  };
+
   mkHunspell = pkgs: pkgs.hunspell.withDicts (d: map (name: d.${name}) hunspellLanguages);
   hunspellPersonalDictionary = config: "${config.xdg.configHome}/hunspell/personal.dic";
 

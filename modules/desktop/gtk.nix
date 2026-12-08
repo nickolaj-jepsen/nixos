@@ -1,4 +1,4 @@
-{
+{fpLib, ...}: {
   flake.modules.nixos.gtk = {
     config,
     lib,
@@ -102,13 +102,12 @@
     '';
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
-      home.pointerCursor = {
-        enable = true;
-        gtk.enable = true;
-        name = "Adwaita";
-        package = pkgs.adwaita-icon-theme;
-        size = 24;
-      };
+      home.pointerCursor =
+        fpLib.mkCursor pkgs
+        // {
+          enable = true;
+          gtk.enable = true;
+        };
 
       gtk = {
         enable = true;
