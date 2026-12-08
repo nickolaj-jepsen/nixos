@@ -19,6 +19,8 @@
             launch_apps_as_systemd_services = true;
             # Its palette and wallpaper picks would land in the state file and outrank this config.
             setup_wizard_enabled = false;
+            # Alt+Tab in recent-use order, not layout order.
+            window_switcher.mru = true;
           };
 
           # Feeds weather and night light's sunrise/sunset schedule.

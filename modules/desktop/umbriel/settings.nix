@@ -394,11 +394,14 @@
               # SIGKILL to the client.
               "Mod+Shift+Backspace" = "window-kill";
 
-              # niri's built-ins: Mod+middle-drag pans; Alt/Mod+Tab's recent-windows switcher has
-              # no umbriel equivalent beyond flipping to the last-focused window.
+              # niri's built-ins: Mod+middle-drag pans, and Alt/Mod+Tab's recent-windows switcher
+              # is Noctalia's. `hold` picks on releasing the modifier; a quick tap flips to the
+              # last window.
               "Mod+MouseMiddle" = "layout-scroll-drag";
-              "Alt+Tab" = "window-focus-last";
-              "Mod+Tab" = "window-focus-last";
+              "Alt+Tab" = "spawn noctalia msg window-switcher hold";
+              "Alt+Shift+Tab" = "spawn noctalia msg window-switcher hold reverse";
+              "Mod+Tab" = "spawn noctalia msg window-switcher hold";
+              "Mod+Shift+Tab" = "spawn noctalia msg window-switcher hold reverse";
             }
             // workspaceBinds
             // lib.optionalAttrs config.fireproof.dev.enable {
