@@ -207,10 +207,20 @@
       '';
     };
 
+    # program-resume (agents) tells the terminal how to bring a session back after a restart:
+    # the launcher's own name and the arguments it was given, not what it adds below. Without
+    # this a launcher that sets CLAUDE_CONFIG_DIR is never reported.
+    resumeArgv = name: ''
+      CLAUDE_PROGRAM_RESUME_ARGV=$(${lib.getExe pkgs.jq} -cn '$ARGS.positional' --args -- ${lib.escapeShellArg name} "$@")
+      export CLAUDE_PROGRAM_RESUME_ARGV
+    '';
+
     # `claude plugin test` refuses any option before `plugin`, and the
     # home-manager wrapper always prepends --plugin-dir.
     claudeEntry = pkgs.writeShellScript "claude" ''
       if [ "''${1:-}" = plugin ]; then exec -a "$0" ${lib.getExe ccfg.package} "$@"; fi
+      # By its path: the profile's plain `claude` comes first on PATH.
+      ${resumeArgv "${homeDir}/.local/bin/claude"}
       ${footerEnv footer.personal}
       ${launchSettings}
       ${tracingArgs {
@@ -243,6 +253,7 @@
       runtimeInputs = [config.programs.claude-code.finalPackage];
       text = ''
         ${phoenix.clear}
+        ${resumeArgv "claude-work"}
         export CLAUDE_CONFIG_DIR="''${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
         mkdir -p "$CLAUDE_CONFIG_DIR"
         ${footerEnv footer.work}
