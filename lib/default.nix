@@ -60,6 +60,9 @@
 in {
   inherit outputName primaryMonitor primaryMonitorName secondaryMonitors hunspellLanguages;
 
+  # Rotated 90° or 270°: a transform counts quarter turns.
+  isPortrait = m: m.transform != null && lib.mod m.transform 2 == 1;
+
   mkHunspell = pkgs: pkgs.hunspell.withDicts (d: map (name: d.${name}) hunspellLanguages);
   hunspellPersonalDictionary = config: "${config.xdg.configHome}/hunspell/personal.dic";
 

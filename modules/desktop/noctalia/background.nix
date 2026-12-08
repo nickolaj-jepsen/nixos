@@ -1,4 +1,8 @@
-{inputs, ...}: {
+{
+  inputs,
+  fpLib,
+  ...
+}: {
   flake.modules.homeManager.noctalia-background = {
     config,
     lib,
@@ -19,8 +23,7 @@
       backgrounds-portrait = mkBackgrounds 2160 3840;
     };
     wallpaper = dir: "${config.xdg.dataHome}/${dir}/dither-moon.png";
-    # Odd transforms are 90°/270° (outputs multiply by 90).
-    portraitMonitors = lib.filter (m: m.name != null && m.transform != null && lib.mod m.transform 2 == 1) config.fireproof.monitors;
+    portraitMonitors = lib.filter (m: m.name != null && fpLib.isPortrait m) config.fireproof.monitors;
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       # Copied, not linked: a wallpaper picked in the GUI is saved by path, which must survive

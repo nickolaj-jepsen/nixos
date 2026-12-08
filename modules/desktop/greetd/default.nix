@@ -18,7 +18,6 @@
     # The session's outputs, so the handover to the session's compositor changes no mode.
     monitors = lib.filter (m: fpLib.outputName m != null && m.enable) config.fireproof.monitors;
     perOutput = f: lib.concatMapStringsSep "; " (m: "${fpLib.outputName m}:${f m}") monitors;
-    portrait = m: m.transform != null && lib.mod m.transform 2 == 1;
     wallpaper = width: height: {
       path = toString (mkWallpaper {
         slug = "dither-moon";
@@ -54,7 +53,7 @@
             wallpapers =
               # These take connectors only.
               lib.listToAttrs (map (m: lib.nameValuePair m.name (wallpaper 2160 3840))
-                (lib.filter (m: m.name != null && portrait m) monitors));
+                (lib.filter (m: m.name != null && fpLib.isPortrait m) monitors));
           };
           output =
             lib.optionalAttrs (monitors != []) {
