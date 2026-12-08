@@ -59,6 +59,19 @@
             invite_code_required = true;
           };
           database.url = "postgresql:///${db}?host=/run/postgresql";
+          # Tranquil's default relays, plus Tangled's index: tangled.org reads accounts from
+          # it and does not follow the others, so without it the timeline fails to load.
+          firehose.crawlers = [
+            "https://relay.fire.hose.cam"
+            "https://relay3.fr.hose.cam"
+            "https://bsky.network"
+            "https://northamerica.firehose.network"
+            "https://europe.firehose.network"
+            "https://asia.firehose.network"
+            "https://atproto.africa"
+            "https://relay.upcloud.world"
+            "https://index.tangled.network"
+          ];
           sso.oidc = {
             issuer = "https://sso.${cfg.domain}";
             display_name = "Zitadel";
