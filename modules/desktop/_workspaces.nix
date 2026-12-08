@@ -51,11 +51,6 @@ in {
       key = "r";
       name = "music";
     }
-    {
-      id = "05";
-      key = "t";
-      name = "diff";
-    }
   ];
 
   # Each key binds a template, because only a template records the `cwd` that

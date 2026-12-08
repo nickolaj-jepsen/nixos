@@ -310,6 +310,7 @@
               "XF86AudioStop" = locked "spawn noctalia msg media stop";
 
               "Mod+N" = lib.mkIf config.fireproof.dev.enable "scratchpad-toggle zed";
+              "Mod+T" = lib.mkIf config.fireproof.dev.enable "scratchpad-toggle sublime-merge";
               "Mod+Shift+N" = "spawn noctalia msg panel-toggle control-center notifications";
               "Mod+V" = "spawn noctalia msg panel-toggle clipboard";
               "Mod+Space" = "spawn noctalia msg panel-toggle launcher";
@@ -409,11 +410,7 @@
               "Mod+Tab" = "spawn noctalia msg window-switcher hold";
               "Mod+Shift+Tab" = "spawn noctalia msg window-switcher hold reverse";
             }
-            // workspaceBinds
-            // lib.optionalAttrs config.fireproof.dev.enable {
-              "Mod+T" = "scratchpad-toggle sublime-merge";
-              "Mod+5" = workspaceBinds."Mod+T";
-            };
+            // workspaceBinds;
         };
       };
 
