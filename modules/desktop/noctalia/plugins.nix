@@ -56,7 +56,6 @@
                 # No bar widget: `noctalia msg plugin noctalia/screen_recorder:service all toggle`.
                 "noctalia/screen_recorder"
                 "knyrps/nix-search"
-                "barrulus/umbriel-shaders"
               ]
               # zeditor only exists on dev hosts.
               ++ lib.optional dev.enable "cleboost/zed-provider";
