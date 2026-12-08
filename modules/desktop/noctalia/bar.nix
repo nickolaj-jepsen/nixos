@@ -55,12 +55,12 @@
           capsule_thickness = 0.78;
 
           start =
-            ["launcher" "clock" "workspaces" "umbriel-layout" "dynamic-workspaces"]
+            ["launcher" "clock" "workspaces" "dynamic-workspaces"]
             ++ lib.optional (scratchpads != []) "group:scratchpads"
             ++ ["taskbar"];
           center = ["active_window"];
           end =
-            ["media" "recorder" "tray"]
+            ["media" "tray"]
             ++ lib.optional config.fireproof.dev.ai-usage.enable "ai-usage"
             ++ ["group:stats" "group:status"]
             ++ lib.optional config.fireproof.hardware.battery "battery"
@@ -108,10 +108,6 @@
               right = "exec niri-dynamic-workspaces delete";
             };
           };
-
-          # Plugin widgets, enabled in plugins.nix.
-          recorder.type = "noctalia/screen_recorder:recorder";
-          umbriel-layout.type = "noctalia/umbriel-companion:bar";
 
           # The flat strip can't group by app; one workspace group with one tile per app can.
           taskbar = {
