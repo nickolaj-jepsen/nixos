@@ -1,4 +1,4 @@
-{
+{fpLib, ...}: {
   flake.modules.nixos.umbriel = {
     config,
     lib,
@@ -13,10 +13,10 @@
       # (NDW_UMBRIEL_INCLUDE) and reloading. umbriel and everything it spawns inherit the path;
       # the runtime directory, and with it the workspaces, goes when the session ends.
       systemd.user.services.umbriel = {
-        environment.NDW_UMBRIEL_INCLUDE = "%t/ndw-umbriel/workspaces.toml";
+        environment.NDW_UMBRIEL_INCLUDE = fpLib.ndwUmbrielInclude.path;
         serviceConfig = {
-          RuntimeDirectory = "ndw-umbriel";
-          ExecStartPre = "${pkgs.coreutils}/bin/touch %t/ndw-umbriel/workspaces.toml";
+          RuntimeDirectory = fpLib.ndwUmbrielInclude.runtimeDirectory;
+          ExecStartPre = "${pkgs.coreutils}/bin/touch ${fpLib.ndwUmbrielInclude.path}";
         };
       };
       # Umbriel leaves the power key to logind, whose default is poweroff.

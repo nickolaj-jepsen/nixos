@@ -1,4 +1,8 @@
-{inputs, ...}: {
+{
+  inputs,
+  fpLib,
+  ...
+}: {
   flake.modules.homeManager.niri-dynamic-workspaces = {
     config,
     lib,
@@ -67,7 +71,7 @@
         # umbriel exports UMBRIEL_SOCKET before graphical-session.target.
         Unit.ConditionEnvironment = lib.mkForce "UMBRIEL_SOCKET";
         # The include umbriel.service creates (modules/desktop/umbriel).
-        Service.Environment = ["NDW_UMBRIEL_INCLUDE=%t/ndw-umbriel/workspaces.toml"];
+        Service.Environment = ["NDW_UMBRIEL_INCLUDE=${fpLib.ndwUmbrielInclude.path}"];
       };
     };
   };
