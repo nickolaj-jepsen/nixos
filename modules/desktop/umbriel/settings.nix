@@ -252,6 +252,12 @@
                 default_scrolling_extent_px = 864;
               }
               {
+                # Bitwarden's pop-out window, from Chromium and from Firefox; Linux has no desktop
+                # app. The toolbar dropdown is a popup of the browser window and stays capturable.
+                match.title = ["^Bitwarden\\b" "^Extension: \\(Bitwarden"];
+                block_capture = true;
+              }
+              {
                 match.app_id = ["^steam_app_" "^gamescope$" "^mpv$"];
                 vrr = "always";
               }
