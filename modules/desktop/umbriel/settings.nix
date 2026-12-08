@@ -260,6 +260,9 @@
               {
                 match.app_id = ["^steam_app_" "^gamescope$" "^mpv$"];
                 vrr = "always";
+                # While focused and fullscreen with HDR metadata; the outputs stay SDR otherwise.
+                # Untagged XWayland content is never detected.
+                hdr = "auto";
               }
             ]
             ++ lib.optionals config.fireproof.dev.enable [
