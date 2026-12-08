@@ -88,7 +88,12 @@
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       programs.umbriel = {
         settings = {
-          include.optional.files = ["$NDW_UMBRIEL_INCLUDE"];
+          include.optional.files = [
+            "$NDW_UMBRIEL_INCLUDE"
+            # Written by Noctalia's umbriel-shaders plugin from its panel. A relative path
+            # resolves beside the config.toml symlink, in ~/.config/umbriel.
+            "noctalia-shaders.toml"
+          ];
 
           general = {
             show_cheatsheet = false;
