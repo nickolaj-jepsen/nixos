@@ -27,6 +27,7 @@
             longitude = 10.2134046;
           };
           weather.enabled = true;
+          nightlight.enabled = true;
 
           control_center.calendar.show_week_numbers = true;
 
