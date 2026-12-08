@@ -217,10 +217,9 @@
 
     # `claude plugin test` refuses any option before `plugin`, and the
     # home-manager wrapper always prepends --plugin-dir.
-    claudeEntry = pkgs.writeShellScript "claude" ''
+    claudeEntry = pkgs.writeShellScriptBin "claude" ''
       if [ "''${1:-}" = plugin ]; then exec -a "$0" ${lib.getExe ccfg.package} "$@"; fi
-      # By its path: the profile's plain `claude` comes first on PATH.
-      ${resumeArgv "${homeDir}/.local/bin/claude"}
+      ${resumeArgv "claude"}
       ${footerEnv footer.personal}
       ${launchSettings}
       ${tracingArgs {
@@ -292,7 +291,7 @@
     # Mutes warning about installMethod by placing the wrapped binary in ~/.local/bin
     home.file = lib.mkMerge [
       {
-        ".local/bin/claude".source = claudeEntry;
+        ".local/bin/claude".source = "${claudeEntry}/bin/claude";
         # Bindings live in `keybindings` above.
         ".claude/keybindings.json".text = builtins.toJSON keybindings;
       }
@@ -337,7 +336,9 @@
       [ -e ${lib.escapeShellArg personalDictionary} ] || run touch ${lib.escapeShellArg personalDictionary}
     '';
 
-    home.packages = [spellChecker] ++ lib.optional cfg.work.enable claudeWorkWrapper;
+    # hiPrio: programs.claude-code puts the plain package in the profile under the same name,
+    # and the profile comes before ~/.local/bin on PATH, so a typed `claude` skipped the launcher.
+    home.packages = [(lib.hiPrio claudeEntry) spellChecker] ++ lib.optional cfg.work.enable claudeWorkWrapper;
 
     programs.claude-code.context = builtins.readFile ../agent-context.md;
 
