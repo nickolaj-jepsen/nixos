@@ -32,6 +32,11 @@ such as `fireproof.agents.updates`, also live in their integration leaf. A host 
 `shared.fireproof.<feature>.enable = true`; discovery is automatic. New files
 must be `git add`ed or flake eval ignores them.
 
+A module that declares a secret is a directory, with the secret as
+`<name>.age` beside its `default.nix`. The name is the `age.secrets.<name>`
+attr, the file stem and the `just secret` argument, and is unique across the
+fleet. Each declaration needs a `description`.
+
 ## Other entry points
 
 - `nickolaj-jepsen/agents` (checked out at `fireproof.agents.devCheckout`) has
