@@ -63,15 +63,12 @@
             + lib.optionalString (m.refreshRate != null) "@${toString m.refreshRate}";
         };
 
-    workspaceKeys = ["q" "w" "e" "r" "t"];
-    # Named workspaces "01".."05"; a bare 01 would mean position 1.
-    workspaceBinds = lib.listToAttrs (lib.concatLists (lib.imap1 (n: key: let
-        name = "0${toString n}";
-      in [
-        (lib.nameValuePair "Mod+${lib.toUpper key}" "workspace-switch --name ${name}")
-        (lib.nameValuePair "Mod+Shift+${lib.toUpper key}" "column-move-to-workspace --name ${name}")
+    staticWorkspaces = (import ../_workspaces.nix).static;
+    workspaceBinds = lib.listToAttrs (lib.concatMap (w: [
+        (lib.nameValuePair "Mod+${lib.toUpper w.key}" "workspace-switch --name ${w.id}")
+        (lib.nameValuePair "Mod+Shift+${lib.toUpper w.key}" "column-move-to-workspace --name ${w.id}")
       ])
-      workspaceKeys));
+      staticWorkspaces);
 
     locked = action: {
       inherit action;
@@ -102,7 +99,7 @@
               (lib.filter (m: fpLib.outputName m != null) config.fireproof.monitors));
 
           # Named workspaces stay while empty; the rest are niri-style dynamic, stacked vertically.
-          workspace = map (name: {inherit name;} // lib.optionalAttrs (primary != "") {output = primary;}) ["01" "02" "03" "04" "05"];
+          workspace = map (w: {name = w.id;} // lib.optionalAttrs (primary != "") {output = primary;}) staticWorkspaces;
 
           layout = {
             gap = 10;

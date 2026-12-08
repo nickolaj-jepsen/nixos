@@ -20,25 +20,10 @@
           general.hide_empty_static = true;
 
           workspace =
-            {
-              # Pinned to the fixed workspaces (Mod+q/w/e/r/t -> "01".."05"),
-              # mirroring the workspace binds in umbriel/settings.nix.
-              q = {
-                static = "01";
-                name = "browser";
-              };
-              w.static = "02";
-              e.static = "03";
-              r = {
-                static = "04";
-                name = "music";
-              };
-              t = {
-                static = "05";
-                name = "diff";
-              };
-            }
-            // lib.mapAttrs (_: w: {template = w.name;}) workspaces;
+            # Pinned to the fixed workspaces, under the keys umbriel/settings.nix binds them to.
+            lib.listToAttrs (map (w: lib.nameValuePair w.key ({static = w.id;} // lib.optionalAttrs (w ? name) {inherit (w) name;}))
+              workspaces.static)
+            // lib.mapAttrs (_: w: {template = w.name;}) workspaces.projects;
 
           template =
             {
@@ -71,7 +56,7 @@
                 };
               };
             }
-            // lib.listToAttrs (lib.mapAttrsToList (_: w: lib.nameValuePair w.name w.template) workspaces);
+            // lib.listToAttrs (lib.mapAttrsToList (_: w: lib.nameValuePair w.name w.template) workspaces.projects);
         };
       };
 
