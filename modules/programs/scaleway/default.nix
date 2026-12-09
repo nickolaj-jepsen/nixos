@@ -31,7 +31,21 @@
     inherit (config.home) homeDirectory;
   in {
     config = lib.mkIf config.fireproof.dev.scaleway.enable {
-      home.packages = [pkgs.scaleway-cli];
+      # The SDK warns unless the config is exactly 0600, so the 0400 below
+      # tripped it on every call (on stdout, corrupting `-o json`). Flag only
+      # group/other bits instead; --replace-fail breaks the build if upstream moves.
+      home.packages = [
+        (pkgs.scaleway-cli.overrideAttrs (old: {
+          postConfigure =
+            (old.postConfigure or "")
+            + ''
+              chmod -R u+w vendor/github.com/scaleway/scaleway-sdk-go/scw
+              substituteInPlace vendor/github.com/scaleway/scaleway-sdk-go/scw/config.go \
+                --replace-fail 'fileInfo.Mode().Perm() != defaultConfigPermission' \
+                               'fileInfo.Mode().Perm()&0o077 != 0'
+            '';
+        }))
+      ];
 
       age.secrets.scw-config = {
         file = ./scw-config.age;
