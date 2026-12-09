@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from typing import NoReturn, Optional
 
+from .cargo import remove_build_directory, reported_build_directory
 from .gh import has_origin, pr_merged, stack_layers
 from .git import ProbeError, die, git, git_ok, info, inspect, is_within, normpath, probe, run
 from .repo import Located, Repo, RepoLock, current_repo, registered_worktrees, repos_under_root, stale_worktrees
@@ -477,8 +478,10 @@ def close_entry(repo: Repo, entry: Entry) -> None:
     if entry.branch:
         set_record(repo, entry.name, entry.branch)
     set_layers(repo, entry.name, stacked)
+    build = reported_build_directory(path)
     run(["git", "-C", repo.main, "worktree", "remove", "--force", path])
     prune_registration(repo, entry.registration)
+    remove_build_directory(path, build)
     info(f"closed {entry.name}")
     settle_branches(repo, entry.name, [*stacked, entry.branch] if entry.branch else stacked)
     if branch_exists(repo, entry.branch):
@@ -523,8 +526,10 @@ def cmd_drop(args: argparse.Namespace) -> None:
             _empty_submodules(path)
             if inspect(f"'{entry.name}'", lambda: dirty(path)):
                 _commit_wip(path, entry.name)
+            build = reported_build_directory(path)
             run(["git", "-C", repo.main, "worktree", "remove", "--force", path])
             prune_registration(repo, entry.registration)
+            remove_build_directory(path, build)
         else:
             # Only data that is still somewhere else can be dropped without a recovery point.
             if not entry.branch and entry.head:

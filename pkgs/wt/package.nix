@@ -7,6 +7,7 @@
   makeWrapper,
   git,
   coreutils,
+  cargo,
 }: let
   inherit ((builtins.fromTOML (builtins.readFile ./pyproject.toml))) project;
   runtime = [git coreutils];
@@ -21,7 +22,7 @@ in
     # `wt clean`'s checklist picker.
     dependencies = [python3Packages.prompt-toolkit];
     nativeBuildInputs = [makeWrapper];
-    nativeCheckInputs = [python3Packages.unittestCheckHook git coreutils];
+    nativeCheckInputs = [python3Packages.unittestCheckHook git coreutils cargo];
     unittestFlags = ["-s" "tests" "-p" "test_*.py"];
 
     # `unittestCheckHook` runs after install; pointing the suite at the installed command makes it
@@ -29,7 +30,8 @@ in
     env.WT_BIN = "${placeholder "out"}/bin/wt";
 
     postFixup = ''
-      wrapProgram $out/bin/wt --prefix PATH : ${lib.makeBinPath runtime}
+      # cargo comes last: a `cargo` earlier on PATH (the user's, a test's) wins; this one is the fallback.
+      wrapProgram $out/bin/wt --prefix PATH : ${lib.makeBinPath runtime} --suffix PATH : ${lib.makeBinPath [cargo]}
     '';
 
     meta = {

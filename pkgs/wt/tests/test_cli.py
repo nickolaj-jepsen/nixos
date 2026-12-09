@@ -1377,5 +1377,215 @@ class GitHub(Base):
         self.assertTrue(self.has_branch("offline"))
 
 
+class Cargo(Base):
+    """A fake `cargo` first on PATH reports a build directory for the worktree being removed."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.bin = Path(self.root, "cargo-bin")
+        self.bin.mkdir()
+        self.log = Path(self.root, "cargo-calls")
+        script = self.bin / "cargo"
+        script.write_text(
+            f'#!/bin/sh\necho "$PWD $*" >> "{self.log}"\n'
+            'prev=; ws=; for a in "$@"; do [ "$prev" = --manifest-path ] && ws=$(dirname "$a"); prev=$a; done\n'
+            'printf "%s" "$FAKE_CARGO_OUT" | sed "s|@WS@|$ws|g"\nexit "${FAKE_CARGO_RC:-0}"\n'
+        )
+        script.chmod(0o755)
+        self.env["PATH"] = f"{self.bin}{os.pathsep}{self.env['PATH']}"
+        self.write("Cargo.toml", "[workspace]\n")
+        self.commit("cargo")
+        self.cache = Path(self.root, "cache", "abc")
+        self.tagged(self.cache)
+
+    def tagged(self, directory: Path) -> Path:
+        directory.mkdir(parents=True)
+        (directory / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+        (directory / "artifact").write_text("built\n")
+        return directory
+
+    def report(self, directory: str | Path, workspace: str = "@WS@") -> None:
+        """The fake answers with the workspace it was asked about, unless told otherwise."""
+        self.env["FAKE_CARGO_OUT"] = json.dumps(
+            {"packages": [], "build_directory": str(directory), "workspace_root": workspace}
+        )
+
+    def close_with(self, verb: str) -> tuple[Path, subprocess.CompletedProcess]:
+        path = self.feature("topic") if verb == "land" else self.new("topic")
+        self.report(self.cache)
+        return path, self.wt("clean", "--yes") if verb == "clean" else self.wt(verb, "topic")
+
+    def test_every_verb_removes_the_reported_tagged_directory(self) -> None:
+        for verb in ("close", "clean", "land", "drop"):
+            with self.subTest(verb=verb):
+                self.cache.mkdir(parents=True, exist_ok=True)
+                (self.cache / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+                path, result = self.close_with(verb)
+                self.assertFalse(path.exists())
+                self.assertFalse(self.cache.exists(), result.stderr)
+                self.assertTrue(Path(self.root, "cache").is_dir())
+                self.assertIn("metadata --format-version 1 --no-deps --offline", self.log.read_text())
+                self.assertIn(str(path), self.log.read_text())
+                if verb != "drop":
+                    self.git("branch", "-D", "topic", check=False)
+
+    def test_cargo_is_asked_from_outside_the_repository(self) -> None:
+        path, _ = self.close_with("close")
+        line = self.log.read_text().splitlines()[0]
+        cwd, _, args = line.partition(" ")
+        self.assertEqual(os.path.realpath(cwd), os.path.realpath(path.parent))
+        self.assertNotEqual(os.path.realpath(cwd), os.path.realpath(path))
+        self.assertIn(f"--manifest-path {path}/Cargo.toml", args)
+
+    def assert_kept(self, target: Path, *, link_to: Path | None = None) -> None:
+        path = self.new("topic")
+        result = self.wt("close", "topic")
+        self.assertFalse(path.exists(), "the close still succeeds")
+        self.assertIn("wt: warning", result.stderr)
+        self.assertTrue(target.exists() or target.is_symlink(), f"{target} was removed")
+        if link_to is not None:
+            self.assertTrue((link_to / "artifact").exists())
+
+    def test_the_filesystem_root_is_kept(self) -> None:
+        self.report("/")
+        self.assert_kept(Path("/"))
+
+    def test_the_home_directory_is_kept(self) -> None:
+        (Path(self.root) / "CACHEDIR.TAG").write_text("x")
+        self.report(self.root)
+        self.assert_kept(Path(self.root, "repo"))
+        self.assertTrue(Path(self.root, "CACHEDIR.TAG").exists())
+
+    def test_an_ancestor_of_the_worktree_is_kept(self) -> None:
+        parent = Path(self.env["WT_WORKTREE_ROOT"])
+        parent.mkdir(parents=True, exist_ok=True)
+        (parent / "CACHEDIR.TAG").write_text("x")
+        self.report(parent)
+        self.assert_kept(parent)
+
+    def test_a_directory_without_a_tag_is_kept(self) -> None:
+        (self.cache / "CACHEDIR.TAG").unlink()
+        self.report(self.cache)
+        self.assert_kept(self.cache / "artifact")
+
+    def test_a_symlink_is_kept_with_its_target(self) -> None:
+        link = Path(self.root, "link")
+        link.symlink_to(self.cache)
+        self.report(link)
+        self.assert_kept(link, link_to=self.cache)
+
+    def test_a_path_through_a_symlink_is_kept(self) -> None:
+        link = Path(self.root, "link")
+        link.symlink_to(Path(self.root, "cache"))
+        self.report(link / "abc")
+        self.assert_kept(self.cache / "artifact")
+
+    def test_a_relative_path_is_kept(self) -> None:
+        self.report("cache/abc")
+        self.assert_kept(self.cache / "artifact")
+
+    def test_a_path_inside_the_worktree_is_named_as_such(self) -> None:
+        self.report("@WS@/target")
+        path = self.new("topic")
+        result = self.wt("close", "topic")
+        self.assertFalse(path.exists())
+        self.assertIn(f"wt: warning: kept the build directory {path}/target: it is inside the worktree", result.stderr)
+
+    def test_a_worktree_that_was_never_built_closes_without_a_warning(self) -> None:
+        self.report(Path(self.root, "cache", "never-built"))
+        path = self.new("topic")
+        result = self.wt("close", "topic")
+        self.assertFalse(path.exists())
+        self.assertNotIn("warning", result.stderr)
+        self.assertTrue((self.cache / "artifact").exists())
+
+    def test_garbage_output_is_kept_out_of_the_way(self) -> None:
+        self.env["FAKE_CARGO_OUT"] = "not json"
+        self.assert_kept(self.cache / "artifact")
+
+    def test_missing_build_directory_key_warns(self) -> None:
+        self.env["FAKE_CARGO_OUT"] = "{}"
+        self.assert_kept(self.cache / "artifact")
+
+    def test_an_answer_that_is_not_an_object_only_warns(self) -> None:
+        self.env["FAKE_CARGO_OUT"] = "[]"
+        self.assert_kept(self.cache / "artifact")
+
+    def test_a_failing_cargo_warns_and_the_close_succeeds(self) -> None:
+        self.report(self.cache)
+        self.env["FAKE_CARGO_RC"] = "101"
+        self.assert_kept(self.cache / "artifact")
+
+    def test_another_workspace_root_keeps_the_directory(self) -> None:
+        self.report(self.cache, workspace=str(Path(self.root, "elsewhere")))
+        self.assert_kept(self.cache / "artifact")
+
+    def test_a_git_checkout_is_kept(self) -> None:
+        (self.cache / ".git").mkdir()
+        self.report(self.cache)
+        self.assert_kept(self.cache / "artifact")
+
+    def test_a_directory_inside_a_git_checkout_is_kept(self) -> None:
+        checkout = Path(self.root, "checkout")
+        (checkout / ".git").mkdir(parents=True)
+        inner = self.tagged(checkout / "build")
+        self.report(inner)
+        self.assert_kept(inner / "artifact")
+
+    def test_a_nul_byte_in_the_path_only_warns(self) -> None:
+        self.env["FAKE_CARGO_OUT"] = json.dumps(
+            {"build_directory": f"{self.cache}\0b", "workspace_root": "@WS@"}
+        )
+        path = self.new("topic")
+        result = self.wt("close", "topic")
+        self.assertFalse(path.exists())
+        self.assertIn("wt: warning", result.stderr)
+        self.assertIn("closed topic", result.stderr)
+        self.assertTrue((self.cache / "artifact").exists())
+
+    def test_cargo_is_not_called_without_a_root_cargo_toml(self) -> None:
+        self.git("rm", "-q", "Cargo.toml")
+        self.commit("no cargo")
+        self.report(self.cache)
+        path = self.new("topic")
+        self.wt("close", "topic")
+        self.assertFalse(path.exists())
+        self.assertFalse(self.log.exists())
+        self.assertTrue((self.cache / "artifact").exists())
+
+    def test_a_symlinked_manifest_is_not_asked_about(self) -> None:
+        # Cargo hashes the path a manifest symlink points to: it would report that workspace's directory.
+        other = Path(self.root, "other")
+        other.mkdir()
+        (other / "Cargo.toml").write_text("[workspace]\n")
+        self.git("rm", "-q", "Cargo.toml")
+        Path(self.main, "Cargo.toml").symlink_to(other / "Cargo.toml")
+        self.commit("linked manifest")
+        self.report(self.cache)
+        self.assert_kept(self.cache / "artifact")
+        self.assertFalse(self.log.exists(), "cargo was asked")
+
+
+@unittest.skipUnless(shutil.which("cargo"), "no cargo on PATH")
+class RealCargo(Base):
+    """The real cargo, to prove that the repository's own configuration cannot aim the removal."""
+
+    def test_a_committed_build_dir_setting_cannot_aim_the_removal(self) -> None:
+        outside = Path(self.root, "outside", "other-checkout-build")
+        outside.mkdir(parents=True)
+        (outside / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+        (outside / "work").write_text("uncommitted\n")
+        self.write("Cargo.toml", '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n')
+        Path(self.main, "src").mkdir()
+        Path(self.main, ".cargo").mkdir()
+        self.write("src/lib.rs", "")
+        self.write(".cargo/config.toml", f'[build]\nbuild-dir = "{outside}"\n')
+        self.commit("cargo")
+        path = self.new("topic")
+        self.wt("close", "topic")
+        self.assertFalse(path.exists())
+        self.assertTrue((outside / "work").exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
