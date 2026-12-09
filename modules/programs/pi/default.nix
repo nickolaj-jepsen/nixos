@@ -71,8 +71,6 @@ in {
     # Load the pinned npm tree as local packages; startup never installs dependencies.
     packagePath = name: "${piPackages}/node_modules/${name}";
     extensions = mkExtensions pkgs pi;
-    # A stable package path lets /reload pick up a rebuilt parent integration.
-    parentPath = "${config.xdg.configHome}/pi/extensions/parent";
     # What this generation pins, from the flake input (agent-skills.nix builds every half).
     updates = config.fireproof.agents.updates;
     baselinePlugins = updates.baseline.plugins;
@@ -132,8 +130,8 @@ in {
       mkdir $out
       sed '/^Install: /d' ${agentBrowser}/skills/agent-browser/SKILL.md > $out/SKILL.md
     '';
-    # Shared behavior stays agent-agnostic. Delegation policy lives in parent/
-    # rather than in the durable agents' own system prompts.
+    # Shared behavior stays agent-agnostic. Delegation policy is core/delegation.ts:
+    # pi-agents builds its agents' prompts itself, so only the main session sees it.
     rules = builtins.readFile ../agent-context.md;
     env =
       {
@@ -206,11 +204,8 @@ in {
         # Twins never prompt a model: share tools, not the model router or telemetry.
         twinExtensions = map pluginPath (lib.filter (name: builtins.elem name ["exa" "docfix"]) pluginNames);
       };
-      # parent/ before core/: handlers chain in package order, which sets the
-      # system prompt's section order.
       packages =
         map packagePath thirdPartyPackages
-        ++ [parentPath]
         ++ map pluginPath pluginNames
         ++ ["${extensions}/core"]
         ++ lib.optional updates.enable "${updates.package}/share/agents-updates/pi";
@@ -293,7 +288,6 @@ in {
       home.file.".pi/agent/themes/fireproof.json".source = theme;
 
       home.packages = [wrapper spellChecker agentBrowser];
-      xdg.configFile."pi/extensions/parent".source = "${extensions}/parent";
 
       # Not at the default path: the dev shell of nickolaj-jepsen/agents falls back to this one.
       age.secrets.exa-api-key = {
