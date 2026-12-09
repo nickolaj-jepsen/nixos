@@ -32,8 +32,10 @@
   in {
     config = lib.mkIf config.fireproof.dev.scaleway.enable {
       # The SDK warns unless the config is exactly 0600, so the 0400 below
-      # tripped it on every call (on stdout, corrupting `-o json`). Flag only
-      # group/other bits instead; --replace-fail breaks the build if upstream moves.
+      # tripped it on every call (on stdout, corrupting `-o json`). Flag only bits
+      # beyond 0600, as proposed upstream (nickolaj-jepsen/scaleway-sdk-go,
+      # branch fix/config-permission-check-read-only); drop once scw ships it.
+      # --replace-fail breaks the build if upstream moves.
       home.packages = [
         (pkgs.scaleway-cli.overrideAttrs (old: {
           postConfigure =
@@ -42,7 +44,7 @@
               chmod -R u+w vendor/github.com/scaleway/scaleway-sdk-go/scw
               substituteInPlace vendor/github.com/scaleway/scaleway-sdk-go/scw/config.go \
                 --replace-fail 'fileInfo.Mode().Perm() != defaultConfigPermission' \
-                               'fileInfo.Mode().Perm()&0o077 != 0'
+                               'fileInfo.Mode().Perm()&^defaultConfigPermission != 0'
             '';
         }))
       ];
