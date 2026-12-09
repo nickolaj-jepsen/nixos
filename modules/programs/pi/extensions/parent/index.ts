@@ -3,18 +3,15 @@
  * load this package. One entry, so the features share one copy of each module
  * they import.
  *
- * Spellfix, questions, worktree and the frame around the prompt (chrome) are
- * agents plugins (`plugins/<name>`). This package keeps the parent-only
- * features, and the `pi-agents` lifecycle protocol (`hub.ts`) Herdr's child
- * monitors follow.
+ * Spellfix, questions, worktree, the frame around the prompt (chrome) and the
+ * link to Herdr (herdr-bridge) are agents plugins (`plugins/<name>`). This
+ * package keeps the parent-only features.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import delegation from "./delegation.ts";
-import herdr from "./herdr.ts";
 
 const FEATURES: [string, (pi: ExtensionAPI) => void][] = [
   ["delegation", delegation],
-  ["herdr", herdr],
 ];
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

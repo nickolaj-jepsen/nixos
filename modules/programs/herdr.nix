@@ -182,6 +182,22 @@
       };
     };
     uiDefaults = json.generate "herdr-ui-defaults.json" {layout = "nested";};
+    # What the mods of the agents' herdr-ui read about this machine instead of holding it in
+    # their code (its README, "The machine's file"): where checkouts are, which GitHub
+    # organisation is work, and the agent a work-queue card starts.
+    uiMachine = json.generate "herdr-ui-machine.json" {
+      checkouts = ["nixos" "dev/*" "dev/devenv-tilt/projects/*"];
+      workqueue = {
+        workOrg = "Digital-Udvikling";
+        agents = {
+          work =
+            if config.fireproof.claude-code.work.enable
+            then "claude-work"
+            else "claude";
+          personal = "claude";
+        };
+      };
+    };
     uiSource = inputs.agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr-ui;
     updates = config.fireproof.agents.updates;
     mergeConfig = pkgs.writeShellApplication {
@@ -217,6 +233,7 @@
       (lib.mkIf config.fireproof.desktop.enable {
         home.packages = [pkgs.herdr-desktop];
         fireproof.agents.updates.ui.herdr-ui = uiSource;
+        xdg.configFile."agents/herdr-ui.json".source = uiMachine;
 
         # Link the whole mod so removed upstream files disappear on upgrades too.
         # Walkthrough stores reports/preferences outside its source directory.
