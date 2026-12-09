@@ -1,5 +1,6 @@
 /**
- * Loads `@amaster.ai/pi-telemetry` when Phoenix tracing is enrolled (docs/agents.md).
+ * Loads `@amaster.ai/pi-telemetry` when Phoenix tracing is enrolled
+ * (modules/programs/phoenix-client/_client.nix).
  *
  * It lives in core/ because pi-agents runs child agents on pi-durable inside
  * this process: there is no child Pi session to hand `-e` flags to. The

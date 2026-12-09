@@ -64,10 +64,7 @@ in {
       inherit lib;
       colors = config.fireproof.theme.colors;
     }));
-    # The line under the editor is the `footer` app from the agents input, and this file is
-    # what it reads for the part that is this machine's: the theme above is pi's, and the
-    # spending policy is here. The frame around the prompt stays `chrome`'s, and reads no
-    # configuration file: it takes the readings from this row when both are installed.
+    # Read by the agents `footer` plugin as $PI_FOOTER_CONFIG: this machine's spending policy.
     footerConfig = pkgs.writeText "pi-footer.json" (builtins.toJSON (import ./_footer.nix));
     localModels = (import ../_llm-models.nix).${toString config.fireproof.dev.llm.vramGiB};
     localMaxTokens = 8192;
@@ -151,7 +148,6 @@ in {
       }
       // lib.optionalAttrs config.fireproof.desktop.enable {
         PI_HERDR_HC = lib.getExe' pkgs.herdr-core "hc";
-        PI_BG_HERDR_HC = lib.getExe' pkgs.herdr-core "hc";
       }
       // lib.optionalAttrs config.fireproof.dev.ai-usage.enable {
         PI_AI_USAGE_COMMAND = lib.getExe pkgs.ai-usage;

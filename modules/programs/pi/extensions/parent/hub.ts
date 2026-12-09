@@ -1,9 +1,6 @@
 /**
  * pi-agents' child lifecycle: the protocol herdr's monitors follow, independent of any UI.
- *
- * This lived beside the chrome's footer, which drew the counts; the frame is an agents app now
- * (`apps/chrome`), and this module stays for the parent's Herdr integration, which reads the same
- * snapshots to label its read-only child monitors.
+ * The parent's Herdr integration reads these snapshots to label its read-only child monitors.
  */
 
 /** Channels pi-agents publishes its child lifecycle on, independent of its UI. */
