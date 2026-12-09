@@ -35,7 +35,7 @@
             diagnostics = false;
             metrics = false;
           };
-          restore_on_startup = "last_session";
+          restore_on_startup = "empty_tab";
           # A path inside an already-open project still lands in that project's window.
           cli_default_open_behavior = "new_window";
           # Closing the last tab keeps the window; the window manager closes it.
