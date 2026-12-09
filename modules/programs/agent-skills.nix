@@ -13,29 +13,26 @@
     cfg = config.fireproof.agents;
     inherit (cfg) updates;
     upstream = inputs.agents.lib;
-    # The pinned input's builds for this system. A plugin's `path` is its `dist/`; its Claude
-    # half is validated and tested against the claude-code that runs it, which is the
-    # unwrapped package (`programs.claude-code.package`), not the wrapper — the wrapper's
-    # settings are built from these paths, so using it here would recurse.
-    plugins = (upstream.pluginsFor or (_: upstream.plugins)) pkgs;
-    claudePlugin = name:
-      upstream.mkClaudePlugin {
-        inherit pkgs;
-        claude-code = config.programs.claude-code.package;
-      }
-      name;
-    pluginNames = lib.attrNames (lib.filterAttrs (_: plugin: plugin.pi || plugin.claude) plugins);
+    # The pinned input's builds for this system: per plugin its `pi` half (its `dist/`) and
+    # its `claude` half, null where it has none. The Claude half is validated and tested
+    # against the claude-code that runs it, which is the unwrapped package
+    # (`programs.claude-code.package`), not the wrapper — the wrapper's settings are built
+    # from these paths, so using it here would recurse.
+    plugins = upstream.pluginsFor {
+      inherit pkgs;
+      claude-code = config.programs.claude-code.package;
+    };
     # What a switch pins: one path per variant, null where the plugin has no such half.
-    baselinePlugins = lib.genAttrs pluginNames (name: {
-      pi =
-        if plugins.${name}.pi
-        then plugins.${name}.path
-        else null;
-      claude =
-        if plugins.${name}.claude
-        then "${claudePlugin name}"
-        else null;
-    });
+    storePath = half:
+      if half == null
+      then null
+      else "${half}";
+    baselinePlugins =
+      lib.mapAttrs (_: plugin: {
+        pi = storePath plugin.pi;
+        claude = storePath plugin.claude;
+      })
+      plugins;
     baseline = {
       revision = inputs.agents.rev or "";
       plugins = baselinePlugins;
@@ -43,7 +40,7 @@
       ui = lib.mapAttrs (_: path: "${path}") updates.ui;
     };
     # Read by `agents`, which builds a published snapshot against this nixpkgs and reports on
-    # the pinned revision. AGENTS_CLAUDE is the package mkClaudePlugin runs (the unwrapped
+    # the pinned revision. AGENTS_CLAUDE is the package `pluginsFor` is given (the unwrapped
     # one), so a published Claude half is tested the same way the pinned one was. Kept apart
     # from AGENTS_CLI: the CLI's own wrapper exports these, so it cannot point at itself.
     envBase = {
