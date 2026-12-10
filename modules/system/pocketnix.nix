@@ -13,11 +13,6 @@
     imports = [inputs.pocketnix.nixosModules.default];
 
     config = lib.mkIf config.fireproof.pocketnix.enable {
-      # The option's default reads the kernel's buildDTBs, which pocketnix's prebuilt
-      # avf-kernel doesn't pass through; crosvm hands the guest its device tree anyway.
-      # Drop this once pocketnix's avf-kernel passthru has `buildDTBs = false`.
-      hardware.deviceTree.enable = false;
-
       pocketnix.guest = {
         enable = true;
         user = config.fireproof.username;
