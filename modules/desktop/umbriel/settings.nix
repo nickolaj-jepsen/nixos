@@ -28,12 +28,6 @@
       [(lib.escapeShellArg (dirOf scratchFile)) (lib.escapeShellArg scratchFile)]
       (builtins.readFile ./scripts/open-scratch.sh)));
 
-    scratchpadDismiss = lib.getExe (pkgs.writeShellApplication {
-      name = "umbriel-scratchpad-dismiss";
-      runtimeInputs = [pkgs.umbriel pkgs.jq];
-      text = builtins.readFile ./scripts/scratchpad-dismiss.sh;
-    });
-
     workspaceKitty = lib.getExe (pkgs.writeShellApplication {
       name = "umbriel-workspace-kitty";
       runtimeInputs = [pkgs.umbriel pkgs.jq config.programs.kitty.package pkgs.coreutils config.programs.niri-dynamic-workspaces.package];
@@ -217,6 +211,8 @@
           };
 
           # The scratch note (Mod+N): umbriel's named scratchpads launch and float it natively.
+          # Their default modal = true hides one on a click behind it, but not when the pointer
+          # comes back from another output.
           scratchpad = lib.optionals config.fireproof.dev.enable [
             {
               name = "zed";
@@ -426,24 +422,6 @@
           [pkgs.runtimeShell (lib.getExe pkgs.jq) smerge]
           (builtins.readFile ./scripts/smerge.sh);
       }));
-
-      # A click on a window behind a scratchpad hides the scratchpad.
-      systemd.user.services.umbriel-scratchpad-dismiss = lib.mkIf config.fireproof.dev.enable {
-        Unit = {
-          Description = "Hide an umbriel scratchpad when focus moves to a window behind it";
-          PartOf = ["graphical-session.target"];
-          After = ["graphical-session.target"];
-          ConditionEnvironment = "UMBRIEL_SOCKET";
-        };
-        Service = {
-          ExecStart = scratchpadDismiss;
-          # The subscription ends with a zero status when umbriel drops it.
-          Restart = "always";
-          RestartSec = 2;
-          Slice = "session.slice";
-        };
-        Install.WantedBy = ["graphical-session.target"];
-      };
 
       xdg.configFile."umbriel/config.toml".source = validated;
     };
