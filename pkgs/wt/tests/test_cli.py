@@ -7,6 +7,8 @@ Run with `PYTHONPATH=pkgs/wt python3 pkgs/wt/tests/test_cli.py`, or through
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -1389,7 +1391,9 @@ class Cargo(Base):
         script.write_text(
             f'#!/bin/sh\necho "$PWD $*" >> "{self.log}"\n'
             'prev=; ws=; for a in "$@"; do [ "$prev" = --manifest-path ] && ws=$(dirname "$a"); prev=$a; done\n'
-            'printf "%s" "$FAKE_CARGO_OUT" | sed "s|@WS@|$ws|g"\nexit "${FAKE_CARGO_RC:-0}"\n'
+            'out=$FAKE_CARGO_OUT; [ "$(basename "$ws")" = topic ] && [ -n "$FAKE_CARGO_OUT_TOPIC" ] && out=$FAKE_CARGO_OUT_TOPIC\n'
+            'printf "%s" "$out" | sed "s|@WS@|$ws|g; s|@NAME@|$(basename "$ws")|g"\n'
+            'exit "${FAKE_CARGO_RC:-0}"\n'
         )
         script.chmod(0o755)
         self.env["PATH"] = f"{self.bin}{os.pathsep}{self.env['PATH']}"
@@ -1412,26 +1416,47 @@ class Cargo(Base):
 
     def close_with(self, verb: str) -> tuple[Path, subprocess.CompletedProcess]:
         path = self.feature("topic") if verb == "land" else self.new("topic")
-        self.report(self.cache)
+        self.report(Path(self.root, "cache", "@NAME@"))
         return path, self.wt("clean", "--yes") if verb == "clean" else self.wt(verb, "topic")
 
     def test_every_verb_removes_the_reported_tagged_directory(self) -> None:
+        built = Path(self.root, "cache", "topic")
         for verb in ("close", "clean", "land", "drop"):
             with self.subTest(verb=verb):
-                self.cache.mkdir(parents=True, exist_ok=True)
-                (self.cache / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+                built.mkdir(parents=True, exist_ok=True)
+                (built / "CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
                 path, result = self.close_with(verb)
                 self.assertFalse(path.exists())
-                self.assertFalse(self.cache.exists(), result.stderr)
+                self.assertFalse(built.exists(), result.stderr)
                 self.assertTrue(Path(self.root, "cache").is_dir())
                 self.assertIn("metadata --format-version 1 --no-deps --offline", self.log.read_text())
                 self.assertIn(str(path), self.log.read_text())
                 if verb != "drop":
                     self.git("branch", "-D", "topic", check=False)
 
+    def test_a_directory_the_primary_checkout_reports_too_is_kept(self) -> None:
+        # A global CARGO_TARGET_DIR, or a template without the workspace hash, names one shared directory.
+        self.report(self.cache)
+        path = self.new("topic")
+        result = self.wt("close", "topic")
+        self.assertFalse(path.exists())
+        self.assertIn(f"kept the build directory {self.cache}: the primary checkout uses it too", result.stderr)
+        self.assertTrue((self.cache / "artifact").exists())
+
+    def test_a_directory_whose_sharing_cannot_be_checked_is_kept(self) -> None:
+        self.report(Path(self.root, "cache", "@NAME@"))
+        self.tagged(Path(self.root, "cache", "topic"))
+        path = self.new("topic")
+        self.env["FAKE_CARGO_OUT_TOPIC"] = self.env["FAKE_CARGO_OUT"]
+        self.env["FAKE_CARGO_OUT"] = "not json"
+        result = self.wt("close", "topic")
+        self.assertIn("could not tell whether it is shared", result.stderr)
+        self.assertTrue(Path(self.root, "cache", "topic", "artifact").exists())
+
     def test_cargo_is_asked_from_outside_the_repository(self) -> None:
         path, _ = self.close_with("close")
-        line = self.log.read_text().splitlines()[0]
+        # `new` asked about the primary checkout first; the close asks about the worktree.
+        line = self.log.read_text().splitlines()[-1]
         cwd, _, args = line.partition(" ")
         self.assertEqual(os.path.realpath(cwd), os.path.realpath(path.parent))
         self.assertNotEqual(os.path.realpath(cwd), os.path.realpath(path))
@@ -1564,6 +1589,234 @@ class Cargo(Base):
         self.report(self.cache)
         self.assert_kept(self.cache / "artifact")
         self.assertFalse(self.log.exists(), "cargo was asked")
+
+    # seeding a new worktree's build directory -----------------------------------
+
+    def primary_build(self) -> Path:
+        """The primary checkout's build directory; each workspace gets `cache/<folder name>`."""
+        self.report(Path(self.root, "cache", "@NAME@"))
+        return self.tagged(Path(self.root, "cache", "repo"))
+
+    def assert_not_seeded(self, warning: str | None = "wt: warning") -> Path:
+        result = self.wt("new", "topic")
+        path = Path(result.stdout.strip())
+        self.assertTrue(path.is_dir(), "the worktree is made either way")
+        self.assertFalse(Path(self.root, "cache", "topic").exists(), result.stderr)
+        if warning:
+            self.assertIn(warning, result.stderr)
+        else:
+            self.assertNotIn("warning", result.stderr)
+        self.assertNotIn("wt-seed", " ".join(os.listdir(Path(self.root, "cache"))))
+        return path
+
+    def seed_in_process(self, path: Path, cp_fails: bool = False) -> tuple[list[list[str]], str]:
+        """Run the seed here, not through `wt`: the test directory is rarely on a filesystem with
+        reflinks, and the installed `wt` puts its own `cp` first on PATH. The `cp` asked for is
+        recorded, then run as a plain copy (or made to fail the way a filesystem without reflinks does)."""
+        sys.path.insert(0, str(PKG_ROOT))
+        self.addCleanup(sys.path.remove, str(PKG_ROOT))
+        from unittest import mock
+
+        from wt import cargo
+
+        calls: list[list[str]] = []
+        real_run = subprocess.run
+
+        def recording(argv, *args, **kwargs):
+            calls.append(list(argv))
+            if argv[0] == "cp":
+                if cp_fails:
+                    return subprocess.CompletedProcess(argv, 1, "", "cp: failed to clone: Operation not supported\n")
+                argv = [a.replace("--reflink=always", "--reflink=auto") for a in argv]
+            return real_run(argv, *args, **kwargs)
+
+        environment = {key: self.env[key] for key in ("PATH", "HOME", "FAKE_CARGO_OUT")}
+        stderr = io.StringIO()
+        with mock.patch.dict(os.environ, environment), mock.patch.object(cargo.subprocess, "run", recording):
+            with contextlib.redirect_stderr(stderr):
+                cargo.seed_build_directory(self.main, str(path))
+        return calls, stderr.getvalue()
+
+    def test_new_seeds_from_the_primary_checkouts_build_directory(self) -> None:
+        source = self.primary_build()
+        (source / "debug" / "deps").mkdir(parents=True)
+        (source / "debug" / "deps" / "libdep.rlib").write_text("compiled\n")
+        os.utime(source / "artifact", (1_000_000, 1_000_000))
+        path = self.new("topic")
+        seeded = Path(self.root, "cache", "topic")
+        shutil.rmtree(seeded, ignore_errors=True)
+        calls, stderr = self.seed_in_process(path)
+        self.assertEqual((seeded / "debug" / "deps" / "libdep.rlib").read_text(), "compiled\n")
+        self.assertTrue((seeded / "CACHEDIR.TAG").is_file())
+        self.assertEqual((seeded / "artifact").stat().st_mtime, 1_000_000, "cp -a keeps timestamps")
+        self.assertIn(f"seeded the build directory {seeded} from {source}", stderr)
+        self.assertEqual(sorted(os.listdir(Path(self.root, "cache"))), ["abc", "repo", "topic"])
+        asked = self.log.read_text()
+        self.assertIn(f"--manifest-path {self.main}/Cargo.toml", asked)
+        self.assertIn(f"--manifest-path {path}/Cargo.toml", asked)
+        self.assertTrue((source / "artifact").is_file(), "the source stays")
+        copies = [argv for argv in calls if argv[0] == "cp"]
+        self.assertEqual(len(copies), 1, calls)
+        self.assertEqual(copies[0][:5], ["cp", "-a", "--reflink=always", "--", str(source)])
+        self.assertEqual(os.path.dirname(os.path.dirname(copies[0][5])), str(Path(self.root, "cache")))
+
+    def test_a_copy_that_cannot_reflink_seeds_nothing(self) -> None:
+        self.primary_build()
+        path = self.new("topic")
+        shutil.rmtree(Path(self.root, "cache", "topic"), ignore_errors=True)
+        _, stderr = self.seed_in_process(path, cp_fails=True)
+        self.assertIn("could not seed the build directory", stderr)
+        self.assertIn("failed to clone", stderr)
+        self.assertEqual(len(stderr.splitlines()), 1)
+        self.assertEqual(sorted(os.listdir(Path(self.root, "cache"))), ["abc", "repo"])
+
+    def test_an_existing_build_directory_is_not_written_into(self) -> None:
+        self.primary_build()
+        existing = Path(self.root, "cache", "topic")
+        existing.mkdir()
+        (existing / "mine").write_text("kept\n")
+        result = self.wt("new", "topic")
+        self.assertIn(f"did not seed the build directory {existing}: it exists already", result.stderr)
+        self.assertEqual(os.listdir(existing), ["mine"])
+
+    def test_a_primary_build_directory_without_a_tag_is_not_copied(self) -> None:
+        (self.primary_build() / "CACHEDIR.TAG").unlink()
+        self.assert_not_seeded("has no CACHEDIR.TAG")
+
+    def test_a_symlinked_primary_build_directory_is_not_copied(self) -> None:
+        self.report(Path(self.root, "cache", "@NAME@"))
+        Path(self.root, "cache", "repo").symlink_to(self.cache)
+        self.assert_not_seeded("it is a symlink")
+
+    def test_a_primary_build_directory_inside_the_checkout_is_not_copied(self) -> None:
+        self.report("@WS@/target")
+        self.tagged(Path(self.main, "target"))
+        path = self.assert_not_seeded(warning=None)
+        self.assertFalse((path / "target").exists())
+
+    def test_a_primary_that_was_never_built_seeds_nothing_quietly(self) -> None:
+        self.report(Path(self.root, "cache", "@NAME@"))
+        self.assert_not_seeded(warning=None)
+
+    def test_a_failing_cargo_only_warns_on_new(self) -> None:
+        self.primary_build()
+        self.env["FAKE_CARGO_RC"] = "101"
+        self.assert_not_seeded("could not ask cargo")
+
+    def test_a_symlinked_manifest_is_not_asked_about_on_new(self) -> None:
+        other = Path(self.root, "other")
+        other.mkdir()
+        (other / "Cargo.toml").write_text("[workspace]\n")
+        self.git("rm", "-q", "Cargo.toml")
+        Path(self.main, "Cargo.toml").symlink_to(other / "Cargo.toml")
+        self.commit("linked manifest")
+        self.primary_build()
+        self.assert_not_seeded("its Cargo.toml is a symlink")
+        self.assertFalse(self.log.exists(), "cargo was asked")
+
+    def test_new_without_a_root_cargo_toml_does_not_call_cargo(self) -> None:
+        self.git("rm", "-q", "Cargo.toml")
+        self.commit("no cargo")
+        self.primary_build()
+        self.assert_not_seeded(warning=None)
+        self.assertFalse(self.log.exists())
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads every file")
+    def topic_target(self, directory: Path | str) -> None:
+        self.env["FAKE_CARGO_OUT_TOPIC"] = json.dumps(
+            {"packages": [], "build_directory": str(directory), "workspace_root": "@WS@"}
+        )
+
+    def assert_target_refused(self, reason: str) -> None:
+        result = self.wt("new", "topic")
+        self.assertIn("did not seed the build directory", result.stderr)
+        self.assertIn(reason, result.stderr)
+
+    def test_a_target_the_primary_checkout_uses_too_is_not_seeded(self) -> None:
+        self.report(self.cache)
+        result = self.wt("new", "topic")
+        self.assertIn("the primary checkout uses it too", result.stderr)
+        self.assertEqual(sorted(os.listdir(self.cache)), ["CACHEDIR.TAG", "artifact"])
+
+    def test_a_target_that_resolves_elsewhere_is_not_seeded(self) -> None:
+        self.primary_build()
+        elsewhere = Path(self.root, "elsewhere")
+        elsewhere.mkdir()
+        Path(self.root, "link").symlink_to(elsewhere)
+        self.topic_target(Path(self.root, "link", "topic"))
+        self.assert_target_refused("it resolves to")
+        self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_a_target_inside_the_source_is_not_seeded(self) -> None:
+        source = self.primary_build()
+        self.topic_target(source / "nested")
+        self.assert_target_refused("it overlaps the primary checkout's build directory")
+        self.assertFalse((source / "nested").exists())
+
+    def test_a_source_that_holds_the_worktree_is_not_seeded(self) -> None:
+        trees = self.tagged(Path(self.root, "trees"))
+        self.report(trees)
+        self.topic_target(Path(self.root, "cache", "topic"))
+        self.assert_target_refused("holds the worktree")
+        self.assertFalse(Path(self.root, "cache", "topic").exists())
+
+    def test_a_target_inside_the_worktree_is_not_seeded(self) -> None:
+        self.primary_build()
+        self.topic_target("@WS@/target")
+        result = self.wt("new", "topic")
+        self.assertIn("it is inside the worktree", result.stderr)
+
+    def test_a_target_inside_a_git_checkout_is_not_seeded(self) -> None:
+        self.primary_build()
+        (Path(self.root, "checkout", ".git")).mkdir(parents=True)
+        self.topic_target(Path(self.root, "checkout", "build"))
+        self.assert_target_refused("it would be inside a git checkout")
+        self.assertFalse(Path(self.root, "checkout", "build").exists())
+
+    def test_stale_staging_folders_of_the_same_target_are_removed(self) -> None:
+        self.primary_build()
+        cache = Path(self.root, "cache")
+        stale = cache / ".topic.wt-seed-ab12_x9z"
+        stale.mkdir()
+        (stale / "build").mkdir()
+        keep = [cache / ".other.wt-seed-ab12_x9z", cache / ".topic.wt-seed-short", cache / ".topic.wt-seed-ab12_x9zz"]
+        for folder in keep:
+            folder.mkdir()
+        outside = Path(self.root, "outside")
+        outside.mkdir()
+        (outside / "mine").write_text("kept\n")
+        (cache / ".topic.wt-seed-linkedxx").symlink_to(outside)
+        self.wt("new", "topic")
+        self.assertFalse(stale.exists())
+        self.assertTrue(all(folder.is_dir() for folder in keep))
+        self.assertTrue((outside / "mine").is_file())
+        self.assertTrue((cache / ".topic.wt-seed-linkedxx").is_symlink())
+
+    def test_an_interrupted_copy_removes_its_staging_folder_and_warns(self) -> None:
+        source = self.primary_build()
+        target = Path(self.root, "cache", "topic")
+        sys.path.insert(0, str(PKG_ROOT))
+        self.addCleanup(sys.path.remove, str(PKG_ROOT))
+        from unittest import mock
+
+        from wt import cargo
+
+        def interrupted(argv, *args, **kwargs):
+            raise KeyboardInterrupt
+
+        stderr = io.StringIO()
+        with mock.patch.object(cargo.subprocess, "run", interrupted), contextlib.redirect_stderr(stderr):
+            with self.assertRaises(KeyboardInterrupt):
+                cargo._copy(str(source), str(target))
+        self.assertIn("not seeded", stderr.getvalue())
+        self.assertEqual(sorted(os.listdir(Path(self.root, "cache"))), ["abc", "repo"])
+
+    def test_a_failed_copy_warns_and_leaves_nothing_behind(self) -> None:
+        unreadable = self.primary_build() / "unreadable"
+        unreadable.write_text("secret\n")
+        unreadable.chmod(0)
+        self.addCleanup(unreadable.chmod, 0o644)
+        self.assert_not_seeded("could not seed the build directory")
 
 
 @unittest.skipUnless(shutil.which("cargo"), "no cargo on PATH")

@@ -52,7 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
         "Gitignored paths listed in the primary checkout's .worktreeinclude are copied in, except a\n"
         "nested node_modules whose folder is absent and holds nothing else in the primary checkout.\n"
         "Its submodules are cloned from it, with their listed paths copied when both are on the same\n"
-        "commit.",
+        "commit. In a Cargo workspace whose build directory lies outside the checkout, the new\n"
+        "worktree's build directory starts as a copy of the primary checkout's (reflinked; a filesystem\n"
+        "without reflinks gets no copy), unless it exists already.",
     )
     new.add_argument("name", help="worktree and branch name; slashes become dashes in the folder name")
     new.add_argument("base", nargs="?", help="ref a new branch starts from")
