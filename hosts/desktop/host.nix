@@ -17,7 +17,6 @@
     fireproof.scripts.tunnel-home.enable = true;
     fireproof.hardware.nvidia.enable = true;
     fireproof.claude-code.work.enable = true;
-    fireproof.networkd.enable = true;
   };
 
   homeManager = {lib, ...}: {
