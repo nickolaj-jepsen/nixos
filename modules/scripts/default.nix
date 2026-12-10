@@ -161,7 +161,7 @@
             coreutils
           ];
         })
-        pkgs.wt
+        (pkgs.wt.override {withCargo = config.fireproof.dev.rust.enable;})
       ]
       # Every dev host: a remote shell without a GUI editor opens nvim.
       ++ lib.optional config.fireproof.dev.enable editor-open

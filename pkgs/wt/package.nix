@@ -8,6 +8,8 @@
   git,
   coreutils,
   cargo,
+  # The fallback cargo, for cleaning up Rust worktrees' build directories; it brings rustc and LLVM.
+  withCargo ? true,
 }: let
   inherit ((builtins.fromTOML (builtins.readFile ./pyproject.toml))) project;
   runtime = [git coreutils];
@@ -31,7 +33,7 @@ in
 
     postFixup = ''
       # cargo comes last: a `cargo` earlier on PATH (the user's, a test's) wins; this one is the fallback.
-      wrapProgram $out/bin/wt --prefix PATH : ${lib.makeBinPath runtime} --suffix PATH : ${lib.makeBinPath [cargo]}
+      wrapProgram $out/bin/wt --prefix PATH : ${lib.makeBinPath runtime} ${lib.optionalString withCargo "--suffix PATH : ${lib.makeBinPath [cargo]}"}
     '';
 
     meta = {

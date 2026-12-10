@@ -124,8 +124,12 @@ let
         };
         pi = {
           enable = cascade (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
+          agent-browser.enable = cascade config.fireproof.dev.pi.enable "Give pi agent-browser, browser automation through nixpkgs' Chromium";
         };
         copilot.enable = cascade config.fireproof.dev.enable "Enable the GitHub Copilot CLI";
+        codex.enable = cascade config.fireproof.dev.enable "Enable the Codex CLI";
+        rust.enable = cascade config.fireproof.dev.enable "Rust tooling: rust-analyzer for the agents, and cargo behind wt's build-directory cleanup (rustc and LLVM come with it)";
+        mdfried.enable = cascade config.fireproof.dev.enable "Enable mdfried, the terminal markdown viewer";
         tilt.enable = cascade config.fireproof.dev.enable "Enable tilt";
         ai-usage.enable = cascade config.fireproof.dev.enable "Enable ai-usage, the agent subscription quota CLI";
         llm = {

@@ -115,6 +115,7 @@ in {
     # fetches a Chrome for Testing that NixOS can't run, so Linux points it at
     # nixpkgs' Chromium (the desktop's own, when chromium is enabled); macOS finds
     # Google Chrome in /Applications.
+    browser = config.fireproof.dev.pi.agent-browser.enable;
     agentBrowser = pkgs.symlinkJoin {
       name = "agent-browser";
       paths = [pkgs.unstable.agent-browser];
@@ -287,7 +288,7 @@ in {
       home.file.".pi/agent/APPEND_SYSTEM.md".text = rules;
       home.file.".pi/agent/themes/fireproof.json".source = theme;
 
-      home.packages = [wrapper spellChecker agentBrowser];
+      home.packages = [wrapper spellChecker] ++ lib.optional browser agentBrowser;
 
       # Not at the default path: the dev shell of nickolaj-jepsen/agents falls back to this one.
       age.secrets.exa-api-key = {
@@ -486,7 +487,7 @@ in {
       # into the prompt. fireproof.agents.updates then lists the effective skill store paths
       # in settings.json and excludes this directory's copies by name, so a publication reaches
       # the next launch or reload without a directory anything has to rewrite.
-      home.file.".agents/skills".source = pkgs.linkFarm "agent-skills" (config.fireproof.agents.skills // {agent-browser = agentBrowserSkill;});
+      home.file.".agents/skills".source = pkgs.linkFarm "agent-skills" (config.fireproof.agents.skills // lib.optionalAttrs browser {agent-browser = agentBrowserSkill;});
 
       home.file.".pi/agent/agents" = {
         source = agentRoles;

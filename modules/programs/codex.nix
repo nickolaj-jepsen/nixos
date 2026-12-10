@@ -22,7 +22,7 @@
     ...
   }: {
     config = lib.mkMerge [
-      (lib.mkIf config.fireproof.dev.enable {
+      (lib.mkIf config.fireproof.dev.codex.enable {
         home.packages = [pkgs.unstable.codex];
       })
       (lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {

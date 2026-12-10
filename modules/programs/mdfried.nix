@@ -74,7 +74,7 @@
     };
     configFile = (pkgs.formats.toml {}).generate "mdfried-config.toml" settings;
   in {
-    config = lib.mkIf config.fireproof.dev.enable (lib.mkMerge [
+    config = lib.mkIf config.fireproof.dev.mdfried.enable (lib.mkMerge [
       {home.packages = [pkgs.mdfried];}
       # confy's config dir: XDG on Linux, ProjectDirs("rs", "", "mdfried") on macOS.
       # force: a run before this leaf leaves mdfried's own font-only config there,

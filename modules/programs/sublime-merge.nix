@@ -35,7 +35,8 @@
 
     git = config.programs.git.package;
     gh = config.programs.gh.package;
-    wt = lib.getExe pkgs.wt;
+    # The build modules/scripts installs, or a second wt brings cargo back.
+    wt = lib.getExe (pkgs.wt.override {withCargo = config.fireproof.dev.rust.enable;});
     # wt and gh run other commands; a GUI launch may have no HM profile on PATH.
     toolPath = lib.makeBinPath ([git gh pkgs.openssh] ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.xdg-utils);
     setupPath = ''export PATH="${toolPath}:$PATH"'';
