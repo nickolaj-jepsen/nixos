@@ -246,7 +246,7 @@ let
         zram = cascade config.fireproof.hardware.physical "Enable compressed RAM swap (zram) for memory-pressure headroom without writing to disk.";
         nvidia.enable = lib.mkEnableOption "NVIDIA GPU support (open kernel module + VA-API video offload)";
         laptop = lib.mkEnableOption "laptop-specific configurations and tools";
-        battery = cascade config.fireproof.hardware.laptop "Enable battery support (UPower, power-profiles-daemon, the battery widget, suspend on idle).";
+        battery = cascade config.fireproof.hardware.laptop "Enable battery support (the battery widget, suspend on idle).";
       };
 
       # Cross-class fact read by home-manager halves. See: https://github.com/ChangeCaps/nixos-config
