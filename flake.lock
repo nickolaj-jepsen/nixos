@@ -872,11 +872,11 @@
         "zig-overlay": "zig-overlay"
       },
       "locked": {
-        "lastModified": 1796932947,
-        "narHash": "sha256-S+KgmSZMUk3swCy9wOiM3qPgWCrR9t4U7Qz9rLe2MLU=",
+        "lastModified": 1796933902,
+        "narHash": "sha256-e6wOAODjksDPVr39tl0KOPz/njfBNB17LH8ENtZcyuU=",
         "owner": "nickolaj-jepsen",
         "repo": "pocketnix",
-        "rev": "d8fdd244f9063c1b282f323e20df849ec69132eb",
+        "rev": "a47eb95b9bfe6336d8938208641f0797242ff828",
         "type": "github"
       },
       "original": {
