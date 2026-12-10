@@ -4,7 +4,7 @@
     lib,
     ...
   }: {
-    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable) {
+    config = lib.mkIf (config.fireproof.gui.enable && config.fireproof.dev.enable) {
       homebrew.casks = ["sublime-merge"];
     };
   };
@@ -56,14 +56,18 @@
       }
     ];
 
-    settings = {
-      font_face = config.fireproof.theme.font.monoFamily;
-      font_size = 10;
-      git_binary = lib.getExe git;
-      terminal_command = ''${terminal} --directory="$dir"'';
-    };
+    settings =
+      {
+        font_face = config.fireproof.theme.font.monoFamily;
+        font_size = 10;
+        git_binary = lib.getExe git;
+      }
+      # Without kitty (phone-vm) the app's own default stays, rather than pulling kitty in.
+      // lib.optionalAttrs (pkgs.stdenv.hostPlatform.isDarwin || config.programs.kitty.enable) {
+        terminal_command = ''${terminal} --directory="$dir"'';
+      };
   in {
-    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable) {
+    config = lib.mkIf (config.fireproof.gui.enable && config.fireproof.dev.enable) {
       home.packages = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.unstable.sublime-merge;
 
       home.file = {

@@ -4,13 +4,16 @@
     lib,
     ...
   }: {
-    config = lib.mkIf config.fireproof.desktop.enable {
-      programs = {
-        dconf.enable = true;
-        seahorse.enable = true;
-        evince.enable = true;
-      };
-    };
+    config = lib.mkMerge [
+      # The HM half's dconf settings need the service.
+      (lib.mkIf config.fireproof.gui.enable {programs.dconf.enable = true;})
+      (lib.mkIf config.fireproof.desktop.enable {
+        programs = {
+          seahorse.enable = true;
+          evince.enable = true;
+        };
+      })
+    ];
   };
   flake.modules.homeManager.gtk = {
     config,
@@ -101,7 +104,7 @@
       @define-color destructive_color @red;
     '';
   in {
-    config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
+    config = lib.mkIf (config.fireproof.gui.enable && pkgs.stdenv.hostPlatform.isLinux) {
       home.pointerCursor =
         fpLib.mkCursor pkgs
         // {
