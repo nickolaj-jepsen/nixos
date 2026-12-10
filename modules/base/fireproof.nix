@@ -149,6 +149,7 @@ let
       '';
 
       networkd.enable = lib.mkEnableOption "systemd-networkd wired networking";
+      networkmanager.enable = cascade config.fireproof.desktop.enable "NetworkManager, which Noctalia's Network page reads.";
       wsl.enable = lib.mkEnableOption "WSL configuration";
 
       tailscale = {

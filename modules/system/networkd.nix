@@ -1,4 +1,4 @@
-# Opt-in for headless hosts: desktops get NetworkManager (system/networkmanager.nix).
+# Opt-in: not for hosts on fireproof.networkmanager or whose networking is managed outside NixOS.
 {
   flake.modules.nixos.networkd = {
     config,
