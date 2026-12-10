@@ -11,11 +11,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796876094,
-        "narHash": "sha256-JVArY6DIT8sH8SSGhhySFSzVm5T4ZpyGnb2t3ifTrVY=",
+        "lastModified": 1796899891,
+        "narHash": "sha256-5/W2SJ5nZt0MwcZ9AWcAkzCv2snm4I6M44SHvxZwCvE=",
         "owner": "nickolaj-jepsen",
         "repo": "agents",
-        "rev": "2789524a72fe4538906c6e651d58adf9dd829c75",
+        "rev": "856736b16a451a40edf90d419c8e73a173c5fdee",
         "type": "github"
       },
       "original": {
