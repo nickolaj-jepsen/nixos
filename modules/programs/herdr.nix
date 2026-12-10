@@ -229,6 +229,14 @@
     config = lib.mkMerge [
       (lib.mkIf config.fireproof.herdr-core.enable {
         home.packages = [pkgs.herdr-core];
+        # Herdr starts an agent as `fish -ic 'command claude; exec fish -i'`, and fish gives a
+        # `-c` command no job control: the agent stays in fish's process group, so the terminal's
+        # foreground, whose folder Herdr reports as the pane's live folder, is fish. When the agent
+        # moves into a worktree, the sidebar and the space's name stay where it was launched.
+        # Full job control makes the agent its own foreground group.
+        programs.fish.interactiveShellInit = ''
+          set -q HC_TERMINAL_ID; and status job-control full
+        '';
       })
       (lib.mkIf config.fireproof.desktop.enable {
         home.packages = [pkgs.herdr-desktop];
