@@ -28,6 +28,9 @@ in {
         inherit (final.stdenv.hostPlatform) system;
         inherit (final) config;
       };
+      # The desktop follows unstable for new compositor and shell features. One override here
+      # keeps the NixOS module, the config check and the greeter on the same build.
+      inherit (final.unstable) umbriel noctalia noctalia-greeter;
     }
     // lib.genAttrs names (name: callPackage ./${name}/package.nix {});
 
