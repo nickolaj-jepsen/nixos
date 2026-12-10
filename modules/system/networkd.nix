@@ -1,4 +1,4 @@
-# Opt-in: not for hosts on NetworkManager or whose networking is managed outside NixOS.
+# Opt-in for headless hosts: desktops get NetworkManager (system/networkmanager.nix).
 {
   flake.modules.nixos.networkd = {
     config,

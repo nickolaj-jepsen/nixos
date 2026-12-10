@@ -12,7 +12,6 @@
       vramGiB = 12; # RTX 4070
     };
     fireproof.claude-code.work.enable = true;
-    fireproof.networkd.enable = true;
 
     # Work-owned machine: `tailscale up` by hand rather than enrolling itself
     # into the personal tailnet on first boot.
