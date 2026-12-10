@@ -193,6 +193,13 @@ new-host hostname username:
 deploy-remote hostname target:
     scripts/deploy-remote.sh {{ hostname }} {{ target }}
 
+[arg('hostname', pattern='[a-zA-Z0-9._-]+')]
+[confirm("Provision " + hostname + " onto the adb-attached phone? It gets new keys, and --replace destroys the guest's disk.")]
+[doc("Install a pocketnix host onto the adb-attached phone with new keys (YubiKey); args go to pocketnix's provision (--replace, --help)")]
+[group('install')]
+provision hostname *ARGS="":
+    scripts/provision.sh {{ hostname }} {{ ARGS }}
+
 [arg('target', pattern='[a-zA-Z0-9._@:+-]*')]
 [doc('Write hosts/<host>/facter.json from nixos-facter, run here or over ssh on a running target (never reinstalls)')]
 [group('install')]
