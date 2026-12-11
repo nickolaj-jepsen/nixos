@@ -8,6 +8,6 @@
     "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
     "@opentelemetry/otlp-exporter-base": "0.302.0",
     "@opentelemetry/sdk-trace-base": "2.12.0",
-    "pi-agents": "0.46.0"
+    "pi-agents": "0.47.0"
   }
 }
