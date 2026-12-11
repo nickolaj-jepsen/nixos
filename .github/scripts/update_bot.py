@@ -520,6 +520,7 @@ def cmd_nightly(args) -> None:
 # --- triage ------------------------------------------------------------------
 
 CANNOT_BUILD = re.compile(r"error: Cannot build '(/nix/store/[^']+\.drv)'")
+HASH_MISMATCH = re.compile(r"error: hash mismatch in fixed-output derivation '(/nix/store/[^']+\.drv)'")
 LEGACY_BUILDER = re.compile(r"builder for '(/nix/store/[^']+\.drv)' failed")
 INFLIGHT = re.compile(r"update-triage: timeout-inflight (/nix/store/\S+\.drv)")
 TIMESTAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -560,7 +561,7 @@ def parse_job_log(job: str, attrs: list[str], lines: list[str]) -> list[Failure]
             continue
         m = CANNOT_BUILD.search(line)
         root = m and any("builder failed" in nxt for nxt in lines[i + 1 : i + 3])
-        if not root and (m := LEGACY_BUILDER.search(line)):
+        if not root and (m := HASH_MISMATCH.search(line) or LEGACY_BUILDER.search(line)):
             root = True
         if root and m[1] not in failures:
             block = [line]
