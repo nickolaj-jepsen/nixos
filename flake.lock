@@ -78,13 +78,13 @@
         "type": "github"
       }
     },
-    "fenix_held1": {
+    "fenix": {
       "inputs": {
         "nixpkgs": [
           "tangled",
           "nixpkgs"
         ],
-        "rust-analyzer-src": "rust-analyzer-src_held1"
+        "rust-analyzer-src": "rust-analyzer-src"
       },
       "locked": {
         "lastModified": 1794750246,
@@ -100,7 +100,7 @@
         "type": "github"
       }
     },
-    "fetch-tangled_held1": {
+    "fetch-tangled": {
       "inputs": {
         "nixpkgs": [
           "tangled",
@@ -176,7 +176,7 @@
         "url": "https://git.lix.systems/lix-project/flake-compat.git"
       }
     },
-    "flake-compat_3_held1": {
+    "flake-compat_3": {
       "flake": false,
       "locked": {
         "lastModified": 1751685974,
@@ -210,9 +210,9 @@
         "type": "github"
       }
     },
-    "flake-utils_held1": {
+    "flake-utils": {
       "inputs": {
-        "systems": "systems_held1"
+        "systems": "systems"
       },
       "locked": {
         "lastModified": 1731533236,
@@ -269,9 +269,9 @@
         "type": "github"
       }
     },
-    "gomod2nix_held1": {
+    "gomod2nix": {
       "inputs": {
-        "flake-utils": "flake-utils_held1",
+        "flake-utils": "flake-utils",
         "nixpkgs": [
           "tangled",
           "nixpkgs"
@@ -366,7 +366,7 @@
         "type": "github"
       }
     },
-    "hydrant-dev_held1": {
+    "hydrant": {
       "flake": false,
       "locked": {
         "lastModified": 1792544679,
@@ -382,7 +382,7 @@
         "url": "https://tangled.org/ptr.pet/hydrant"
       }
     },
-    "hydrant_held1": {
+    "hydrant-dev": {
       "flake": false,
       "locked": {
         "lastModified": 1792544679,
@@ -398,7 +398,7 @@
         "url": "https://tangled.org/ptr.pet/hydrant"
       }
     },
-    "ibm-plex-mono-src_held1": {
+    "ibm-plex-mono-src": {
       "flake": false,
       "locked": {
         "lastModified": 1731402384,
@@ -426,7 +426,7 @@
         "type": "github"
       }
     },
-    "indigo_held1": {
+    "indigo": {
       "flake": false,
       "locked": {
         "lastModified": 1753693716,
@@ -462,13 +462,13 @@
         "type": "github"
       }
     },
-    "microvm_held1": {
+    "microvm": {
       "inputs": {
         "nixpkgs": [
           "tangled",
           "nixpkgs"
         ],
-        "spectrum": "spectrum_held1"
+        "spectrum": "spectrum"
       },
       "locked": {
         "lastModified": 1796148669,
@@ -677,7 +677,7 @@
         "type": "github"
       }
     },
-    "nixpkgs-go_held1": {
+    "nixpkgs-go": {
       "locked": {
         "lastModified": 1796087880,
         "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
@@ -693,7 +693,7 @@
         "type": "github"
       }
     },
-    "nixpkgs-pds_held1": {
+    "nixpkgs-pds": {
       "locked": {
         "lastModified": 1791734076,
         "narHash": "sha256-i5qk1kLiit98rRbh1AXmWBNT9QXC/y4l5Wk/u5EdpDQ=",
@@ -757,7 +757,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_4_held1": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1781216227,
         "narHash": "sha256-9mUW6gNwoN2SWc/l0fW4svPNOulXLl8ijqKyeSOGgJE=",
@@ -962,13 +962,13 @@
         "nvf": "nvf",
         "obsidian-extensions": "obsidian-extensions",
         "pocketnix": "pocketnix",
-        "tangled": "tangled_held1",
+        "tangled": "tangled",
         "tranquil": "tranquil",
         "treefmt-nix": "treefmt-nix",
         "walldye": "walldye"
       }
     },
-    "rust-analyzer-src_held1": {
+    "rust-analyzer-src": {
       "flake": false,
       "locked": {
         "lastModified": 1794699679,
@@ -1006,7 +1006,7 @@
         "type": "github"
       }
     },
-    "spectrum_held1": {
+    "spectrum": {
       "flake": false,
       "locked": {
         "lastModified": 1786032750,
@@ -1022,7 +1022,7 @@
         "url": "https://spectrum-os.org/git/spectrum"
       }
     },
-    "sqlite-lib-src_held1": {
+    "sqlite-lib-src": {
       "flake": false,
       "locked": {
         "lastModified": 1706631843,
@@ -1035,7 +1035,7 @@
         "url": "https://sqlite.org/2024/sqlite-amalgamation-3450100.zip"
       }
     },
-    "systems_held1": {
+    "systems": {
       "locked": {
         "lastModified": 1681028828,
         "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
@@ -1050,29 +1050,29 @@
         "type": "github"
       }
     },
-    "tangled_held1": {
+    "tangled": {
       "inputs": {
-        "fenix": "fenix_held1",
-        "fetch-tangled": "fetch-tangled_held1",
-        "flake-compat": "flake-compat_3_held1",
-        "gomod2nix": "gomod2nix_held1",
-        "hydrant": "hydrant_held1",
-        "hydrant-dev": "hydrant-dev_held1",
-        "ibm-plex-mono-src": "ibm-plex-mono-src_held1",
-        "indigo": "indigo_held1",
-        "microvm": "microvm_held1",
-        "nixpkgs": "nixpkgs_4_held1",
-        "nixpkgs-go": "nixpkgs-go_held1",
-        "nixpkgs-pds": "nixpkgs-pds_held1",
-        "sqlite-lib-src": "sqlite-lib-src_held1",
-        "timeless-fonts-src": "timeless-fonts-src_held1"
+        "fenix": "fenix",
+        "fetch-tangled": "fetch-tangled",
+        "flake-compat": "flake-compat_3",
+        "gomod2nix": "gomod2nix",
+        "hydrant": "hydrant",
+        "hydrant-dev": "hydrant-dev",
+        "ibm-plex-mono-src": "ibm-plex-mono-src",
+        "indigo": "indigo",
+        "microvm": "microvm",
+        "nixpkgs": "nixpkgs_4",
+        "nixpkgs-go": "nixpkgs-go",
+        "nixpkgs-pds": "nixpkgs-pds",
+        "sqlite-lib-src": "sqlite-lib-src",
+        "timeless-fonts-src": "timeless-fonts-src"
       },
       "locked": {
-        "lastModified": 1796765611,
-        "narHash": "sha256-Tt94orcTl3Czt4/5v/L28xiQ05DyFcFn93zCL4bxhQ0=",
+        "lastModified": 1797106064,
+        "narHash": "sha256-+yqjD0DpX0xmsBWYlrXj39HdWffiTqByIkT3drb2DJ0=",
         "ref": "refs/heads/master",
-        "rev": "e3e832b36385dcd1922f59a2ebeefcc5a4fa7d41",
-        "revCount": 7148,
+        "rev": "791ec256108e70d90eb9b072a3a798dd87b3b3aa",
+        "revCount": 7239,
         "type": "git",
         "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is"
       },
@@ -1081,7 +1081,7 @@
         "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is"
       }
     },
-    "timeless-fonts-src_held1": {
+    "timeless-fonts-src": {
       "flake": false,
       "locked": {
         "lastModified": 1791052084,
