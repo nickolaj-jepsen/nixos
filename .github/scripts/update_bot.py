@@ -651,19 +651,24 @@ def cmd_triage(args) -> None:
 
     failures, unknown = [], []
     for job in run_info["jobs"]:
-        if job["conclusion"] not in ("failure", "timed_out") or job["name"] == "CI gate":
+        if job["name"] == "CI gate":
             continue
-        attrs = job_attrs(job["name"])
+        # A hosted runner can go unassigned. The gate fails, but the job is
+        # cancelled and has no build log to attribute to an update.
+        if job["conclusion"] not in ("failure", "timed_out", "cancelled"):
+            continue
+        attrs = None if job["conclusion"] == "cancelled" else job_attrs(job["name"])
         if attrs is None:
-            unknown.append(job["name"])
+            unknown.append(job)
             continue
         raw = gh("run", "view", "--job", str(job["databaseId"]), "--log-failed", check=False)
         found = parse_job_log(job["name"], attrs, clean_log(raw))
         failures += found or [Failure(job["name"], "eval", attrs)]
 
     units = sorted(changed_units(base_ref))
-    print(f"Failures: {[f.name for f in failures]}; unknown jobs: {unknown}; units: {units}")
-    attribute(failures, units, base_ref)
+    print(f"Failures: {[f.name for f in failures]}; unknown jobs: {[j['name'] for j in unknown]}; units: {units}")
+    if failures:
+        attribute(failures, units, base_ref)
     unattributed = [f for f in failures if not f.units]
     held: dict[str, list[Failure]] = {}
     for f in failures:
@@ -720,9 +725,16 @@ def cmd_triage(args) -> None:
     if (unattributed or unknown) and not held:
         if run_info["attempt"] == 1:
             print("Nothing attributable; re-running the failed jobs once in case it was flaky.")
-            gh("run", "rerun", str(args.run_id), "--failed")
+            cancelled = [j for j in unknown if j["conclusion"] == "cancelled"]
+            if cancelled and len(unknown) == 1 and not unattributed:
+                gh("run", "rerun", "--job", str(cancelled[0]["databaseId"]))
+            elif cancelled:
+                # --failed can miss cancelled jobs; one request must cover them all.
+                gh("run", "rerun", str(args.run_id))
+            else:
+                gh("run", "rerun", str(args.run_id), "--failed")
         elif number:
-            names = ", ".join([f"`{f.job}: {f.name}`" for f in unattributed] + [f"`{j}`" for j in unknown])
+            names = ", ".join([f"`{f.job}: {f.name}`" for f in unattributed] + [f"`{j['name']}`" for j in unknown])
             gh(
                 "issue",
                 "comment",
