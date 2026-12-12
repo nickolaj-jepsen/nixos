@@ -18,9 +18,10 @@ in
       inherit (release) version cargoHash;
       src = prev.src.overrideAttrs {outputHash = release.srcHash;};
       zigDeps = prev.zigDeps.overrideAttrs {outputHash = release.zigDepsHash;};
-      # nixpkgs' 0.1.20 recipe drops the tests and their sandbox patches, which no
-      # longer apply; they are the tail of the older postPatch. Both lines can go
-      # once unstable has that recipe.
-      postPatch = lib.head (lib.splitString "# The tests use /var/tmp" prev.postPatch);
-      doCheck = false;
+      # 0.1.21 reworded the update hint targeted by nixpkgs' Settings patch.
+      postPatch =
+        lib.replaceStrings
+        ["A build from source: it updates with git, not here."]
+        ["This build updates with git."]
+        prev.postPatch;
     })
