@@ -1,0 +1,71 @@
+--- a/src/umbriel.rs
++++ b/src/umbriel.rs
+@@ -170,3 +170,3 @@
+     name: String,
+-    output: String,
++    home_output: String,
+ }
+@@ -211,3 +211,3 @@
+             name: name.clone(),
+-            output: entry.output.clone(),
++            home_output: entry.output.clone(),
+         })
+@@ -384,10 +384,9 @@
+     fn workspace_action(&self, action: &str, ws: &NativeWorkspace) -> anyhow::Result<()> {
+-        let selector = if ws.named {
+-            json!(ws.name)
++        if ws.named {
++            self.act(&json!({"cmd":"action", "action":action, "workspace":ws.name}))
+         } else {
+-            json!(ws.index)
+-        };
+-        self.act(
+-            &json!({"cmd":"action", "action":action, "workspace":selector, "output":ws.output}),
+-        )
++            self.act(
++                &json!({"cmd":"action", "action":action, "workspace":ws.index, "output":ws.output}),
++            )
++        }
+     }
+@@ -978,3 +977,2 @@
+             "workspace": name,
+-            "output": ws.output,
+         }))?;
+@@ -1368,3 +1366,3 @@
+                                 rule["name"].as_str().unwrap().to_owned(),
+-                                rule["output"].as_str().unwrap().to_owned(),
++                                rule["home_output"].as_str().unwrap().to_owned(),
+                             )
+@@ -1420,3 +1418,9 @@
+             let found = match &request["workspace"] {
+-                Value::String(name) => on_output().find(|w| w.named && w.name == *name),
++                Value::String(name) => {
++                    ensure!(
++                        request.get("output").is_none(),
++                        "named workspaces are global"
++                    );
++                    self.named(name)
++                }
+                 index => on_output().nth(index.as_u64().unwrap() as usize - 1),
+@@ -1474,2 +1478,6 @@
+                     );
++                    ensure!(
++                        request.get("output").is_none(),
++                        "named workspaces are global"
++                    );
+                     let name = request["workspace"].as_str().unwrap().to_owned();
+@@ -1511,3 +1519,3 @@
+                         .iter()
+-                        .map(|(name, output)| json!({"name": name, "output": output}))
++                        .map(|(name, output)| json!({"name": name, "home_output": output}))
+                         .collect();
+@@ -1676,3 +1684,3 @@
+         let legacy = format!(
+-            "{HEADER}{}\n[[workspace]]\nname = \"dyn-b\"\noutput = \"OUT-1\"\n",
++            "{HEADER}{}\n[[workspace]]\nname = \"dyn-b\"\nhome_output = \"OUT-1\"\n",
+             r#"{"dyn-b":{"output":"OUT-1","title":"Kept"}}"#
+@@ -1984,3 +1992,3 @@
+         assert_eq!(toml["workspace"][0]["name"].as_str(), Some("dyn-b"));
+-        assert_eq!(toml["workspace"][0]["output"].as_str(), Some("DP-2"));
++        assert_eq!(toml["workspace"][0]["home_output"].as_str(), Some("DP-2"));
+         let (owner, parsed) = parse_include(&contents).unwrap();

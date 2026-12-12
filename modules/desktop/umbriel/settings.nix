@@ -59,8 +59,8 @@
 
     staticWorkspaces = (import ../_workspaces.nix).static;
     workspaceBinds = lib.listToAttrs (lib.concatMap (w: [
-        (lib.nameValuePair "Mod+${lib.toUpper w.key}" "workspace-switch --name ${w.id}")
-        (lib.nameValuePair "Mod+Shift+${lib.toUpper w.key}" "column-move-to-workspace --name ${w.id}")
+        (lib.nameValuePair "Mod+${lib.toUpper w.key}" "workspace-switch ${w.id}")
+        (lib.nameValuePair "Mod+Shift+${lib.toUpper w.key}" "column-move-to-workspace ${w.id}")
       ])
       staticWorkspaces);
 
@@ -93,7 +93,7 @@
               (lib.filter (m: fpLib.outputName m != null) config.fireproof.monitors));
 
           # Named workspaces stay while empty; the rest are niri-style dynamic, stacked vertically.
-          workspace = map (w: {name = w.id;} // lib.optionalAttrs (primary != "") {output = primary;}) staticWorkspaces;
+          workspace = map (w: {name = w.id;} // lib.optionalAttrs (primary != "") {home_output = primary;}) staticWorkspaces;
 
           layout = {
             gap = 10;

@@ -30,8 +30,8 @@ let
     };
   };
 in {
-  # In order. `id` is the umbriel workspace's name: "01", because a bare 01 would mean
-  # position 1. `name` is the switcher's label for it.
+  # In order. `id` is the Umbriel workspace's name, not its position.
+  # `name` is the switcher's label for it.
   static = [
     {
       id = "01";

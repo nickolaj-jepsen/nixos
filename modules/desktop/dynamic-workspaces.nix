@@ -19,7 +19,11 @@
         enable = true;
         # Pass package explicitly to avoid upstream's `pkgs.system` warning
         # (its default uses the deprecated alias). TODO: fix upstream and drop.
-        package = inputs.niri-dynamic-workspaces.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        # Until umbriel-improvements targets Umbriel 1.0: named workspaces
+        # have a home_output in TOML and no output selector in IPC.
+        package = inputs.niri-dynamic-workspaces.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (prev: {
+          patches = (prev.patches or []) ++ [./umbriel/ndw-1.0.patch];
+        });
         settings = {
           general.hide_empty_static = true;
 
