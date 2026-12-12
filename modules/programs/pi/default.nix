@@ -178,7 +178,7 @@ in {
           "openai-codex/gpt-6.2-sol"
           "kimi-coding/k3.1-pro"
           "anthropic/claude-sonnet-5-5"
-          "openai-codex/gpt-6.2-astra"
+          "openai-codex/gpt-6.3-astra"
           "anthropic/claude-opus-5-5"
         ]
         ++ lib.optional config.fireproof.dev.llm.enable "local/*"
