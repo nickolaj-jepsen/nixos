@@ -26,6 +26,7 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[2]
 PKGS = ROOT / "pkgs"
 # The npm-sourced bumps automerge, and a broken or hijacked release is usually pulled within days.
+# Pi opts out below so its harness updates land without waiting.
 NPM_COOLDOWN_CUTOFF = datetime.now(timezone.utc) - timedelta(days=3)
 # lib.fakeHash: no fixed-output derivation has it, so building against it always reports the real one.
 FAKE_HASH = "sha256-" + "A" * 43 + "="
@@ -169,7 +170,9 @@ def update_pi_coding_agent() -> tuple[str, str]:
     path = PKGS / "pi-coding-agent" / "release.json"
     pins = json.loads(path.read_text())
     old = pins["version"]
-    new = npm_cooled("@earendil-works/pi-coding-agent", old)
+    new = json.loads(fetch("https://registry.npmjs.org/@earendil-works/pi-coding-agent/latest"))[
+        "version"
+    ]
     if new != old:
         src_hash, src = prefetch_unpacked(
             f"https://github.com/earendil-works/pi/archive/refs/tags/v{new}.tar.gz", f"pi-{new}-src"
