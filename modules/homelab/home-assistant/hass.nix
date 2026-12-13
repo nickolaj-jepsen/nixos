@@ -1,4 +1,8 @@
-{fpLib, ...}: {
+{
+  fpLib,
+  inputs,
+  ...
+}: {
   flake.modules.nixos.home-assistant-hass = {
     pkgs,
     config,
@@ -6,6 +10,10 @@
     ...
   }: let
     cfg = config.fireproof.homelab;
+    hassPkgs = import inputs.nixpkgs-hass {
+      inherit (pkgs.stdenv.hostPlatform) system;
+      inherit (pkgs) config;
+    };
     configDir = config.services.home-assistant.configDir;
     dev = import ./_devices.nix {inherit lib;};
     automations = import ./_automations.nix {inherit lib dev;};
@@ -117,9 +125,24 @@
 
       services.home-assistant = {
         enable = true;
-        package = pkgs.unstable.home-assistant;
+        package = hassPkgs.home-assistant.override {
+          packageOverrides = _: prev: {
+            # Backport the test clock from meteoalarmapi 0.11.0: the first lookup
+            # must be >30 days before the mocked 2027-01-01 cache refresh.
+            meteoalarmapi = prev.meteoalarmapi.overridePythonAttrs (old:
+              lib.optionalAttrs (old.version == "0.5.0") {
+                postPatch =
+                  (old.postPatch or "")
+                  + ''
+                    substituteInPlace tests/test_meteoalarmapi.py \
+                      --replace-fail $'\n        geocodes = update_geocodes(*BELFAST)' \
+                                     $'\n        with clock("2026-11-01T12:00:00"):\n            geocodes = update_geocodes(*BELFAST)'
+                  '';
+              });
+          };
+        };
         customComponents = [
-          pkgs.unstable.home-assistant-custom-components.adaptive_lighting
+          hassPkgs.home-assistant-custom-components.adaptive_lighting
         ];
         # Config-flow integrations (set up in the UI) still need their deps built in.
         # Only these: the module already adds every top-level `config` key below, plus its

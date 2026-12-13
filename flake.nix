@@ -25,6 +25,8 @@
     # nixos-* only advances once Hydra has built + tested it; release-* is the raw dev branch.
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    # Drop once nixos-unstable has Home Assistant 2026.12.2 (orjson security fix).
+    nixpkgs-hass.url = "github:nixos/nixpkgs/nixos-unstable-small";
     # Only for pkgs/llama-cpp-cuda; the update bot holds it back until cache.nixos-cuda.org has that build.
     nixpkgs-cuda.url = "github:nixos/nixpkgs/nixos-unstable";
 

@@ -693,6 +693,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-hass": {
+      "locked": {
+        "lastModified": 1797079148,
+        "narHash": "sha256-jDbozjjh6AYtBab0T/fz8mNDbT4oPb7V1wz3XIaxtk4=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "dbaa3cd017689b25b77c33159b6bed67818c92d3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-unstable-small",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs-pds": {
       "locked": {
         "lastModified": 1791734076,
@@ -956,6 +972,7 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-age": "nixpkgs-age",
         "nixpkgs-cuda": "nixpkgs-cuda",
+        "nixpkgs-hass": "nixpkgs-hass",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "noctalia-community-plugins": "noctalia-community-plugins",
         "noctalia-plugins": "noctalia-plugins",
