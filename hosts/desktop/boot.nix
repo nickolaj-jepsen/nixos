@@ -25,7 +25,15 @@
 
     # Fans, voltages and board temps: the Z390 AORUS ULTRA's IT8688E + IT8795E. Mainline it87
     # stops at the IT8689E, so this is the out-of-tree fork, which outranks the in-tree module.
-    boot.extraModulePackages = [config.boot.kernelPackages.it87];
+    # It installs to updates/ rather than the package's kernel/drivers/hwmon, which now holds the
+    # in-tree it87.ko.xz and collides with it in the kernel modules buildEnv.
+    boot.extraModulePackages = [
+      (config.boot.kernelPackages.it87.overrideAttrs (old: {
+        makeFlags =
+          builtins.filter (f: !(lib.hasPrefix "INSTALL_MOD_DIR=" f || lib.hasPrefix "MODDESTDIR=" f)) old.makeFlags
+          ++ ["INSTALL_MOD_DIR=updates"];
+      }))
+    ];
     boot.kernelModules = ["it87"];
 
     # Limine reads and hashes the whole initrd under Secure Boot, so its size is loader time.
