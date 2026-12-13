@@ -1,4 +1,8 @@
-{fpLib, ...}: {
+{
+  fpLib,
+  inputs,
+  ...
+}: {
   flake.modules.nixos.arr = {
     config,
     lib,
@@ -139,6 +143,15 @@
         sabnzbd = {
           inherit user group;
           enable = true;
+          package = pkgs.sabnzbd.override {
+            python3 =
+              pkgs.python3
+              // {
+                withPackages = packages:
+                  pkgs.python3.withPackages (ps:
+                    (import ./_orjson.nix {inherit inputs pkgs;}) (packages ps));
+              };
+          };
           configFile = null;
         };
         radarr = {

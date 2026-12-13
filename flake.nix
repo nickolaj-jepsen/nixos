@@ -27,6 +27,8 @@
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     # Drop once nixos-unstable has Home Assistant 2026.12.2 (orjson security fix).
     nixpkgs-hass.url = "github:nixos/nixpkgs/nixos-unstable-small";
+    # Remove with homelab/_orjson.nix when stable and unstable both carry NixOS/nixpkgs#600461.
+    nixpkgs-orjson.url = "github:nixos/nixpkgs/5ac721e69599234f46dc7a9e89de6c60b1554e3c";
     # Only for pkgs/llama-cpp-cuda; the update bot holds it back until cache.nixos-cuda.org has that build.
     nixpkgs-cuda.url = "github:nixos/nixpkgs/nixos-unstable";
 
