@@ -246,10 +246,10 @@
           online_backup.versions = 7;
         };
 
-        # Credentials are not provisioned: enrol a passkey (kept in Bitwarden) with
-        # `kanidm person credential create-reset-token nickolaj`, signed in as idm_admin.
-        # Account policy is not provisionable either: homelab-users is set by hand to
-        # `kanidm group account-policy credential-type-minimum homelab-users passkey`.
+        # Credentials are not provisioned: enrol a passkey (kept in Bitwarden) or a
+        # password with TOTP through `kanidm person credential create-reset-token nickolaj`,
+        # signed in as idm_admin. Account policy is not provisionable either: homelab-users
+        # is set by hand to `kanidm group account-policy credential-type-minimum homelab-users mfa`.
         # Never `attested_passkey`: Bitwarden passkeys carry no attestation.
         provision = {
           enable = true;
