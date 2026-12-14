@@ -59,7 +59,7 @@
             verify jellyfin/playback_reporting.db
             verify jellyfin/introskipper/introskipper-v2.db
           ''}
-          for app in radarr sonarr lidarr bazarr prowlarr sabnzbd seerr; do
+          for app in radarr sonarr lidarr bazarr prowlarr sabnzbd; do
             verify "arr/$app.sql"
           done
           out=/var/lib/node-exporter-textfile/media-restore.prom

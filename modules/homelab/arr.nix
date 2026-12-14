@@ -27,11 +27,6 @@
       lidarr = mediaDb "${config.services.lidarr.dataDir}/lidarr.db";
       bazarr = mediaDb "${config.services.bazarr.dataDir}/db/bazarr.db";
       sabnzbd = mediaDb "/var/lib/sabnzbd/admin/history1.db";
-      seerr = {
-        path = "/var/lib/seerr/db/db.sqlite3";
-        resticPath = "/var/lib/private/seerr/db/db.sqlite3";
-        runAs = ["DynamicUser=yes" "User=seerr" "StateDirectory=seerr" "StateDirectoryMode=0700"];
-      };
       prowlarr = {
         path = "${config.services.prowlarr.dataDir}/prowlarr.db";
         resticPath = "/var/lib/private/prowlarr/prowlarr.db";
