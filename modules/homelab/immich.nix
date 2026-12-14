@@ -13,6 +13,22 @@
     port = 2283;
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
+      # Immich's OAuth settings live in its database (Administration > Settings > OAuth):
+      # issuer https://idm.<domain>/oauth2/openid/immich, client immich, no secret,
+      # signing algorithm ES256 (Kanidm signs nothing with RS256).
+      services.kanidm.provision.systems.oauth2.immich = {
+        public = true;
+        displayName = "Immich";
+        originUrl = [
+          "https://${domain}/auth/login"
+          "https://${domain}/user-settings"
+          "https://${domain}/api/oauth/mobile-redirect"
+          "app.immich:///oauth-callback"
+        ];
+        originLanding = "https://${domain}";
+        scopeMaps.homelab-users = ["openid" "email" "profile"];
+      };
+
       services.restic.backups.homelab.paths = ["/var/lib/immich"];
 
       fireproof.homelab.exposure.publicVhosts."${domain}" = "the mobile app backs up through it; Immich's own login";

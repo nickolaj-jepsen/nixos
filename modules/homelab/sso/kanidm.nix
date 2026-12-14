@@ -27,6 +27,11 @@
       else vhost.allowed_groups)
     (lib.attrValues config.services.oauth2-proxy.nginx.virtualHosts));
     unmapped = lib.subtractLists (lib.attrNames ssoGroups) usedGroups;
+    # Apps map it to their own admin role, through a claim map of their client.
+    adminGroup = "homelab-admins";
+
+    fromEnv = config.fireproof.homelab.kanidm.clientSecretsFromEnv;
+    fromEnvDir = "/run/kanidm-client-secrets";
 
     # The theme: kanidm-theme/override.css, behind the palette and font it reads.
     # Its own store path: a bare ./path would put the whole flake source in the closure.
@@ -90,6 +95,26 @@
       restartServices = ["kanidm"];
     };
   in {
+    options.fireproof.homelab.kanidm.clientSecretsFromEnv = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options = {
+          secret = lib.mkOption {
+            type = lib.types.str;
+            description = "The age secret, an env file the app reads.";
+          };
+          variable = lib.mkOption {
+            type = lib.types.str;
+            description = "The variable in it that holds the client secret.";
+          };
+        };
+      });
+      default = {};
+      description = ''
+        Kanidm OAuth2 clients whose secret is one variable of the app's env file, so a
+        single generated secret serves both ends: the client name, then where the value is.
+      '';
+    };
+
     config = lib.mkIf config.fireproof.homelab.enable {
       assertions = [
         {
@@ -98,11 +123,15 @@
         }
       ];
 
-      age.secrets = lib.mapAttrs secret {
-        kanidm-admin = "Kanidm admin password; kanidm-domain-name logs in with it";
-        kanidm-idm-admin = "Kanidm idm_admin password; provisioning logs in with it";
-        kanidm-oauth2-proxy = "Client secret of oauth2-proxy's Kanidm OAuth2 client";
-      };
+      age.secrets =
+        lib.mapAttrs secret {
+          kanidm-admin = "Kanidm admin password; kanidm-domain-name logs in with it";
+          kanidm-idm-admin = "Kanidm idm_admin password; provisioning logs in with it";
+          kanidm-oauth2-proxy = "Client secret of oauth2-proxy's Kanidm OAuth2 client";
+          kanidm-nextcloud = "Client secret of Nextcloud's Kanidm OAuth2 client; nextcloud-sociallogin copies it into Nextcloud";
+        }
+        # The env files of clientSecretsFromEnv, read by kanidm-client-secrets below.
+        // lib.mapAttrs' (_: from: lib.nameValuePair from.secret {restartServices = ["kanidm"];}) fromEnv;
 
       fireproof.homelab.exposure.publicVhosts."${idmDomain}" = "Kanidm, the identity provider replacing Zitadel";
       services.nginx.virtualHosts."${idmDomain}" =
@@ -174,6 +203,25 @@
         '';
       };
 
+      # Kanidm wants the bare value in a file; the apps of clientSecretsFromEnv keep it in env files.
+      systemd.services.kanidm-client-secrets = lib.mkIf (fromEnv != {}) {
+        description = "Copy Kanidm client secrets out of the apps' env files";
+        requiredBy = ["kanidm.service"];
+        before = ["kanidm.service"];
+        partOf = ["kanidm.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          RuntimeDirectory = baseNameOf fromEnvDir;
+        };
+        script = lib.concatStrings (lib.mapAttrsToList (client: from: ''
+            value=$(sed -n 's/^${from.variable}=//p' ${config.age.secrets.${from.secret}.path})
+            [ -n "$value" ] || { echo "${from.secret} has no ${from.variable}" >&2; exit 1; }
+            printf %s "$value" | install -m 0400 -o kanidm /dev/stdin ${fromEnvDir}/${client}
+          '')
+          fromEnv);
+      };
+
       fireproof.homelab.dashboard.monitors.kanidm = {
         title = "Kanidm";
         url = "https://${idmDomain}";
@@ -211,22 +259,26 @@
           persons.nickolaj = {
             displayName = "Nickolaj Jepsen";
             mailAddresses = ["nickolaj1177@gmail.com"];
-            groups = lib.attrValues ssoGroups;
+            groups = lib.attrValues ssoGroups ++ [adminGroup];
           };
-          groups = lib.genAttrs (lib.attrValues ssoGroups) (_: {});
-
-          systems.oauth2.oauth2-proxy = {
-            displayName = "Homelab sites";
-            originUrl = "https://oauth2-proxy.${rootDomain}/oauth2/callback";
-            originLanding = "https://glance.${rootDomain}";
-            basicSecretFile = config.age.secrets.kanidm-oauth2-proxy.path;
-            preferShortUsername = true;
-            # Without a scope map a group's members get no token at all.
-            scopeMaps = lib.genAttrs (lib.attrValues ssoGroups) (_: ["openid" "email" "profile"]);
-            # oauth2-proxy must not request the `groups` scope: Kanidm then overwrites
-            # this claim with group UUIDs and SPNs.
-            claimMaps.groups.valuesByGroup = lib.mapAttrs' (value: group: lib.nameValuePair group [value]) ssoGroups;
-          };
+          groups = lib.genAttrs (lib.attrValues ssoGroups ++ [adminGroup]) (_: {});
+          # The apps declare their own clients, beside their other settings.
+          systems.oauth2 =
+            lib.mapAttrs (client: _: {basicSecretFile = "${fromEnvDir}/${client}";}) fromEnv
+            // {
+              oauth2-proxy = {
+                displayName = "Homelab sites";
+                originUrl = "https://oauth2-proxy.${rootDomain}/oauth2/callback";
+                originLanding = "https://glance.${rootDomain}";
+                basicSecretFile = config.age.secrets.kanidm-oauth2-proxy.path;
+                preferShortUsername = true;
+                # Without a scope map a group's members get no token at all.
+                scopeMaps = lib.genAttrs (lib.attrValues ssoGroups) (_: ["openid" "email" "profile"]);
+                # oauth2-proxy must not request the `groups` scope: Kanidm then overwrites
+                # this claim with group UUIDs and SPNs.
+                claimMaps.groups.valuesByGroup = lib.mapAttrs' (value: group: lib.nameValuePair group [value]) ssoGroups;
+              };
+            };
         };
       };
     };

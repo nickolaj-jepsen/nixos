@@ -33,10 +33,21 @@
       };
       age.secrets.tranquil-oidc = {
         file = ./tranquil-oidc.age;
-        description = "Tranquil PDS SSO_OIDC_CLIENT_ID and SSO_OIDC_CLIENT_SECRET for its Zitadel application";
-        issuer = "Zitadel (sso.nickolaj.com)";
-        roll = "manual";
+        description = "Tranquil PDS SSO_OIDC_CLIENT_ID and SSO_OIDC_CLIENT_SECRET for its Kanidm client";
+        issuer = "in-house";
+        roll = "auto";
+        generate = "SSO_OIDC_CLIENT_ID=tranquil-pds\nSSO_OIDC_CLIENT_SECRET={password}\n";
         restartServices = ["tranquil-pds"];
+      };
+      fireproof.homelab.kanidm.clientSecretsFromEnv.tranquil-pds = {
+        secret = "tranquil-oidc";
+        variable = "SSO_OIDC_CLIENT_SECRET";
+      };
+      services.kanidm.provision.systems.oauth2.tranquil-pds = {
+        displayName = "Tranquil PDS";
+        originUrl = "https://${domain}/oauth/sso/callback";
+        originLanding = "https://${domain}";
+        scopeMaps.homelab-users = ["openid" "email" "profile"];
       };
 
       services.postgresql = fpLib.mkPostgresDB {name = db;};
@@ -73,8 +84,8 @@
             "https://index.tangled.network"
           ];
           sso.oidc = {
-            issuer = "https://sso.${cfg.domain}";
-            display_name = "Zitadel";
+            issuer = "https://idm.${cfg.domain}/oauth2/openid/tranquil-pds";
+            display_name = "Fireproof Auth";
           };
         };
       };

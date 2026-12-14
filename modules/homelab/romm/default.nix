@@ -15,6 +15,7 @@
     uid = config.users.users.media.uid;
     gid = config.users.groups.media.gid;
     envFile = config.age.secrets.romm-env.path;
+    issuer = "https://idm.${cfg.domain}/oauth2/openid/romm";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.romm-env = {
@@ -23,6 +24,25 @@
         issuer = "in-house, Zitadel and the metadata providers";
         roll = "manual";
         owner = "postgres";
+      };
+      # Listed after romm-env, so its OIDC_CLIENT_* win over the old Zitadel ones there.
+      age.secrets.romm-oidc = {
+        file = ./romm-oidc.age;
+        description = "RomM OIDC_CLIENT_ID and OIDC_CLIENT_SECRET for its Kanidm client";
+        issuer = "in-house";
+        roll = "auto";
+        generate = "OIDC_CLIENT_ID=romm\nOIDC_CLIENT_SECRET={password}\n";
+        restartServices = ["docker-romm"];
+      };
+      fireproof.homelab.kanidm.clientSecretsFromEnv.romm = {
+        secret = "romm-oidc";
+        variable = "OIDC_CLIENT_SECRET";
+      };
+      services.kanidm.provision.systems.oauth2.romm = {
+        displayName = "RomM";
+        originUrl = "https://${domain}/api/oauth/openid";
+        originLanding = "https://${domain}";
+        scopeMaps.homelab-users = ["openid" "email" "profile"];
       };
 
       virtualisation.docker.enableOnBoot = true;
@@ -65,11 +85,12 @@
           DB_QUERY_JSON = builtins.toJSON {host = "/run/postgresql";};
 
           OIDC_ENABLED = "true";
-          OIDC_PROVIDER = "zitadel";
+          OIDC_PROVIDER = "kanidm";
           # UI-only; /api/login + /api/token stay open on purpose (OIDC fallback)
           DISABLE_USERPASS_LOGIN = "true";
           OIDC_ALLOW_REGISTRATION = "false";
-          OIDC_SERVER_APPLICATION_URL = "https://sso.${cfg.domain}";
+          OIDC_SERVER_APPLICATION_URL = issuer;
+          OIDC_SERVER_METADATA_URL = "${issuer}/.well-known/openid-configuration";
           OIDC_REDIRECT_URI = "https://${domain}/api/oauth/openid";
 
           HASHEOUS_API_ENABLED = "true";
@@ -85,7 +106,7 @@
 
           WEB_SERVER_CONCURRENCY = "4";
         };
-        environmentFiles = [envFile];
+        environmentFiles = [envFile config.age.secrets.romm-oidc.path];
         volumes = [
           "${stateDir}/data:/romm"
           "${stateDir}/redis:/redis-data"

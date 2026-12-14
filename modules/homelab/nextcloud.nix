@@ -6,6 +6,10 @@
     ...
   }: let
     cfg = config.fireproof.homelab;
+    host = "nextcloud.${cfg.domain}";
+    # sociallogin names the callback, and each account's link, after it: renaming it unlinks everyone.
+    provider = "kanidm";
+    issuer = "https://idm.${cfg.domain}/oauth2/openid/nextcloud";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       fireproof.homelab.dashboard.monitors.nextcloud = {
@@ -30,7 +34,7 @@
           enable = true;
           https = true;
           database.createLocally = true;
-          hostName = "nextcloud.${cfg.domain}";
+          hostName = host;
           config = {
             dbtype = "pgsql";
           };
@@ -40,6 +44,54 @@
             inherit (config.services.nextcloud.package.packages.apps) sociallogin;
           };
         };
+      };
+
+      age.secrets.kanidm-nextcloud.restartServices = ["nextcloud-sociallogin"];
+      services.kanidm.provision.systems.oauth2.nextcloud = {
+        displayName = "Nextcloud";
+        originUrl = "https://${host}/apps/sociallogin/custom_oidc/${provider}";
+        originLanding = "https://${host}";
+        basicSecretFile = config.age.secrets.kanidm-nextcloud.path;
+        # sociallogin 6.7 sends no code_challenge.
+        allowInsecureClientDisablePkce = true;
+        scopeMaps.homelab-users = ["openid" "email" "profile"];
+        # Not the `groups` scope: Kanidm then overwrites this claim with group UUIDs and SPNs.
+        claimMaps.groups.valuesByGroup = {
+          homelab-users = ["nextcloud"];
+          homelab-admins = ["admin"];
+        };
+      };
+
+      # sociallogin keeps its providers, client secret included, in the database.
+      systemd.services.nextcloud-sociallogin = {
+        description = "Point Nextcloud's sociallogin at Kanidm";
+        wantedBy = ["multi-user.target"];
+        after = ["nextcloud-setup.service"];
+        requires = ["nextcloud-setup.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        path = [config.services.nextcloud.occ pkgs.jq];
+        # Through stdin, so the secret never shows in a process list.
+        script = ''
+          jq -n --rawfile secret ${config.age.secrets.kanidm-nextcloud.path} '{apps: {sociallogin: {custom_providers: ({custom_oidc: [{
+            name: "${provider}",
+            title: "Fireproof Auth",
+            authorizeUrl: "https://idm.${cfg.domain}/ui/oauth2",
+            tokenUrl: "https://idm.${cfg.domain}/oauth2/token",
+            userInfoUrl: "${issuer}/userinfo",
+            logoutUrl: "",
+            clientId: "nextcloud",
+            clientSecret: ($secret | rtrimstr("\n")),
+            scope: "openid profile email",
+            displayNameClaim: "name",
+            groupsClaim: "groups",
+            groupMapping: {admin: "admin", nextcloud: "nextcloud"},
+            defaultGroup: "",
+            style: ""
+          }]} | tojson)}}}' | nextcloud-occ config:import
+        '';
       };
 
       # Daily healthcheck → #sys-info: catches the classic silent Nextcloud failures

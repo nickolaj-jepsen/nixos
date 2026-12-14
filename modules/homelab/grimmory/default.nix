@@ -31,6 +31,16 @@
     envFile = config.age.secrets.grimmory-env.path;
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
+      # Grimmory's OIDC settings live in its database (Settings > Authentication):
+      # issuer https://idm.<domain>/oauth2/openid/grimmory, client grimmory, no secret.
+      services.kanidm.provision.systems.oauth2.grimmory = {
+        public = true;
+        displayName = "Grimmory";
+        originUrl = ["https://${domain}/oauth2-callback" "grimmory://oauth2-callback"];
+        originLanding = "https://${domain}";
+        scopeMaps.homelab-users = ["openid" "email" "profile"];
+      };
+
       # Single secret line: DATABASE_PASSWORD=<alphanumeric> — read by the container
       # (docker --env-file) and sourced by the MariaDB hook below, so keep it free of
       # shell/SQL metacharacters. owner=mysql lets that hook read it; root (dockerd)
