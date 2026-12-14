@@ -55,6 +55,30 @@
         flags = ["stateful"];
         restartServices = ["docker-phoenix"];
       };
+      age.secrets.phoenix-oidc = {
+        file = ./phoenix-oidc.age;
+        description = "Phoenix's PHOENIX_OAUTH2_KANIDM_CLIENT_SECRET for its Kanidm client";
+        issuer = "in-house";
+        roll = "auto";
+        generate = "PHOENIX_OAUTH2_KANIDM_CLIENT_SECRET={password}\n";
+        restartServices = ["docker-phoenix"];
+      };
+      fireproof.homelab.kanidm.clientSecretsFromEnv.phoenix = {
+        secret = "phoenix-oidc";
+        variable = "PHOENIX_OAUTH2_KANIDM_CLIENT_SECRET";
+      };
+      # A first sign-in makes a Phoenix account of its own, beside admin@localhost.
+      services.kanidm.provision.systems.oauth2.phoenix = {
+        displayName = "Arize Phoenix";
+        originUrl = "https://${domain}/oauth2/kanidm/tokens";
+        originLanding = "https://${domain}";
+        scopeMaps.homelab-users = ["openid" "email" "profile"];
+        # One value, so the claim is a string. Without it Phoenix makes the account a viewer.
+        claimMaps.phoenix_role = {
+          joinType = "ssv";
+          valuesByGroup.homelab-admins = ["admin"];
+        };
+      };
       virtualisation.docker.enableOnBoot = true;
 
       users.users.phoenix = {
@@ -82,8 +106,17 @@
           PHOENIX_USE_SECURE_COOKIES = "true";
           PHOENIX_CSRF_TRUSTED_ORIGINS = "https://${domain}";
           PHOENIX_DEFAULT_RETENTION_POLICY_DAYS = "30";
+          # The callback is built on this, not on the request's Referer.
+          PHOENIX_ROOT_URL = "https://${domain}";
+          # "KANIDM" names the provider: it is in the callback path too.
+          PHOENIX_OAUTH2_KANIDM_DISPLAY_NAME = "Fireproof Auth";
+          PHOENIX_OAUTH2_KANIDM_CLIENT_ID = "phoenix";
+          PHOENIX_OAUTH2_KANIDM_OIDC_CONFIG_URL = "${(fpLib.kanidm cfg.domain).issuer "phoenix"}/.well-known/openid-configuration";
+          # Off by default, and Kanidm refuses a login without it.
+          PHOENIX_OAUTH2_KANIDM_USE_PKCE = "true";
+          PHOENIX_OAUTH2_KANIDM_ROLE_ATTRIBUTE_PATH = "phoenix_role";
         };
-        environmentFiles = [config.age.secrets.phoenix-env.path];
+        environmentFiles = [config.age.secrets.phoenix-env.path config.age.secrets.phoenix-oidc.path];
         user = "${toString uid}:${toString uid}";
         volumes = [
           "${stateDir}:/data"

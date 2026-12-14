@@ -13,6 +13,24 @@
 
       services.restic.backups.homelab.paths = ["/var/lib/audiobookshelf"];
 
+      # Audiobookshelf's OIDC settings live in its database (Settings > Authentication):
+      # issuer https://idm.<domain>/oauth2/openid/audiobookshelf (its auto-populate fills in
+      # the URLs), client audiobookshelf, signing algorithm ES256, match existing users by
+      # username. Kanidm made the secret:
+      # `kanidm system oauth2 show-basic-secret audiobookshelf`.
+      # The mobile app signs in this way only on a public URL, which the gate below is not.
+      services.kanidm.provision.systems.oauth2.audiobookshelf = {
+        displayName = "Audiobookshelf";
+        originUrl = [
+          "https://${domain}/auth/openid/callback"
+          "https://${domain}/auth/openid/mobile-redirect"
+        ];
+        originLanding = "https://${domain}";
+        # Matched on preferred_username: "nickolaj", not "nickolaj@idm.…".
+        preferShortUsername = true;
+        scopeMaps.homelab-users = ["openid" "email" "profile"];
+      };
+
       services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
 
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {

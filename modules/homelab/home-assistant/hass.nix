@@ -81,6 +81,17 @@
 
       services.restic.backups.homelab.paths = [configDir];
 
+      # No secret: the component recommends a public client, and PKCE covers it.
+      services.kanidm.provision.systems.oauth2.home-assistant = {
+        public = true;
+        displayName = "Home Assistant";
+        originUrl = "https://ha.${cfg.domain}/auth/oidc/callback";
+        originLanding = "https://ha.${cfg.domain}/auth/oidc/welcome";
+        # The user is matched on preferred_username: "nickolaj", not "nickolaj@idm.…".
+        preferShortUsername = true;
+        scopeMaps.homelab-users = ["openid" "profile"];
+      };
+
       fireproof.homelab.exposure.publicVhosts."ha.${cfg.domain}" = "companion apps and their webhooks; Home Assistant's own login";
       services.nginx.virtualHosts."ha.${cfg.domain}" = fpLib.mkVirtualHost {
         port = 8123; # HA 2026.8 keeps the port in .storage/http, not YAML; this is its default.
@@ -143,6 +154,7 @@
         };
         customComponents = [
           hassPkgs.home-assistant-custom-components.adaptive_lighting
+          hassPkgs.home-assistant-custom-components.auth_oidc
         ];
         # Config-flow integrations (set up in the UI) still need their deps built in.
         # Only these: the module already adds every top-level `config` key below, plus its
@@ -185,6 +197,20 @@
           http = {
             use_x_forwarded_for = true;
             trusted_proxies = ["127.0.0.1" "::1"];
+          };
+          # Signs in the Home Assistant user whose name is the Kanidm one, and makes no
+          # new users: so the roles and groups the component could map are never read.
+          auth_oidc = {
+            client_id = "home-assistant";
+            discovery_url = "${(fpLib.kanidm cfg.domain).issuer "home-assistant"}/.well-known/openid-configuration";
+            display_name = "Fireproof Auth";
+            # The component expects RS256, which Kanidm does not sign with.
+            id_token_signing_alg = "ES256";
+            features = {
+              automatic_user_linking = true;
+              require_existing_user = true;
+              include_groups_scope = false;
+            };
           };
           frontend = {};
           config = {};
