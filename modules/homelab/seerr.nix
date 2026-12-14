@@ -26,12 +26,9 @@
           };
         };
       };
-      jellyfin = {
-        ip = "127.0.0.1";
-        port = 8096;
-        useSsl = false;
-        externalHostname = "https://jellyfin.${cfg.domain}";
-      };
+      # The wizard requires a hostname, but /auth/jellyfin rejects one if
+      # jellyfin.ip is already set. Enter 127.0.0.1:8096 in the wizard.
+      jellyfin.externalHostname = "https://jellyfin.${cfg.domain}";
     });
   in {
     config = lib.mkIf cfg.enable {
