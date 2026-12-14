@@ -85,6 +85,7 @@
       services.kanidm.provision.systems.oauth2.home-assistant = {
         public = true;
         displayName = "Home Assistant";
+        imageFile = fpLib.selfhstIcon pkgs "home-assistant" "sha256-ELwfi9HHE5kKrjQkgvbLHApIgE0FjIbB198BVhjdvAk=";
         originUrl = "https://ha.${cfg.domain}/auth/oidc/callback";
         originLanding = "https://ha.${cfg.domain}/auth/oidc/welcome";
         # The user is matched on preferred_username: "nickolaj", not "nickolaj@idm.…".

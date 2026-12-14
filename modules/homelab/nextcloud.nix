@@ -62,6 +62,7 @@
         groups = lib.mapAttrs' (person: uid: lib.nameValuePair (uidGroup uid) {members = [person];}) accounts;
         systems.oauth2.nextcloud = {
           displayName = "Nextcloud";
+          imageFile = fpLib.selfhstIcon pkgs "nextcloud" "sha256-8ZNJz9BP3ZZpALby+JYRWNzUpl/VTMMgP2ZtzIWSckA=";
           originUrl = "https://${host}/apps/user_oidc/code";
           originLanding = "https://${host}";
           basicSecretFile = config.age.secrets.kanidm-nextcloud.path;

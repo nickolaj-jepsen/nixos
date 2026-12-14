@@ -296,6 +296,7 @@
             // {
               oauth2-proxy = {
                 displayName = "Homelab sites";
+                imageFile = fpLib.selfhstIcon pkgs "glance" "sha256-7PHhF/46xXlpEBFvwfvaYaID9L2fBNmHGw2CuG1CkUs=";
                 originUrl = "https://oauth2-proxy.${rootDomain}/oauth2/callback";
                 originLanding = "https://glance.${rootDomain}";
                 basicSecretFile = config.age.secrets.kanidm-oauth2-proxy.path;

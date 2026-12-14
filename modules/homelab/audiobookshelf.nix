@@ -2,6 +2,7 @@
   flake.modules.nixos.audiobookshelf = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     cfg = config.fireproof.homelab;
@@ -21,6 +22,7 @@
       # The mobile app signs in this way only on a public URL, which the gate below is not.
       services.kanidm.provision.systems.oauth2.audiobookshelf = {
         displayName = "Audiobookshelf";
+        imageFile = fpLib.selfhstIcon pkgs "audiobookshelf" "sha256-l3f2AWAnMgPnPvt6R3NN5At6V3TQdAdgBIhbAT70FGY=";
         originUrl = [
           "https://${domain}/auth/openid/callback"
           "https://${domain}/auth/openid/mobile-redirect"

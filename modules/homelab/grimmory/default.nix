@@ -18,6 +18,7 @@
   flake.modules.nixos.grimmory = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     cfg = config.fireproof.homelab;
@@ -38,6 +39,7 @@
       services.kanidm.provision.systems.oauth2.grimmory = {
         public = true;
         displayName = "Grimmory";
+        imageFile = fpLib.selfhstIcon pkgs "grimmory" "sha256-CQpBtbk2scdLidzvoPOALdkY2E8ZOhM6EbDUjLwvMEI=";
         originUrl = ["https://${domain}/oauth2-callback" "grimmory://oauth2-callback"];
         originLanding = "https://${domain}";
         # Grimmory always asks for groups and offline_access too, and Kanidm refuses the

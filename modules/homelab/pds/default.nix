@@ -11,6 +11,7 @@
   flake.modules.nixos.pds = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     cfg = config.fireproof.homelab;
@@ -45,6 +46,7 @@
       };
       services.kanidm.provision.systems.oauth2.tranquil-pds = {
         displayName = "Tranquil PDS";
+        imageFile = fpLib.selfhstIcon pkgs "bluesky" "sha256-VfXUAg68ty4ZwDyTrY3C6WxIwYtfP8z/qNtijPBZdzU=";
         originUrl = "https://${domain}/oauth/sso/callback";
         originLanding = "https://${domain}";
         scopeMaps.homelab-users = ["openid" "email" "profile"];

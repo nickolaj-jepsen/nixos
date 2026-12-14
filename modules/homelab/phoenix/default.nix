@@ -70,6 +70,7 @@
       # A first sign-in makes a Phoenix account of its own, beside admin@localhost.
       services.kanidm.provision.systems.oauth2.phoenix = {
         displayName = "Arize Phoenix";
+        imageFile = fpLib.selfhstIcon pkgs "opentelemetry" "sha256-yJJZpIpCM6j8oMWI1ld8NQN0unxilqUODEz+q+CqJ7E=";
         originUrl = "https://${domain}/oauth2/kanidm/tokens";
         originLanding = "https://${domain}";
         scopeMaps.homelab-users = ["openid" "email" "profile"];

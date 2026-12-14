@@ -97,6 +97,14 @@ in {
     issuer = client: "${origin}/oauth2/openid/${client}";
   };
 
+  # An icon of selfh.st's set, the dashboard's `sh:<name>`, as a file: a Kanidm client's
+  # imageFile, shown on Kanidm's Apps page.
+  selfhstIcon = pkgs: name: hash:
+    pkgs.fetchurl {
+      url = "https://cdn.jsdelivr.net/gh/selfhst/icons@797625b8ebb238ac5e3945835c53d22eca8205ed/svg/${name}.svg";
+      inherit hash;
+    };
+
   # ssoCookie: oauth2-proxy's session cookie is set for the whole homelab domain, so the
   # browser sends it to every site there, and an app that kept it could replay it against
   # the gated ones. Only oauth2-proxy itself is passed it ($sso_stripped_cookie: homelab/nginx.nix).

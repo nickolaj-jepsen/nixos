@@ -19,6 +19,7 @@
       services.kanidm.provision.systems.oauth2.immich = {
         public = true;
         displayName = "Immich";
+        imageFile = fpLib.selfhstIcon pkgs "immich" "sha256-tVCpS0Rd8vOw3kBcZTw9yUrroCEQtPVkJP9YPsB6pFw=";
         originUrl = [
           "https://${domain}/auth/login"
           "https://${domain}/user-settings"

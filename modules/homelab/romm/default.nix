@@ -2,6 +2,7 @@
   flake.modules.nixos.romm = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     cfg = config.fireproof.homelab;
@@ -41,6 +42,7 @@
       };
       services.kanidm.provision.systems.oauth2.romm = {
         displayName = "RomM";
+        imageFile = fpLib.selfhstIcon pkgs "romm" "sha256-EXHHHkL0uMHjlUxVCSxiASLW4qBmkopgGNskChTLHhU=";
         originUrl = "https://${domain}/api/oauth/openid";
         originLanding = "https://${domain}";
         scopeMaps.homelab-users = ["openid" "email" "profile"];
