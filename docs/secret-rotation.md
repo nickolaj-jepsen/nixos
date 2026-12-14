@@ -165,7 +165,7 @@ flowchart LR
 ```mermaid
 flowchart TD
   kadm["kanidm-admin, kanidm-idm-admin"] --> kdb["Kanidm database<br/>persons, passkeys, clients"]
-  kcs["kanidm-oauth2-proxy, kanidm-nextcloud,<br/>romm-oidc, tranquil-oidc, phoenix-oidc"] -->|"provisioned at start"| kdb
+  kcs["kanidm-oauth2-proxy, kanidm-nextcloud,<br/>kanidm-audiobookshelf, romm-oidc,<br/>tranquil-oidc, phoenix-oidc"] -->|"provisioned at start"| kdb
   kcs --> o2p["oauth2-proxy"]
   o2p --> gated["SSO-gated vhosts<br/>arr, glance, zigbee, navidrome, shelfmark"]
   kcs --> nc["Nextcloud user_oidc<br/>copied into Nextcloud's DB"]
@@ -423,15 +423,15 @@ If a token is believed to have been abused, also replace the cache keypair
 (`attic cache configure nixos --regenerate-keypair`, check `--help`), update
 `trusted-public-keys` in `modules/base/nix.nix`, and deploy every host.
 
-**Kanidm client secrets** (`kanidm-oauth2-proxy`, `kanidm-nextcloud`,
+**Kanidm client secrets** (`kanidm-oauth2-proxy`, `kanidm-nextcloud`, `kanidm-audiobookshelf`,
 `romm-oidc`, `tranquil-oidc`, `phoenix-oidc`) and **`oauth2-proxy-cookie.age`**
 
 ```bash
-just secret rotate kanidm-oauth2-proxy kanidm-nextcloud romm-oidc tranquil-oidc phoenix-oidc oauth2-proxy-cookie
+just secret rotate kanidm-oauth2-proxy kanidm-nextcloud kanidm-audiobookshelf romm-oidc tranquil-oidc phoenix-oidc oauth2-proxy-cookie
 ```
 
 Deploy. Kanidm restarts and provisions the new client secrets; oauth2-proxy,
-`nextcloud-user-oidc`, RomM, Tranquil PDS and Phoenix restart with them. Logins fail
+`nextcloud-user-oidc`, Audiobookshelf, RomM, Tranquil PDS and Phoenix restart with them. Logins fail
 only between the two restarts. A new cookie secret logs everyone out of the
 gated vhosts.
 

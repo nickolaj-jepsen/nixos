@@ -138,6 +138,7 @@
           kanidm-idm-admin = "Kanidm idm_admin password; provisioning and kanidm-settings log in with it";
           kanidm-oauth2-proxy = "Client secret of oauth2-proxy's Kanidm OAuth2 client";
           kanidm-nextcloud = "Client secret of Nextcloud's Kanidm OAuth2 client; nextcloud-user-oidc copies it into Nextcloud";
+          kanidm-audiobookshelf = "Client secret of Audiobookshelf's Kanidm OAuth2 client; Audiobookshelf's unit copies it into its database";
         }
         # The env files of clientSecretsFromEnv, read by kanidm-client-secrets below.
         // lib.mapAttrs' (_: from: lib.nameValuePair from.secret {restartServices = ["kanidm"];}) fromEnv;
