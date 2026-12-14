@@ -2,6 +2,7 @@
   flake.modules.nixos.phoenix = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     cfg = config.fireproof.homelab;
@@ -13,6 +14,34 @@
     pgSocket = "/run/postgresql";
     # Match the nonroot image so PostgreSQL can authenticate the container via peer.
     uid = 65532;
+
+    # The pinned amd64 image loads its Python 3.13 venv via PYTHONPATH, so
+    # .pth files don't run. Cover the native orjson package with the upstream
+    # alias until Phoenix ships a fixed parser. Recheck the ABI on image bumps.
+    site = "/phoenix/.venv/lib/python3.13/site-packages";
+    meteorjson = pkgs.fetchPypi {
+      pname = "meteorjson";
+      version = "3.13.0";
+      format = "wheel";
+      dist = "cp313";
+      python = "cp313";
+      abi = "cp313";
+      platform = "manylinux2014_x86_64.manylinux_2_17_x86_64";
+      hash = "sha256-BgxvMPvZbpQT/zSlMgwwdLUOhiTE5VIcAfAleXc8Dq8=";
+    };
+    compat = pkgs.fetchPypi {
+      pname = "meteorjson_orjson";
+      version = "0.1.0";
+      format = "wheel";
+      dist = "py3";
+      python = "py3";
+      hash = "sha256-pvs6KF1qg4i1qvneP/chrO3LOxlamMl2f07emZjm20A=";
+    };
+    parser = pkgs.runCommand "phoenix-meteorjson" {nativeBuildInputs = [pkgs.unzip];} ''
+      unzip -q ${meteorjson} 'meteorjson/*' -d "$out"
+      unzip -q ${compat} '_meteorjson_orjson/orjson/*'
+      mv _meteorjson_orjson/orjson "$out/orjson"
+    '';
   in {
     config = lib.mkIf (cfg.enable && cfg.phoenix.enable) {
       # Initial UI login: admin@localhost plus the password in this file. Keep
@@ -56,7 +85,12 @@
         };
         environmentFiles = [config.age.secrets.phoenix-env.path];
         user = "${toString uid}:${toString uid}";
-        volumes = ["${stateDir}:/data" "${pgSocket}:${pgSocket}:ro"];
+        volumes = [
+          "${stateDir}:/data"
+          "${pgSocket}:${pgSocket}:ro"
+          "${parser}/meteorjson:${site}/meteorjson:ro"
+          "${parser}/orjson:${site}/orjson:ro"
+        ];
         ports = ["127.0.0.1:${toString port}:6006"];
         extraOptions = ["--cap-drop=ALL" "--security-opt=no-new-privileges"];
       };
