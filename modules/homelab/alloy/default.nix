@@ -54,6 +54,22 @@
           forward_to      = [prometheus.relabel.homelab.receiver]
         }
 
+        prometheus.scrape "jellyfin" {
+          targets         = [{ __address__ = "127.0.0.1:8096" }]
+          scrape_interval = "1m"
+          forward_to      = [prometheus.relabel.jellyfin.receiver]
+        }
+
+        // Drop the per-route HTTP histograms and runtime internals before remote_write.
+        prometheus.relabel "jellyfin" {
+          rule {
+            source_labels = ["__name__"]
+            regex         = "up|homelab_jellyfin_streams"
+            action        = "keep"
+          }
+          forward_to = [prometheus.relabel.homelab.receiver]
+        }
+
         prometheus.relabel "homelab" {
           rule {
             target_label = "instance"

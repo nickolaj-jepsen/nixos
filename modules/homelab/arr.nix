@@ -198,6 +198,8 @@
         sabnzbd = {
           inherit user group;
           enable = true;
+          # SAB strips execute bits from files. Keep imports readable to Jellyfin via group media.
+          settings.misc.permissions = "750";
           package = pkgs.sabnzbd.override {
             python3 =
               pkgs.python3
@@ -223,16 +225,30 @@
         };
         bazarr = {
           # Manual config in /var/lib/bazarr/config/config.yaml (restic-backed):
-          # Default da+en, no cutoff, HI fallback; upgrades on, 7 days.
+          # Default da+en, no cutoff; upgrades on, 7 days.
           # Sonarr: download only monitored. Adaptive searches weekly after week 1.
           # Auto-sync 96 series / 86 movies; original audio + deep analysis on.
           # Providers: OpenSubtitles.com, subf2m, gestdown, supersubtitles, yify, animetosho, embedded.
-          # Treat embedded PGS/VobSub as absent; image subs make Jellyfin transcode.
-          # Refresh Jellyfin immediately; Sonarr/Radarr import srt.
+          # Sonarr/Radarr import srt.
           # SRT archive: /mnt/data/.subtitle-backup/.
           # Bound to 127.0.0.1 (Settings > General): it has no login, so the SSO gate is its only one.
           inherit user group;
           enable = true;
+          # Override the UI: image subtitles don't satisfy the da/en profile,
+          # but stay available until Bazarr finds a text replacement.
+          settings = {
+            general = {
+              use_embedded_subs = true;
+              ignore_pgs_subs = true;
+              ignore_vobsub_subs = true;
+              subfolder = "current";
+              use_jellyfin = true;
+            };
+            jellyfin = {
+              url = "http://127.0.0.1:8096";
+              refresh_method = "immediate";
+            };
+          };
         };
         prowlarr.enable = true;
       };

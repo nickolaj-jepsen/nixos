@@ -28,8 +28,18 @@
         # match: one file serves every site, and jails and audits need to tell them apart.
         appendHttpConfig = ''
           proxy_max_temp_file_size 0;
-          log_format vhost '$remote_addr - $remote_user [$time_local] "$request" '
-                           '$status $body_bytes_sent "$http_referer" "$http_user_agent" "$host"';
+          # Playback URLs can carry tokens, including in Referer. Keep the same
+          # fields for fail2ban on both the HTTP redirect and the HTTPS vhost.
+          map $server_name $logged_request {
+            default $request;
+            jellyfin.${cfg.domain} "$request_method $uri $server_protocol";
+          }
+          map $server_name $logged_referer {
+            default $http_referer;
+            jellyfin.${cfg.domain} "-";
+          }
+          log_format vhost '$remote_addr - $remote_user [$time_local] "$logged_request" '
+                           '$status $body_bytes_sent "$logged_referer" "$http_user_agent" "$host"';
           access_log /var/log/nginx/access.log vhost;
 
           # The request's cookies without oauth2-proxy's session: what fpLib.mkVirtualHost

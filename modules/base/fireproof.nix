@@ -189,6 +189,7 @@ let
           default = "nickolaj@fireproof.website";
           description = "Contact email registered with the ACME provider.";
         };
+        jellyfinPlugins.enable = cascade config.fireproof.homelab.enable "Manage Jellyfin plugins with Nix.";
         phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
         plex.enable = lib.mkEnableOption "Plex Media Server. Off by default: kept only until everyone has moved to Jellyfin";
         tangled = {
