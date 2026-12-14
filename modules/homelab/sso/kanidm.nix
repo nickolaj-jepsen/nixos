@@ -64,17 +64,10 @@
         group = "idm-tls";
         reloadServices = ["kanidm"];
       };
+      # acme-<domain> puts a placeholder certificate in place until the real one arrives.
       systemd.services.kanidm = {
-        # acme-<domain> puts a placeholder certificate in place until the real one arrives.
         wants = ["acme-${idmDomain}.service"];
         after = ["acme-${idmDomain}.service"];
-        # nixpkgs' secret-provisioning patch grants idm_admin the client-secret write only
-        # from the second start on (a new database returns before it runs), so the first
-        # start's provisioning fails with a 403. The restart then provisions everything.
-        serviceConfig = {
-          Restart = "on-failure";
-          RestartSec = "5s";
-        };
       };
 
       fireproof.homelab.dashboard.monitors.kanidm = {
