@@ -8,6 +8,7 @@
     cfg = config.fireproof.homelab;
     domain = "jellyfin.${cfg.domain}";
     jf = config.services.jellyfin;
+    libraries = ["movie" "radarr" "sonarr" "music"];
     plugins = lib.optionals cfg.jellyfinPlugins.enable (import ./_plugins.nix {
       inherit lib pkgs;
       jellyfin = jf.package;
@@ -54,7 +55,10 @@
           DeviceAllow = ["/dev/nvidiactl rw" "/dev/nvidia-uvm rw" "/dev/nvidia-uvm-tools rw" "/dev/nvidia-modeset rw"];
           ProtectHome = true;
           ProtectSystem = lib.mkForce "strict";
-          ReadOnlyPaths = ["/mnt/data"];
+          # Mask the pool (including future folders) and re-expose only library
+          # roots at their original paths: changing paths loses watched state.
+          TemporaryFileSystem = ["/mnt/data:ro"];
+          BindReadOnlyPaths = map (name: "/mnt/data/${name}") libraries;
           InaccessiblePaths = ["/mnt/data-disk" "-/var/lib/sonarr" "-/var/lib/radarr" "-/var/lib/lidarr" "-/var/lib/bazarr" "-/var/lib/sabnzbd"];
         };
         # nixpkgs either skips existing XML or replaces it wholesale, and doesn't
@@ -77,7 +81,7 @@
           TimeoutStartSec = "10min";
         };
         script = ''
-          ${lib.getExe pkgs.findutils} movie radarr sonarr music -user media -group media \
+          ${lib.getExe pkgs.findutils} ${lib.escapeShellArgs libraries} -user media -group media \
             \( -type f ! -perm -g+r -o -type d ! -perm -g+rx \) -exec chmod g+rX -- {} +
         '';
       };

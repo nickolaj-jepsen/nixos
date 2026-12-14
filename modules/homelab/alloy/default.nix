@@ -64,7 +64,7 @@
         prometheus.relabel "jellyfin" {
           rule {
             source_labels = ["__name__"]
-            regex         = "up|homelab_jellyfin_streams"
+            regex         = "up|homelab_jellyfin_(streams|transcode_reasons)"
             action        = "keep"
           }
           forward_to = [prometheus.relabel.homelab.receiver]

@@ -5,7 +5,7 @@
   serverAbi,
 }: let
   name = "Playback Metrics";
-  version = "1.0.0.0";
+  version = "1.1.0.0";
   targetAbi = serverAbi;
 in
   pkgs.runCommand "jellyfin-playback-metrics" {
