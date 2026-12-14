@@ -62,21 +62,33 @@
         };
       };
 
-      # sociallogin keeps its providers, client secret included, in the database.
-      systemd.services.nextcloud-sociallogin = {
+      # sociallogin keeps its providers, client secret included, in the database, as a typed
+      # sensitive array: occ config:import only writes strings, and config:app:set would put
+      # the secret on a command line. So the JSON goes through stdin to the app's own setter.
+      systemd.services.nextcloud-sociallogin = let
+        nc = config.services.nextcloud;
+        setProviders = pkgs.writeText "set-sociallogin-providers.php" ''
+          <?php
+          require_once 'lib/base.php';
+          $providers = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+          \OCP\Server::get(\OCP\IAppConfig::class)->setValueArray('sociallogin', 'custom_providers', $providers, false, true);
+        '';
+      in {
         description = "Point Nextcloud's sociallogin at Kanidm";
         wantedBy = ["multi-user.target"];
         after = ["nextcloud-setup.service"];
         requires = ["nextcloud-setup.service"];
+        environment.NEXTCLOUD_CONFIG_DIR = "${nc.datadir}/config";
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          User = "nextcloud";
+          WorkingDirectory = nc.finalPackage;
+          LoadCredential = "secret:${config.age.secrets.kanidm-nextcloud.path}";
         };
-        path = [config.services.nextcloud.occ pkgs.jq];
-        # Through stdin, so the secret never shows in a process list. custom_providers is an
-        # object, not a JSON string: sociallogin stores it typed as an array, and import refuses a type change.
+        path = [pkgs.jq];
         script = ''
-          jq -n --rawfile secret ${config.age.secrets.kanidm-nextcloud.path} '{apps: {sociallogin: {custom_providers: {custom_oidc: [{
+          jq -n --rawfile secret "$CREDENTIALS_DIRECTORY/secret" '{custom_oidc: [{
             name: "${provider}",
             title: "Fireproof Auth",
             authorizeUrl: "https://idm.${cfg.domain}/ui/oauth2",
@@ -91,7 +103,7 @@
             groupMapping: {admin: "admin", nextcloud: "nextcloud"},
             defaultGroup: "",
             style: ""
-          }]}}}}' | nextcloud-occ config:import
+          }]}' | ${nc.phpPackage}/bin/php ${setProviders}
         '';
       };
 
