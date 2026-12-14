@@ -27,6 +27,7 @@
       services.nginx.virtualHosts."${oathproxyDomain}" = fpLib.mkVirtualHost {
         port = 4180;
         websockets = true;
+        ssoCookie = true;
       };
 
       services.oauth2-proxy = {

@@ -6,6 +6,7 @@
     ...
   }: let
     cfg = config.fireproof.homelab;
+    ssoCookie = lib.escapeRegex config.services.oauth2-proxy.cookie.name;
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       networking.firewall.allowedTCPPorts = [80 443];
@@ -30,6 +31,14 @@
           log_format vhost '$remote_addr - $remote_user [$time_local] "$request" '
                            '$status $body_bytes_sent "$http_referer" "$http_user_agent" "$host"';
           access_log /var/log/nginx/access.log vhost;
+
+          # The request's cookies without oauth2-proxy's session: what fpLib.mkVirtualHost
+          # passes to an app. First the cookie at the head of the header, then anywhere after.
+          map $http_cookie $sso_stripped_cookie {
+            default $http_cookie;
+            "~^${ssoCookie}=[^;]*(?:;\s*)?(?<sso_rest>.*)$" $sso_rest;
+            "~^(?<sso_head>.*?);\s*${ssoCookie}=[^;]*(?<sso_tail>.*)$" $sso_head$sso_tail;
+          }
         '';
 
         # Bare-IP and unknown-name requests would otherwise fall through to the first

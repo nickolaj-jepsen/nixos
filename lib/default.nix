@@ -97,13 +97,19 @@ in {
     issuer = client: "${origin}/oauth2/openid/${client}";
   };
 
+  # ssoCookie: oauth2-proxy's session cookie is set for the whole homelab domain, so the
+  # browser sends it to every site there, and an app that kept it could replay it against
+  # the gated ones. Only oauth2-proxy itself is passed it ($sso_stripped_cookie: homelab/nginx.nix).
   mkVirtualHost = {
     port,
     host ? "127.0.0.1",
     websockets ? false,
     extraConfig ? "",
     extraLocations ? {},
-  }: {
+    ssoCookie ? false,
+  }: let
+    cookie = lib.optionalString (!ssoCookie) "proxy_set_header Cookie $sso_stripped_cookie;\n";
+  in {
     forceSSL = true;
     enableACME = true;
     locations =
@@ -113,9 +119,12 @@ in {
             proxyPass = "http://${host}:${toString port}";
           }
           // lib.optionalAttrs websockets {proxyWebsockets = true;}
-          // lib.optionalAttrs (extraConfig != "") {inherit extraConfig;};
+          // lib.optionalAttrs (cookie + extraConfig != "") {extraConfig = cookie + extraConfig;};
       }
-      // extraLocations;
+      // lib.mapAttrs (_: location:
+        location
+        // lib.optionalAttrs (location ? proxyPass) {extraConfig = cookie + (location.extraConfig or "");})
+      extraLocations;
   };
 
   mkPostgresDB = {

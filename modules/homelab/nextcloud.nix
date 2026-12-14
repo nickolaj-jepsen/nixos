@@ -27,6 +27,8 @@
         nginx.virtualHosts.${config.services.nextcloud.hostName} = {
           forceSSL = true;
           enableACME = true;
+          # oauth2-proxy's session cookie is not for the apps: see fpLib.mkVirtualHost.
+          locations."~ \\.php(?:$|/)".extraConfig = "fastcgi_param HTTP_COOKIE $sso_stripped_cookie if_not_empty;";
         };
 
         nextcloud = {
