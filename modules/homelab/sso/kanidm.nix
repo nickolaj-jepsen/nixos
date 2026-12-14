@@ -263,8 +263,12 @@
       services.restic.backups.homelab.paths = [config.services.kanidm.server.settings.online_backup.path];
 
       services.kanidm = {
-        # Upgrade one minor version at a time; nixpkgs drops old ones quickly.
+        # Upgrade one minor version at a time; nixpkgs drops old ones quickly. Before each,
+        # on the host: `sudo -u kanidm kanidmd domain upgrade-check -c /etc/kanidm/server.toml`.
         package = pkgs.kanidmWithSecretProvisioning_1_12;
+        # Puts kanidm and kanidmd on the host's PATH, for administration and docs/kanidm-restore.md.
+        client.enable = true;
+        client.settings.uri = idm.origin;
         server.enable = true;
         server.settings = {
           domain = idmDomain;
