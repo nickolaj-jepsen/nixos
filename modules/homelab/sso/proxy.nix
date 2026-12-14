@@ -7,6 +7,7 @@
   }: let
     rootDomain = config.fireproof.homelab.domain;
     idm = fpLib.kanidm rootDomain;
+    redis = config.services.redis.servers.oauth2-proxy;
     oathproxyDomain = "oauth2-proxy.${rootDomain}";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
@@ -39,7 +40,14 @@
         # Read through systemd credentials, so the kanidm-owned file serves both. Never
         # also set a client secret through keyFile: oauth2-proxy prefers that one.
         clientSecretFile = config.age.secrets.kanidm-oauth2-proxy.path;
-        cookie.secretFile = config.age.secrets.oauth2-proxy-cookie.path;
+        cookie = {
+          secretFile = config.age.secrets.oauth2-proxy-cookie.path;
+          # Kanidm's access tokens last 15 min and its refresh tokens 16 h. Each refresh
+          # asks Kanidm again, so a sign-out or a lost group ends the session here within
+          # 14 min, and it lasts no longer than the Kanidm login behind it (a day, by default).
+          refresh = "14m";
+          expire = "16h";
+        };
         # Never the `groups` scope: Kanidm then overwrites the claim map's `groups`
         # (sso/kanidm.nix) with group UUIDs and SPNs, and allowed_groups matches nothing.
         scope = "openid email profile";
@@ -52,14 +60,24 @@
           cookie-domain = ".${rootDomain}";
           # Kanidm requires PKCE.
           code-challenge-method = "S256";
+          # Kanidm ends the whole session when a refresh token is used twice. The Redis
+          # store locks a session while it refreshes; cookie sessions cannot, so two
+          # requests arriving together would sign the user out.
+          session-store-type = "redis";
+          redis-connection-url = "unix://${redis.unixSocket}";
         };
       };
+
+      # The sessions: each is encrypted with a secret only its cookie holds. They are kept
+      # on disk, so a reboot signs nobody out.
+      services.redis.servers.oauth2-proxy.enable = true;
+      users.users.oauth2-proxy.extraGroups = [redis.group];
 
       # oauth2-proxy exits on the first OIDC discovery failure, which made every switch
       # that restarted the identity provider end in "units failed". Poll for 2 min.
       systemd.services.oauth2-proxy = {
-        after = ["kanidm.service" "nginx.service"];
-        wants = ["kanidm.service"];
+        after = ["kanidm.service" "nginx.service" "redis-oauth2-proxy.service"];
+        wants = ["kanidm.service" "redis-oauth2-proxy.service"];
         # Without a start limit the ~125 s probe-plus-restart cycle never accumulates
         # inside systemd's default 10 s window, so a genuinely broken provider would spin
         # forever while the unit still reported "running" instead of failing.
