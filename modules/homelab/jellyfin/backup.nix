@@ -14,7 +14,9 @@
       # Restore with Jellyfin stopped: copy the snapshots into data/ without old -wal/-shm files.
       services.restic.backups.homelab = {
         paths = [jf.dataDir backup];
-        exclude = [jf.logDir "${backup}/.tmp-*"] ++ map (db: "${jf.dataDir}/data/${db}*") databases;
+        # Reading a snapshot with ordinary SQLite clients can leave stale
+        # sidecars. Restore only the self-contained files produced by .backup.
+        exclude = [jf.logDir "${backup}/.tmp-*" "${backup}/**/*.db-*" "${backup}/*.db-*"] ++ map (db: "${jf.dataDir}/data/${db}*") databases;
       };
       systemd.tmpfiles.rules = ["d ${backup} 0700 ${jf.user} ${jf.group} -"];
       systemd.services.jellyfin-db-backup = {
