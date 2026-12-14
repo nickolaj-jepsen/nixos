@@ -67,6 +67,8 @@
       # the secret on a command line. So the JSON goes through stdin to the app's own setter.
       systemd.services.nextcloud-sociallogin = let
         nc = config.services.nextcloud;
+        # occ's PHP, with the extensions the module adds (Redis for the cache); nc.phpPackage has none.
+        php = config.services.phpfpm.pools.nextcloud.phpPackage;
         setProviders = pkgs.writeText "set-sociallogin-providers.php" ''
           <?php
           require_once 'lib/base.php';
@@ -103,7 +105,7 @@
             groupMapping: {admin: "admin", nextcloud: "nextcloud"},
             defaultGroup: "",
             style: ""
-          }]}' | ${nc.phpPackage}/bin/php ${setProviders}
+          }]}' | ${php}/bin/php ${setProviders}
         '';
       };
 
