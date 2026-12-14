@@ -319,6 +319,11 @@ def test_render_gives_each_placeholder_its_own_value():
     assert all(len(value) == 48 and value.isalnum() for value in (first[2:], second[2:]))
 
 
+def test_render_key32_is_32_letters_and_digits():
+    value = render("{key32}").decode()
+    assert len(value) == 32 and value.isalnum()
+
+
 def test_manifest_is_the_one_the_nix_module_accepts():
     """The VM test's manifest is what modules/base/secrets/_lib.nix reads: each file's sha256, and its readers' fingerprints."""
     manifest = json.loads((FIXTURES / "manifest.json").read_text())

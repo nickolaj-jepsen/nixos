@@ -40,6 +40,8 @@ POST_QUANTUM = ("age1pq1", "age1tagpq1")
 # What a `generate` template may hold; each occurrence gets its own value.
 GENERATORS = {
     "{password}": lambda: "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(48)),
+    # For keys that must be exactly 32 bytes, such as oauth2-proxy's cookie secret.
+    "{key32}": lambda: "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32)),
 }
 
 # Run on the host that owns the identity, the new key on stdin: $1 path, $2 owner or -.
