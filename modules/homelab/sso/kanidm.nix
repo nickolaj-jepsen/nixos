@@ -31,6 +31,14 @@
     # Apps map it to their own admin role, through a claim map of their client.
     adminGroup = "homelab-admins";
 
+    # What provisioning has no option for; kanidm-settings applies it with the CLI.
+    # Never `attested_passkey`: Bitwarden passkeys carry no attestation.
+    accountPolicy.${ssoGroups.default}.credential-type-minimum = "mfa";
+    # They administer Kanidm as themselves, after a re-auth: idm_admin is for recovery.
+    admins = ["nickolaj"];
+    # A public client cannot skip the consent prompt.
+    confidentialClients = lib.attrNames (lib.filterAttrs (_: client: client.present && !client.public) config.services.kanidm.provision.systems.oauth2);
+
     fromEnv = config.fireproof.homelab.kanidm.clientSecretsFromEnv;
     fromEnvDir = "/run/kanidm-client-secrets";
 
@@ -126,8 +134,8 @@
 
       age.secrets =
         lib.mapAttrs secret {
-          kanidm-admin = "Kanidm admin password; kanidm-domain-name logs in with it";
-          kanidm-idm-admin = "Kanidm idm_admin password; provisioning logs in with it";
+          kanidm-admin = "Kanidm admin password; kanidm-settings logs in with it";
+          kanidm-idm-admin = "Kanidm idm_admin password; provisioning and kanidm-settings log in with it";
           kanidm-oauth2-proxy = "Client secret of oauth2-proxy's Kanidm OAuth2 client";
           kanidm-nextcloud = "Client secret of Nextcloud's Kanidm OAuth2 client; nextcloud-sociallogin copies it into Nextcloud";
         }
@@ -168,11 +176,11 @@
         after = ["acme-${idmDomain}.service"];
       };
 
-      # The domain's display name heads the login page and names the passkey in Bitwarden
-      # (the WebAuthn relying party), so it must be set before one is enrolled. Neither
-      # provisioning nor entry management may write it, and kanidmd reads it only at start.
-      systemd.services.kanidm-domain-name = {
-        description = "Set the Kanidm domain display name";
+      # The settings provisioning has no option for, applied after each start. Entry
+      # management is no way in: 1.12 drops a write to the domain or a built-in group
+      # without an error.
+      systemd.services.kanidm-settings = {
+        description = "Apply the Kanidm settings provisioning cannot";
         wantedBy = ["kanidm.service"];
         after = ["kanidm.service"];
         partOf = ["kanidm.service"];
@@ -180,27 +188,48 @@
           Type = "oneshot";
           RemainAfterExit = true;
         };
-        path = [pkgs.curl pkgs.gawk pkgs.jq];
-        script = let
-          url = "https://localhost:${toString port}";
-        in ''
-          want=${lib.escapeShellArg domainDisplayName}
-          cookies=$(mktemp)
-          trap 'rm -f "$cookies"' EXIT
-          auth() { curl -sSfk -c "$cookies" -b "$cookies" -H 'content-type: application/json' "$@" ${url}/v1/auth; }
-          session=$(auth -D - -o /dev/null -d '{"step":{"init2":{"username":"admin","issue":"token"}}}' \
-            | tr -d '\r' | awk 'tolower($1) == "x-kanidm-auth-session-id:" { print $2 }')
-          auth -H "x-kanidm-auth-session-id: $session" -o /dev/null -d '{"step":{"begin":"password"}}'
-          token=$(jq -n --rawfile pw ${config.age.secrets.kanidm-admin.path} '{step: {cred: {password: ($pw | rtrimstr("\n"))}}}' \
-            | auth -H "x-kanidm-auth-session-id: $session" -d @- | jq -er .state.success)
+        path = [config.services.kanidm.package pkgs.gnugrep pkgs.gnused];
+        environment = {
+          KANIDM_URL = "https://localhost:${toString port}";
+          # Loopback, and the certificate names ${idmDomain}: a placeholder until the first ACME run.
+          KANIDM_SKIP_HOSTNAME_VERIFICATION = "true";
+          KANIDM_ACCEPT_INVALID_CERTS = "true";
+        };
+        script = ''
+          HOME=$(mktemp -d)
+          trap 'rm -rf "$HOME"' EXIT
+          export HOME KANIDM_TOKEN_CACHE_PATH="$HOME/tokens"
+          # Each call warns four times that it does not verify the certificate.
+          kanidm() { command kanidm "$@" 2> >(grep -v WARN >&2); }
+          # Only these two accounts sign in with a bare password, read from the environment.
+          login() { KANIDM_PASSWORD=$(< "$2") kanidm login -D "$1"; }
+          login idm_admin ${config.age.secrets.kanidm-idm-admin.path}
+          login admin ${config.age.secrets.kanidm-admin.path}
 
-          have=$(curl -sSfk -H "authorization: Bearer $token" ${url}/v1/domain | jq -r '.[0].attrs.domain_display_name[0] // empty')
-          [ "$have" = "$want" ] && exit 0
-          jq -n --arg name "$want" '[$name]' \
-            | curl -sSfk -o /dev/null -X PUT -H "authorization: Bearer $token" -H 'content-type: application/json' -d @- \
-              ${url}/v1/domain/_attr/domain_display_name
-          echo "display name set to $want; restarting kanidm to load it"
-          systemctl restart --no-block kanidm.service
+          ${lib.concatStrings (lib.mapAttrsToList (group: policy: ''
+              kanidm group account-policy enable ${group} -D idm_admin
+              ${lib.concatStrings (lib.mapAttrsToList (setting: value: ''
+                  kanidm group account-policy ${setting} ${group} ${lib.escapeShellArg (toString value)} -D idm_admin
+                '')
+                policy)}
+            '')
+            accountPolicy)}
+          kanidm group add-members idm_admins ${lib.escapeShellArgs admins} -D idm_admin
+          ${lib.concatMapStrings (client: ''
+              kanidm system oauth2 disable-consent-prompt ${client} -D idm_admin
+            '')
+            confidentialClients}
+
+          # The display name heads the login page and names the passkey in Bitwarden (the
+          # WebAuthn relying party), so it must be set before one is enrolled. The page
+          # follows a change at once; the relying party is built at start.
+          want=${lib.escapeShellArg domainDisplayName}
+          have=$(kanidm system domain show -D admin | sed -n 's/^domain_display_name: //p')
+          if [ "$have" != "$want" ]; then
+            kanidm system domain set-displayname "$want" -D admin
+            echo "display name set to $want; restarting kanidm to load it"
+            systemctl restart --no-block kanidm.service
+          fi
         '';
       };
 
@@ -249,9 +278,7 @@
 
         # Credentials are not provisioned: enrol a passkey (kept in Bitwarden) or a
         # password with TOTP through `kanidm person credential create-reset-token nickolaj`,
-        # signed in as idm_admin. Account policy is not provisionable either: homelab-users
-        # is set by hand to `kanidm group account-policy credential-type-minimum homelab-users mfa`.
-        # Never `attested_passkey`: Bitwarden passkeys carry no attestation.
+        # signed in as idm_admin. Account policy is not provisionable either: see accountPolicy.
         provision = {
           enable = true;
           idmAdminPasswordFile = config.age.secrets.kanidm-idm-admin.path;
