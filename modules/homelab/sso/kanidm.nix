@@ -150,7 +150,7 @@
           Type = "oneshot";
           RemainAfterExit = true;
         };
-        path = [pkgs.curl pkgs.jq];
+        path = [pkgs.curl pkgs.gawk pkgs.jq];
         script = let
           url = "https://localhost:${toString port}";
         in ''
