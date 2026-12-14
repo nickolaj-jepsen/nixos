@@ -1,5 +1,5 @@
 {fpLib, ...}: {
-  # Kanidm, the successor to Zitadel: both run until every client has moved over.
+  # Kanidm, the identity provider behind every SSO login.
   flake.modules.nixos.sso-kanidm = {
     config,
     lib,
@@ -10,7 +10,7 @@
     # Passkeys are bound to `domain`: changing it later strands every one of them.
     idmDomain = "idm.${rootDomain}";
     port = 8443;
-    # Zitadel's instance name.
+    # Zitadel's instance name, kept when Kanidm replaced it.
     domainDisplayName = "Fireproof Auth";
     certDir = config.security.acme.certs.${idmDomain}.directory;
 
@@ -133,7 +133,7 @@
         # The env files of clientSecretsFromEnv, read by kanidm-client-secrets below.
         // lib.mapAttrs' (_: from: lib.nameValuePair from.secret {restartServices = ["kanidm"];}) fromEnv;
 
-      fireproof.homelab.exposure.publicVhosts."${idmDomain}" = "Kanidm, the identity provider replacing Zitadel";
+      fireproof.homelab.exposure.publicVhosts."${idmDomain}" = "Kanidm, the identity provider every SSO login lands on";
       services.nginx.virtualHosts."${idmDomain}" =
         lib.recursiveUpdate (fpLib.mkVirtualHost {
           inherit port;

@@ -164,11 +164,12 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  zm["zitadel-master"] --> zdb["Zitadel database<br/>clients, signing keys, users"]
-  zdb --> o2p["oauth2-proxy-keyfile<br/>client secret + cookie secret"]
+  kadm["kanidm-admin, kanidm-idm-admin"] --> kdb["Kanidm database<br/>persons, passkeys, clients"]
+  kcs["kanidm-oauth2-proxy, kanidm-nextcloud,<br/>romm-oidc, tranquil-oidc"] -->|"provisioned at start"| kdb
+  kcs --> o2p["oauth2-proxy"]
   o2p --> gated["SSO-gated vhosts<br/>arr, glance, zigbee, navidrome, shelfmark"]
-  zdb --> romm["romm-env<br/>OIDC client"]
-  zdb --> nc["Nextcloud sociallogin<br/>client secret in Nextcloud's DB"]
+  kcs --> nc["Nextcloud sociallogin<br/>copied into Nextcloud's DB"]
+  kcs --> apps2["RomM, Tranquil PDS"]
 
   mz["mosquitto-zigbee2mqtt"] <-->|"same value"| z2m["zigbee2mqtt-secret.yaml<br/>password"]
   mh["mosquitto-ha"] <-->|"same value"| ha["Home Assistant MQTT integration<br/>.storage, set in the UI"]
@@ -189,11 +190,10 @@ flowchart TD
   rp["restic-password + restic-env"] --> repo["b2:fireproof-backup"]
 ```
 
-- **Zitadel.** The master key encrypts secrets inside Zitadel's database; it is
-  useless without that database and the database is unreadable without it.
-  Client secrets are issued by Zitadel and held by oauth2-proxy
-  (`oauth2-proxy-keyfile`), RomM (`romm-env`) and Nextcloud (in its own DB, not
-  this repo). The oauth2-proxy cookie secret is independent of Zitadel.
+- **Kanidm.** Every client secret is invented here and pushed into Kanidm by
+  provisioning each time it starts, so one `just secret rotate` and a deploy
+  move both ends. Immich and Grimmory are public clients with no secret. The
+  passkeys live in Bitwarden and Kanidm's database; no repo secret encrypts them.
 - **MQTT.** Each mosquitto user's password exists twice: in the mosquitto file
   and at its client. For Zigbee2MQTT both halves are in this repo; for Home
   Assistant the client half lives in HA's `.storage`.
@@ -217,18 +217,18 @@ flowchart TD
 
 ### In the picture but not in the repo
 
-| Thing                                  | Where                                                                                              | Relation                                       |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Host age identities                    | `/etc/age/*.identity`; `~/.config/age/identity` on macbook and dev-ao                              | Never in git; made by `just secret enrol`      |
-| Identities of hosts not yet switched   | Bitwarden notes `age identities: <host>`                                                           | Delete each once its host has switched         |
-| sshd host keys                         | `/etc/ssh/ssh_host_*`                                                                              | The Ed25519 one was in git (section 4)         |
-| ACME account and certificate keys      | `/var/lib/acme`                                                                                    | Never in git; reissued by lego                 |
-| Tailscale node keys                    | `/var/lib/tailscale`                                                                               | Never in git                                   |
-| Attic cache signing key                | atticd's database                                                                                  | Trusted via `modules/base/nix.nix`             |
-| Data encrypted by a repo secret        | Zitadel DB, Phoenix DB, the restic repository, LiveSync vault data, possibly Payload and Navidrome | Rolling the repo secret does not re-encrypt it |
-| Credentials set in app UIs             | HA `.storage`, Nextcloud, Prowlarr, Bazarr, Jellyfin, Immich                                       | Updated by hand when their counterpart rolls   |
-| GitHub Actions secrets                 | `ATTIC_TOKEN`, `BOT_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `HOMELAB_DOMAIN`                            | `ATTIC_TOKEN` is derived from `atticd-env`     |
-| Backup master key, break-glass SSH key | Bitwarden                                                                                          | Roots of recovery                              |
+| Thing                                  | Where                                                                                  | Relation                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Host age identities                    | `/etc/age/*.identity`; `~/.config/age/identity` on macbook and dev-ao                  | Never in git; made by `just secret enrol`      |
+| Identities of hosts not yet switched   | Bitwarden notes `age identities: <host>`                                               | Delete each once its host has switched         |
+| sshd host keys                         | `/etc/ssh/ssh_host_*`                                                                  | The Ed25519 one was in git (section 4)         |
+| ACME account and certificate keys      | `/var/lib/acme`                                                                        | Never in git; reissued by lego                 |
+| Tailscale node keys                    | `/var/lib/tailscale`                                                                   | Never in git                                   |
+| Attic cache signing key                | atticd's database                                                                      | Trusted via `modules/base/nix.nix`             |
+| Data encrypted by a repo secret        | Phoenix DB, the restic repository, LiveSync vault data, possibly Payload and Navidrome | Rolling the repo secret does not re-encrypt it |
+| Credentials set in app UIs             | HA `.storage`, Nextcloud, Prowlarr, Bazarr, Jellyfin, Immich                           | Updated by hand when their counterpart rolls   |
+| GitHub Actions secrets                 | `ATTIC_TOKEN`, `BOT_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `HOMELAB_DOMAIN`                | `ATTIC_TOKEN` is derived from `atticd-env`     |
+| Backup master key, break-glass SSH key | Bitwarden                                                                              | Roots of recovery                              |
 
 ## 3. Conventions used below
 
@@ -423,30 +423,20 @@ If a token is believed to have been abused, also replace the cache keypair
 (`attic cache configure nixos --regenerate-keypair`, check `--help`), update
 `trusted-public-keys` in `modules/base/nix.nix`, and deploy every host.
 
-**`oauth2-proxy-keyfile.age`** (`OAUTH2_PROXY_CLIENT_ID`, `OAUTH2_PROXY_CLIENT_SECRET`, `OAUTH2_PROXY_COOKIE_SECRET`)
+**Kanidm client secrets** (`kanidm-oauth2-proxy`, `kanidm-nextcloud`,
+`romm-oidc`, `tranquil-oidc`) and **`oauth2-proxy-cookie.age`**
 
 ```bash
-openssl rand -base64 32 | tr -- '+/' '-_'      # new cookie secret
+just secret rotate kanidm-oauth2-proxy kanidm-nextcloud romm-oidc tranquil-oidc oauth2-proxy-cookie
 ```
 
-Client secret: Zitadel console, the oauth2-proxy application, regenerate client
-secret. Scriptable with a service-user token:
-`POST https://sso.<domain>/management/v1/projects/<project>/apps/<app>/oidc_config/_generate_client_secret`
-(check against the running Zitadel version). Then `just secret edit`, deploy,
-`sudo systemctl restart oauth2-proxy`. Zitadel holds one secret per client, so
-every gated vhost fails between regenerating and restarting; a new cookie secret logs everyone out.
+Deploy. Kanidm restarts and provisions the new client secrets; oauth2-proxy,
+`nextcloud-sociallogin`, RomM and Tranquil PDS restart with them. Logins fail
+only between the two restarts. A new cookie secret logs everyone out of the
+gated vhosts.
 
-**`zitadel-master.age`** has no documented in-place rotation; a database opened
-with a different key cannot read its own secrets. The key is useless without
-the database (live Postgres, or its dump in the backups). Choices:
-
-- Keep it, and treat "master key + a database copy" as the thing to protect.
-- Rebuild: new key, empty database, first-instance setup, recreate users and
-  every client, then roll `oauth2-proxy-keyfile`, the RomM OIDC lines and
-  Nextcloud's sociallogin secret. The bootstrap password in
-  `modules/homelab/sso/zitadel.nix` is public and must be changed at first login, as it enforces.
-
-Never give this file a `generate` template.
+**`kanidm-admin.age`, `kanidm-idm-admin.age`**: `just secret rotate` both, then
+deploy; Kanidm resets both accounts to these files every time it starts.
 
 **`couchdb-admin.age`**
 
@@ -551,7 +541,7 @@ key, `OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`, metadata-provider keys). `just secre
 - `DB_PASSWD`: letters and digits only (it is interpolated into SQL). Deploy,
   `sudo systemctl restart postgresql-setup docker-romm`; the setup unit re-applies the role password.
 - Auth secret key: `openssl rand -hex 32`; logs everyone out.
-- OIDC secret: regenerate in Zitadel as for oauth2-proxy.
+- OIDC lines: dead, left from Zitadel; `romm-oidc` overrides them. Delete them here.
 - Provider keys: at each provider.
 
 **`grimmory-env.age`**
@@ -722,6 +712,8 @@ commit before the removal and run `just decrypt <path>` there.
 
 - **`secrets/kagi-api-key.age`**: revoke the key at Kagi.
 - **`secrets/hosts/desktop/generated/paseo-env.age`**: purpose unknown. **Confirm**, then roll whatever it holds at its issuer.
+- **`modules/homelab/sso/zitadel-master.age`** (removed 2026-12-14 with Zitadel): it decrypts only
+  Zitadel's database, which survives in older restic snapshots of the Postgres dumps. Nothing to revoke.
 - **`secrets/yubikey-identity.age`**: passphrase-encrypted, from the agenix era; most likely the old YubiKey's identity stub. It retires with the old roots (section 2).
 
 ## 6. Full-roll checklist
@@ -750,7 +742,7 @@ Infrastructure access
 - [ ] `k8s-ao-dev.age`, `k8s-ao-prod.age` (owner contacted)
 - [ ] `grafana-mcp-env.age` (owner contacted)
 - [ ] `atticd-env.age`; CI token and local logins re-issued
-- [ ] `oauth2-proxy-keyfile.age`: client secret and cookie secret
+- [ ] Kanidm client secrets and `oauth2-proxy-cookie.age`; `kanidm-admin.age`, `kanidm-idm-admin.age`
 - [ ] `tailscale-authkey.age`; machine list reviewed
 - [ ] `restic-env.age`
 - [ ] `restic-password.age`
@@ -796,7 +788,6 @@ API keys
 
 Decisions, not routine rolls
 
-- [ ] `zitadel-master.age`: keep or rebuild
 - [ ] `zigbee2mqtt-secret.yaml.age` `network_key`: keep or re-pair
 - [ ] `obsidian-livesync-passphrase.age`: rebuild the remote or keep
 - [ ] restic repository: new repository or keep (with the backup redesign)

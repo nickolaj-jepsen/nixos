@@ -20,12 +20,13 @@
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.romm-env = {
         file = ./romm-env.age;
-        description = "RomM DB password, app secret, OIDC client and provider keys";
-        issuer = "in-house, Zitadel and the metadata providers";
+        # Its OIDC_CLIENT_* are Zitadel's, dead and overridden by romm-oidc: drop them at the next edit.
+        description = "RomM DB password, app secret and metadata provider keys";
+        issuer = "in-house and the metadata providers";
         roll = "manual";
         owner = "postgres";
       };
-      # Listed after romm-env, so its OIDC_CLIENT_* win over the old Zitadel ones there.
+      # Listed after romm-env, so its OIDC_CLIENT_* win over the old ones there.
       age.secrets.romm-oidc = {
         file = ./romm-oidc.age;
         description = "RomM OIDC_CLIENT_ID and OIDC_CLIENT_SECRET for its Kanidm client";
