@@ -8,12 +8,29 @@
   flake.modules.nixos.recyclarr = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     sonarrKey = {_secret = config.age.secrets.sonarr-api-key.path;};
     radarrKey = {_secret = config.age.secrets.radarr-api-key.path;};
 
     assignTo = names: map (name: {inherit name;}) names;
+
+    # A same-quality replacement must gain a tier. Each successive correction
+    # must still clear that threshold even when the release group is unchanged.
+    upgradeStep = 50;
+    repacks = active: unchanged: ids:
+      lib.imap1 (version: id: {
+        trash_ids = [id];
+        assign_scores_to =
+          map (name: {
+            inherit name;
+            score = version * upgradeStep;
+          })
+          active
+          ++ assignTo unchanged;
+      })
+      ids;
 
     # ---- Sonarr -----------------------------------------------------------
     sonarrWeb = ["WEB-1080p" "WEB-1080p (Keep)"];
@@ -39,6 +56,10 @@
       inherit name;
       reset_unmatched_scores.enabled = true;
       min_format_score = 0;
+      min_upgrade_format_score =
+        if upgrades
+        then upgradeStep
+        else 1;
       # until_quality is the cutoff; Sonarr requires one even with upgrades off (else HTTP 400).
       upgrade = {
         allowed = upgrades;
@@ -48,16 +69,13 @@
       qualities = sonarrWebQualities;
     };
 
+    sonarrRepacks = repacks ["WEB-1080p" "WEB-2160p"] ["WEB-1080p (Keep)" sonarrAnime] [
+      "ec8fa7296b64e8cd390a1600981f3923"
+      "eb3d5cc0a2be0db205fb823640db6a3c"
+      "44e7c4de10ae50265753082e5dc76047"
+    ];
+
     sonarrCustomFormats = [
-      {
-        # Repack/Proper (why propers_and_repacks is do_not_prefer below)
-        trash_ids = [
-          "ec8fa7296b64e8cd390a1600981f3923"
-          "eb3d5cc0a2be0db205fb823640db6a3c"
-          "44e7c4de10ae50265753082e5dc76047"
-        ];
-        assign_scores_to = assignTo (sonarrWebAll ++ [sonarrAnime]);
-      }
       {
         # WEB release-group tiers 01-03 + WEB Scene
         trash_ids = [
@@ -189,6 +207,10 @@
     # Profile language (Original) is not a recyclarr field: set via the API, recyclarr leaves it alone.
     mkRadarrProfile = name: upgrades: cutoff: qualities: {
       inherit name qualities;
+      min_upgrade_format_score =
+        if upgrades
+        then upgradeStep
+        else 1;
       reset_unmatched_scores.enabled = true;
       min_format_score = 0;
       upgrade = {
@@ -198,16 +220,13 @@
       };
     };
 
+    radarrRepacks = repacks [radarrHd radarrUhd] [radarrHdKeep radarrUhdKeep] [
+      "e7718d7a3ce595f289bfee26adc178f5"
+      "ae43b294509409a6a13919dedd4764c4"
+      "5caaaa1c08c1742aa4342d8c4cc463f2"
+    ];
+
     radarrCustomFormats = [
-      {
-        # Repack/Proper
-        trash_ids = [
-          "e7718d7a3ce595f289bfee26adc178f5"
-          "ae43b294509409a6a13919dedd4764c4"
-          "5caaaa1c08c1742aa4342d8c4cc463f2"
-        ];
-        assign_scores_to = assignTo radarrBoth;
-      }
       {
         # WEB release-group tiers 01-03
         trash_ids = [
@@ -340,6 +359,8 @@
         roll = "scriptable";
       };
 
+      systemd.services.recyclarr.serviceConfig.ExecStartPost = "${pkgs.coreutils}/bin/touch /var/lib/recyclarr/last-success";
+
       services.recyclarr = {
         enable = true;
         schedule = "daily";
@@ -367,6 +388,7 @@
               (mkSonarrWebProfile "WEB-1080p (Keep)" false)
               {
                 name = "WEB-2160p";
+                min_upgrade_format_score = upgradeStep;
                 reset_unmatched_scores.enabled = true;
                 min_format_score = 0;
                 upgrade = {
@@ -415,7 +437,7 @@
                 ];
               }
             ];
-            custom_formats = sonarrCustomFormats;
+            custom_formats = sonarrRepacks ++ sonarrCustomFormats;
           };
 
           radarr.radarr = {
@@ -465,7 +487,7 @@
                 }
               ])
             ];
-            custom_formats = radarrCustomFormats;
+            custom_formats = radarrRepacks ++ radarrCustomFormats;
           };
         };
       };

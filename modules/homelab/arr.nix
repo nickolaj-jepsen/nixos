@@ -35,6 +35,12 @@
       };
     };
 
+    apps = ["sonarr" "radarr" "lidarr" "prowlarr"];
+    healthConfig = pkgs.writeText "arr-health.json" (builtins.toJSON {
+      ports = lib.genAttrs apps (name: config.services.${name}.settings.server.port);
+      dumps = lib.mapAttrs (name: _: "${dumpDir}/${name}.sql") dbs;
+    });
+
     # No ungated /api: API clients come over the tailnet, straight to http://homelab:<port>.
     mkArrVHost = port: fpLib.mkVirtualHost {inherit port;};
   in {
@@ -52,6 +58,7 @@
         radarr = mkMonitor "radarr" "Radarr" (arrPing "radarr");
         lidarr = mkMonitor "lidarr" "Lidarr" (arrPing "lidarr");
         prowlarr = mkMonitor "prowlarr" "Prowlarr" (arrPing "prowlarr");
+        bazarr = mkMonitor "bazarr" "Bazarr" "http://127.0.0.1:${toString config.services.bazarr.settings.general.port}/";
         sabnzbd = mkMonitor "sabnzbd" "SABnzbd" "http://127.0.0.1:${toString config.services.sabnzbd.settings.misc.port}";
       };
 
@@ -67,13 +74,51 @@
               UMask = "0077";
             };
             # As the DB's owner: a root sqlite3 can leave a root-owned -shm the app can't open.
-            script = lib.concatStrings (lib.mapAttrsToList (name: db: ''
-                systemd-run --wait --pipe --quiet --collect ${lib.concatMapStringsSep " " (p: "-p ${p}") db.runAs} \
-                  ${lib.getExe pkgs.sqlite} ${db.path} .dump > ${dumpDir}/${name}.sql.tmp
-                mv ${dumpDir}/${name}.sql.tmp ${dumpDir}/${name}.sql
-              '')
-              dbs);
+            # .dump alone can return success on a corrupt DB. Check the same
+            # read transaction, keep the previous dump on failure, and continue
+            # with the other apps before reporting failure to systemd.
+            script = ''
+              set -o pipefail
+              failed=0
+              dump() {
+                local name=$1 db=$2 check
+                shift 2
+                local tmp=${dumpDir}/$name.sql.tmp
+                if systemd-run --wait --pipe --quiet --collect "$@" \
+                    ${lib.getExe pkgs.sqlite} -readonly -bail "$db" 'BEGIN; PRAGMA integrity_check(1);' .dump | {
+                      read -r check && [[ $check == ok ]] && cat
+                    } > "$tmp" && [[ $(tail -n1 "$tmp") == 'COMMIT;' ]]; then
+                  mv "$tmp" "${dumpDir}/$name.sql"
+                else
+                  echo "$name: SQLite integrity check failed or dump incomplete" >&2
+                  rm -f "$tmp"
+                  failed=1
+                fi
+              }
+              ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: db: "dump ${name} ${db.path} ${lib.concatMapStringsSep " " (p: "-p ${p}") db.runAs}") dbs)}
+              exit "$failed"
+            '';
             preStart = "install -d -m700 ${dumpDir}";
+          };
+          arr-health = {
+            serviceConfig = {
+              Type = "oneshot";
+              StateDirectory = "arr-health";
+              StateDirectoryMode = "0700";
+              LoadCredential = map (name: "${name}:${builtins.dirOf dbs.${name}.resticPath}/config.xml") apps;
+              ProtectSystem = "strict";
+              ReadWritePaths = ["/var/lib/node-exporter-textfile"];
+              PrivateTmp = true;
+              ProtectHome = true;
+              NoNewPrivileges = true;
+              IPAddressDeny = "any";
+              IPAddressAllow = "localhost";
+            };
+            script = ''
+              dir=/var/lib/node-exporter-textfile
+              ${lib.getExe pkgs.python3} ${./arr-health.py} ${healthConfig} > "$dir/arr.prom.tmp"
+              mv "$dir/arr.prom.tmp" "$dir/arr.prom"
+            '';
           };
           # wants, not requires: a failed dump must not skip the file backup.
           restic-backups-homelab = {
@@ -81,6 +126,14 @@
             after = ["arr-db-dump.service"];
           };
         };
+
+      systemd.timers.arr-health = {
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "2min";
+          OnUnitActiveSec = "5min";
+        };
+      };
 
       # for linux ISOs
       # ids pinned: containers run as media via a numeric --user, which a null uid breaks.
@@ -96,8 +149,10 @@
 
       services = {
         # Manual UI/API settings: recycle bins at /mnt/data/.recycle/<app>, SAB
-        # remove-completed, notifications and profile assignment. A mass rename
-        # drops Jellyfin watched state because items are keyed by path.
+        # remove-completed, notifications, profile assignment and Allowed Hosts
+        # (vhost, loopback and tailnet). Sonarr/Radarr delay Usenet 30 min
+        # without the highest-quality bypass; Discord alerts on manual imports.
+        # A mass rename drops Jellyfin watched state because items are keyed by path.
         oauth2-proxy.nginx.virtualHosts = {
           "radarr.${cfg.domain}".allowed_groups = ["arr"];
           "sonarr.${cfg.domain}".allowed_groups = ["arr"];
@@ -169,6 +224,7 @@
         bazarr = {
           # Manual config in /var/lib/bazarr/config/config.yaml (restic-backed):
           # Default da+en, no cutoff, HI fallback; upgrades on, 7 days.
+          # Sonarr: download only monitored. Adaptive searches weekly after week 1.
           # Auto-sync 96 series / 86 movies; original audio + deep analysis on.
           # Providers: OpenSubtitles.com, subf2m, gestdown, supersubtitles, yify, animetosho, embedded.
           # Treat embedded PGS/VobSub as absent; image subs make Jellyfin transcode.
