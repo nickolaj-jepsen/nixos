@@ -18,43 +18,51 @@ list:
 [private]
 [script]
 _this-host:
-    h=$(hostname -s)
-    {{ nixcmd }} eval --raw .#hostAliases --apply "a: a.\"$h\" or \"$h\""
+    read -r _ this _ <<<"$(just _meta)"
+    echo "$this"
 
-# A host's routing facts from the flake, space separated: class, needs-root, activation attrpath, rebuild tool.
+# A host's routing facts from the flake, space separated: host, this machine's host, class, needs-root,
+# activation attrpath, config attrpath, rebuild tool. No hostname means this machine.
+# One `nix eval` for all of it: each copies a dirty tree into the store first (~0.4s), so recipes call this once.
 # The tool goes last: it may contain spaces (`nix run .#home-manager --`), so a final `read` var takes the rest.
 [private]
 [script]
-_meta hostname:
-    if ! [[ '{{ hostname }}' =~ ^[a-zA-Z0-9._-]+$ ]]; then
+_meta hostname='':
+    h=$(hostname -s)
+    if ! [[ "$h" =~ ^[a-zA-Z0-9._-]+$ && '{{ hostname }}' =~ ^[a-zA-Z0-9._-]*$ ]]; then
         echo "Not a host name: '{{ hostname }}'" >&2
         exit 1
     fi
-    meta=$({{ nixcmd }} eval --raw .#hostMeta --apply 'm: let h = m."{{ hostname }}" or null; in if h == null then "" else "${h.class} ${if h.root then "1" else "0"} ${h.activation} ${h.tool}"')
+    meta=$({{ nixcmd }} eval --raw .#justHosts --apply 'j: let
+        this = j.aliases."'"$h"'" or "'"$h"'";
+        name = if "{{ hostname }}" == "" then this else "{{ hostname }}";
+        h = j.hosts.${name} or null;
+      in if h == null then "" else "${name} ${this} ${h.class} ${if h.root then "1" else "0"} ${h.activation} ${h.config} ${h.tool}"')
     if [ -z "$meta" ]; then
-        echo "No host '{{ hostname }}' in hosts/ (no host.nix card)." >&2
+        echo "No host '{{ if hostname == "" { "$h" } else { hostname } }}' in hosts/ (no host.nix card)." >&2
         exit 1
     fi
     echo "$meta"
 
-# NixOS-only verbs: say so instead of failing on a missing flake attribute.
+# NixOS-only verbs: say so instead of failing on a missing flake attribute. Prints the host's meta line.
 [private]
 [script]
 _require-nixos hostname verb:
-    meta=$(just _meta {{ hostname }})
-    read -r class _ <<<"$meta"
+    meta=$(just _meta '{{ hostname }}')
+    read -r name _ class _ <<<"$meta"
     if [ "$class" != nixos ]; then
-        echo "{{ hostname }} is a $class-class host: '{{ verb }}' is nixos-only — use 'just switch'." >&2
+        echo "$name is a $class-class host: '{{ verb }}' is nixos-only — use 'just switch'." >&2
         exit 1
     fi
+    echo "$meta"
 
 [doc('Build a host (this machine by default), whatever its class')]
 [exit-message]
 [group('host')]
 [script]
-build hostname=`just _this-host` *ARGS="":
-    meta=$(just _meta {{ hostname }})
-    read -r _ _ activation _ <<<"$meta"
+build hostname='' *ARGS="":
+    meta=$(just _meta '{{ hostname }}')
+    read -r _ _ _ _ activation _ <<<"$meta"
     if ! command -v nom >/dev/null; then
         exec nix build ".#$activation" {{ ARGS }}
     fi
@@ -65,15 +73,15 @@ build hostname=`just _this-host` *ARGS="":
 [doc('Print one config value of a host as JSON without building it; an hm. prefix reads its home-manager config')]
 [group('host')]
 [script]
-eval attr hostname=`just _this-host` *ARGS="":
+eval attr hostname='' *ARGS="":
     attr='{{ attr }}'
     valid='^[a-zA-Z0-9._/+"-]+$'
     if ! [[ "$attr" =~ $valid ]]; then
         echo "Not an attribute path: $attr" >&2
         exit 1
     fi
-    just _meta {{ hostname }} >/dev/null
-    root=$({{ nixcmd }} eval --raw .#hostMeta --apply 'm: m."{{ hostname }}".config')
+    meta=$(just _meta '{{ hostname }}')
+    read -r _ _ _ _ _ root _ <<<"$meta"
     if [[ "$attr" == hm.* ]]; then
         # A standalone home config is the HM config itself; the others embed it per user.
         apply="c: (if c ? home-manager then c.home-manager.users.\${c.fireproof.username} else c).${attr#hm.}"
@@ -86,39 +94,40 @@ eval attr hostname=`just _this-host` *ARGS="":
 [doc('Build + activate a host (this machine by default); a nixos host can also be pushed to target=user@host')]
 [group('host')]
 [script]
-switch hostname=`just _this-host` target='' *ARGS="":
-    meta=$(just _meta {{ hostname }})
-    read -r class root _ tool <<<"$meta"
+switch hostname='' target='' *ARGS="":
+    meta=$(just _meta '{{ hostname }}')
+    read -r name this class root _ _ tool <<<"$meta"
     if [ -n '{{ target }}' ]; then
         if [ "$class" != nixos ]; then
-            echo "Only a nixos host switches remotely: run 'just switch {{ hostname }}' on {{ target }} itself." >&2
+            echo "Only a nixos host switches remotely: run 'just switch $name' on {{ target }} itself." >&2
             exit 1
         fi
-        nixos-rebuild switch --flake .#{{ hostname }} --use-substitutes --target-host '{{ target }}' --sudo {{ ARGS }}
+        nixos-rebuild switch --flake ".#$name" --use-substitutes --target-host '{{ target }}' --sudo {{ ARGS }}
         exit 0
     fi
-    this=$(just _this-host)
-    if [ '{{ hostname }}' != "$this" ]; then
-        echo "'just switch {{ hostname }}' would apply {{ hostname }} to this machine ($this). To deploy it: just switch {{ hostname }} <ssh target>." >&2
+    if [ "$name" != "$this" ]; then
+        echo "'just switch $name' would apply $name to this machine ($this). To deploy it: just switch $name <ssh target>." >&2
         exit 1
     fi
     if [ "$root" = 1 ]; then sudo="sudo"; else sudo=""; fi
-    $sudo $tool switch --flake .#{{ hostname }} {{ ARGS }}
+    $sudo $tool switch --flake ".#$name" {{ ARGS }}
     if [ "$class" = nixos ]; then just _failed-units; fi
 
 [doc('Build + activate a host at next boot (nixos hosts only)')]
 [group('host')]
 [script]
-boot hostname=`just _this-host` *ARGS="":
-    just _require-nixos {{ hostname }} boot
-    sudo nixos-rebuild boot --flake .#{{ hostname }} {{ ARGS }}
+boot hostname='' *ARGS="":
+    meta=$(just _require-nixos '{{ hostname }}' boot)
+    read -r name _ <<<"$meta"
+    sudo nixos-rebuild boot --flake ".#$name" {{ ARGS }}
 
 [doc('Build + activate a host until reboot (nixos hosts only)')]
 [group('host')]
 [script]
-test hostname=`just _this-host` *ARGS="":
-    just _require-nixos {{ hostname }} test
-    sudo nixos-rebuild test --flake .#{{ hostname }} {{ ARGS }}
+test hostname='' *ARGS="":
+    meta=$(just _require-nixos '{{ hostname }}' test)
+    read -r name _ <<<"$meta"
+    sudo nixos-rebuild test --flake ".#$name" {{ ARGS }}
     just _failed-units
 
 # The home-manager half only, so this is the fast loop for app configs: zeditor, claude, pi, ...
@@ -149,9 +158,9 @@ _failed-units:
 [doc('Diff a host build against the running system (nvd)')]
 [group('host')]
 [script]
-diff hostname=`just _this-host`: (build hostname)
-    meta=$(just _meta {{ hostname }})
-    read -r class _ _ _ <<<"$meta"
+diff hostname='': (build hostname)
+    meta=$(just _meta '{{ hostname }}')
+    read -r _ _ class _ <<<"$meta"
     current=/run/current-system
     if [ "$class" = home ]; then
         current="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"
@@ -165,20 +174,19 @@ diff hostname=`just _this-host`: (build hostname)
 [doc('Run nix-tree on a host (this machine by default)')]
 [group('host')]
 [script]
-tree hostname=`just _this-host` *ARGS="":
-    meta=$(just _meta {{ hostname }})
-    read -r _ _ activation _ <<<"$meta"
+tree hostname='' *ARGS="":
+    meta=$(just _meta '{{ hostname }}')
+    read -r _ _ _ _ activation _ <<<"$meta"
     nix-tree --derivation ".#$activation" {{ ARGS }}
 
 [arg('package', pattern='[a-zA-Z0-9._+-]+')]
 [doc('Show why a package is in a nixos host closure (this machine by default)')]
 [group('host')]
 [script]
-why-depends package hostname=`just _this-host`:
-    just _require-nixos {{ hostname }} why-depends
-    meta=$(just _meta {{ hostname }})
-    read -r _ _ activation _ <<<"$meta"
-    {{ nixcmd }} why-depends --all ".#$activation" ".#nixosConfigurations.{{ hostname }}.pkgs.{{ package }}"
+why-depends package hostname='':
+    meta=$(just _require-nixos '{{ hostname }}' why-depends)
+    read -r name _ _ _ activation _ <<<"$meta"
+    {{ nixcmd }} why-depends --all ".#$activation" ".#nixosConfigurations.$name.pkgs.{{ package }}"
 
 [arg('username', pattern='[a-z_][a-z0-9_-]*')]
 [doc('Create the host card for a new host; deploy-remote or `secret enrol` gives it keys')]
