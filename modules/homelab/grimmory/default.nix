@@ -38,7 +38,9 @@
         displayName = "Grimmory";
         originUrl = ["https://${domain}/oauth2-callback" "grimmory://oauth2-callback"];
         originLanding = "https://${domain}";
-        scopeMaps.homelab-users = ["openid" "email" "profile"];
+        # Grimmory always asks for groups and offline_access too, and Kanidm refuses the
+        # whole request when one scope is not granted.
+        scopeMaps.homelab-users = ["openid" "email" "profile" "groups" "offline_access"];
       };
 
       # Single secret line: DATABASE_PASSWORD=<alphanumeric> — read by the container
