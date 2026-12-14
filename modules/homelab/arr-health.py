@@ -8,28 +8,76 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
+from urllib.parse import urlencode
 
 
 def metric(name, app, value):
     print(f'homelab_arr_{name}{{app="{app}"}} {value}')
 
 
+def request(port, method, path, **kwargs):
+    conn = HTTPConnection("127.0.0.1", port, timeout=10)
+    try:
+        conn.request(method, path, **kwargs)
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"HTTP {response.status}")
+        return json.load(response)
+    finally:
+        conn.close()
+
+
+def sabnzbd(port, config):
+    # ConfigObj allows nested sections, so this isn't a configparser INI.
+    key = next(
+        (
+            line.partition("=")[2].strip()
+            for line in config.read_text().splitlines()
+            if line.partition("=")[0].strip() == "api_key"
+        ),
+        "",
+    )
+    if not key:
+        raise ValueError("Missing SABnzbd key")
+
+    def get(mode):
+        # POST keeps the key out of URLs and access logs.
+        return request(
+            port,
+            "POST",
+            "/api",
+            body=urlencode(
+                {
+                    "mode": mode,
+                    "output": "json",
+                    "apikey": key,
+                    "limit": 1,
+                    "failed_only": 1,
+                }
+            ),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )[mode]
+
+    queue = get("queue")
+    metric("download_bytes_per_second", "sabnzbd", float(queue["kbpersec"]) * 1024)
+    metric("remaining_bytes", "sabnzbd", float(queue["mbleft"]) * 1024**2)
+    metric("queued", "sabnzbd", int(queue["noofslots"]))
+    metric("failed_in_history", "sabnzbd", int(get("history")["noofslots"]))
+
+
 def collect(app, port, previous, current, now):
-    key = ET.parse(Path(os.environ["CREDENTIALS_DIRECTORY"]) / app).findtext("ApiKey")
+    config = Path(os.environ["CREDENTIALS_DIRECTORY"]) / app
+    if app == "sabnzbd":
+        return sabnzbd(port, config)
+    key = ET.parse(config).findtext("ApiKey")
     if not key:
         raise ValueError("Missing API key")
     version = "v3" if app in ("sonarr", "radarr") else "v1"
 
     def get(path):
-        conn = HTTPConnection("127.0.0.1", port, timeout=10)
-        try:
-            conn.request("GET", f"/api/{version}/{path}", headers={"X-Api-Key": key})
-            response = conn.getresponse()
-            if response.status != 200:
-                raise RuntimeError(f"HTTP {response.status}")
-            return json.load(response)
-        finally:
-            conn.close()
+        return request(
+            port, "GET", f"/api/{version}/{path}", headers={"X-Api-Key": key}
+        )
 
     if app == "prowlarr":
         enabled = {i["id"] for i in get("indexer") if i["enable"]}
@@ -40,6 +88,13 @@ def collect(app, port, previous, current, now):
             and datetime.fromisoformat(i["disabledTill"]).timestamp() > now
         }
         metric("available_indexers", app, len(enabled - disabled))
+        metric("unavailable_indexers", app, len(enabled & disabled))
+        oldest = now
+        for indexer in enabled & disabled:
+            ident = f"{app}:{indexer}"
+            current[ident] = previous.get(ident, now)
+            oldest = min(oldest, current[ident])
+        metric("unavailable_seconds", app, now - oldest)
         return
 
     blocked = stalled = 0
@@ -69,6 +124,19 @@ def collect(app, port, previous, current, now):
     metric("blocked_seconds", app, blocked)
     metric("stalled_seconds", app, stalled)
 
+    if app in ("sonarr", "radarr"):
+        for kind in ("missing", "cutoff"):
+            wanted = get(f"wanted/{kind}?page=1&pageSize=1&monitored=true")
+            metric(kind, app, int(wanted["totalRecords"]))
+    if app == "radarr":
+        counts = {720: 0, 1080: 0, 2160: 0, "other": 0}
+        for movie in get("movie"):
+            if file := movie.get("movieFile"):
+                resolution = file["quality"]["quality"]["resolution"]
+                counts[resolution if resolution in counts else "other"] += 1
+        for label, count in counts.items():
+            print(f'homelab_arr_movies{{resolution="{label}"}} {count}')
+
 
 def main():
     config = json.loads(Path(sys.argv[1]).read_text())
@@ -83,11 +151,16 @@ def main():
             OSError,
             HTTPException,
             RuntimeError,
+            TypeError,
             ValueError,
             KeyError,
             ET.ParseError,
         ) as exc:
             # Never log a response body or a URL containing credentials.
+            # A transient failure must not restart the blocked/stalled timer.
+            for ident, value in previous.items():
+                if ident.startswith(f"{app}:"):
+                    current.setdefault(ident, value)
             print(f"{app}: {type(exc).__name__}", file=sys.stderr)
             metric("scrape_failed", app, 1)
         else:

@@ -27,6 +27,11 @@
       lidarr = mediaDb "${config.services.lidarr.dataDir}/lidarr.db";
       bazarr = mediaDb "${config.services.bazarr.dataDir}/db/bazarr.db";
       sabnzbd = mediaDb "/var/lib/sabnzbd/admin/history1.db";
+      seerr = {
+        path = "/var/lib/seerr/db/db.sqlite3";
+        resticPath = "/var/lib/private/seerr/db/db.sqlite3";
+        runAs = ["DynamicUser=yes" "User=seerr" "StateDirectory=seerr" "StateDirectoryMode=0700"];
+      };
       prowlarr = {
         path = "${config.services.prowlarr.dataDir}/prowlarr.db";
         resticPath = "/var/lib/private/prowlarr/prowlarr.db";
@@ -37,7 +42,9 @@
 
     apps = ["sonarr" "radarr" "lidarr" "prowlarr"];
     healthConfig = pkgs.writeText "arr-health.json" (builtins.toJSON {
-      ports = lib.genAttrs apps (name: config.services.${name}.settings.server.port);
+      ports =
+        lib.genAttrs apps (name: config.services.${name}.settings.server.port)
+        // {sabnzbd = config.services.sabnzbd.settings.misc.port;};
       dumps = lib.mapAttrs (name: _: "${dumpDir}/${name}.sql") dbs;
     });
 
@@ -105,7 +112,9 @@
               Type = "oneshot";
               StateDirectory = "arr-health";
               StateDirectoryMode = "0700";
-              LoadCredential = map (name: "${name}:${builtins.dirOf dbs.${name}.resticPath}/config.xml") apps;
+              LoadCredential =
+                map (name: "${name}:${builtins.dirOf dbs.${name}.resticPath}/config.xml") apps
+                ++ ["sabnzbd:/var/lib/sabnzbd/sabnzbd.ini"];
               ProtectSystem = "strict";
               ReadWritePaths = ["/var/lib/node-exporter-textfile"];
               PrivateTmp = true;
@@ -226,8 +235,8 @@
         bazarr = {
           # Manual config in /var/lib/bazarr/config/config.yaml (restic-backed):
           # Default da+en, no cutoff; upgrades on, 7 days.
-          # Sonarr: download only monitored. Adaptive searches weekly after week 1.
-          # Auto-sync 96 series / 86 movies; original audio + deep analysis on.
+          # Sonarr: download only monitored.
+          # Sync (96 series / 86 movies) only when a download scores at or below those.
           # Providers: OpenSubtitles.com, subf2m, gestdown, supersubtitles, yify, animetosho, embedded.
           # Sonarr/Radarr import srt.
           # SRT archive: /mnt/data/.subtitle-backup/.
@@ -243,6 +252,23 @@
               ignore_vobsub_subs = true;
               subfolder = "current";
               use_jellyfin = true;
+              # Retry every video still missing a da/en subtitle every 6 h; a
+              # video that keeps failing moves to a 1-week gap after the first
+              # week rather than being searched at full rate forever.
+              wanted_search_frequency = 6;
+              wanted_search_frequency_movie = 6;
+              adaptive_searching = true;
+              adaptive_searching_delay = "1w";
+              adaptive_searching_delta = "1w";
+              # Profile 1 in Bazarr's backed-up DB is Default (Danish + English).
+              serie_default_profile = 1;
+              movie_default_profile = 1;
+            };
+            # Prefer the original-language audio track for automatic alignment.
+            subsync = {
+              use_subsync = true;
+              use_original_language = true;
+              gss = true;
             };
             jellyfin = {
               url = "http://127.0.0.1:8096";

@@ -49,6 +49,52 @@
         };
       };
 
+      # Trickplay lives on the root SSD, not in the mergerfs library. Measure
+      # once an hour rather than walking the preview tree on every scrape.
+      systemd.services.jellyfin-storage = {
+        serviceConfig = {
+          Type = "oneshot";
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          PrivateNetwork = true;
+          CapabilityBoundingSet = ["CAP_DAC_READ_SEARCH"];
+          ReadWritePaths = ["/var/lib/node-exporter-textfile"];
+          Nice = 19;
+          IOSchedulingClass = "idle";
+        };
+        script = ''
+          dir=${config.services.jellyfin.dataDir}/data/trickplay
+          out=/var/lib/node-exporter-textfile/jellyfin.prom
+          size=0
+          if [[ -d $dir ]]; then size=$(du -s -B1 -- "$dir"); fi
+          # Restic can succeed on yesterday's files. Check each expected DB,
+          # not just the newest one or the timestamp of the enclosing folder.
+          snapshot() {
+            local stamp=0
+            if [[ -s /var/backup/jellyfin/$2 ]]; then
+              stamp=$(stat -c %Y -- "/var/backup/jellyfin/$2")
+            fi
+            printf 'homelab_jellyfin_dump_timestamp_seconds{app="%s"} %s\n' "$1" "$stamp"
+          }
+          {
+            printf 'homelab_jellyfin_trickplay_bytes %s\n' "''${size%%[[:space:]]*}"
+            snapshot jellyfin jellyfin.db
+            ${lib.optionalString config.fireproof.homelab.jellyfinPlugins.enable ''
+            snapshot playback_reporting playback_reporting.db
+            snapshot intro_skipper introskipper/introskipper-v2.db
+          ''}
+          } > "$out.tmp"
+          mv "$out.tmp" "$out"
+        '';
+      };
+      systemd.timers.jellyfin-storage = {
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "5min";
+          OnUnitActiveSec = "1h";
+        };
+      };
+
       # GPU gauges for the Jellyfin transcoding panels. nvidia-smi as a textfile
       # gauge rather than an nvml exporter: the GeForce card here does report
       # encoder/decoder utilisation, and this needs neither a port nor a
