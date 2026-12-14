@@ -50,7 +50,7 @@
       '';
 
       virtualisation.oci-containers.containers.romm = {
-        image = "rommapp/romm:5.1.0";
+        image = "rommapp/romm:5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076";
         environment = {
           TZ = config.time.timeZone;
           ROMM_BASE_URL = "https://${domain}";

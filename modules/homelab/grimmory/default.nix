@@ -69,7 +69,7 @@
       '';
 
       virtualisation.oci-containers.containers.grimmory = {
-        image = "grimmory/grimmory:v3.2.2";
+        image = "grimmory/grimmory:v3.6.0@sha256:d410bb532922f0487af68e3d8f120906411d746d4b6b8e0b7e7811783f286f77";
         environment = {
           USER_ID = toString uid;
           GROUP_ID = toString gid;
@@ -113,6 +113,9 @@
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;
+        # GHSA-g6j8-cfr8-wcqj: Komga ignores library permissions through 3.6.0.
+        # KOReader uses OPDS and kosync, not this compatibility API.
+        extraLocations."/komga".return = "404";
         extraLocations."/api/v1/opds" = {
           proxyPass = "http://127.0.0.1:${toString port}";
           extraConfig = "proxy_set_header Accept $grimmory_opds_accept;";
