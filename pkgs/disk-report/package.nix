@@ -9,10 +9,11 @@
   kondo,
   btrfs-progs,
   compsize,
+  util-linux,
 }:
 writeShellApplication {
   name = "disk-report";
-  runtimeInputs = [coreutils findutils gnused jq kondo btrfs-progs compsize];
+  runtimeInputs = [coreutils findutils gnused jq kondo btrfs-progs compsize util-linux];
   # The clear commands are printed for a person, so their `~` stays literal.
   excludeShellChecks = ["SC2088"];
   text = builtins.readFile ./disk-report.sh;

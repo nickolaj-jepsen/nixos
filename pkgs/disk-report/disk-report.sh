@@ -12,6 +12,10 @@
 # other users own (/tmp) counted only as far as they are readable. On btrfs, the summary
 # under the header comes from `btrfs filesystem usage`, which also counts what no file
 # shows: metadata.
+#
+# Every path belongs to one entry: those that clear something name their paths in
+# `claimed`, and the "other" entries take what is left. So the entries add up to what the
+# filesystem uses, and the line at the end says how closely.
 
 # A check that fails reports less, it does not stop the others.
 set +e
@@ -19,14 +23,15 @@ set +e
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
-# Bytes in the given paths, 0 when none exist.
+# Bytes in the given paths, 0 when none exist. With one_fs=1 compsize skips what is mounted
+# below them, nested subvolumes too.
 bytes() {
   local p existing=() size=
   for p in "$@"; do [ -e "$p" ] && existing+=("$p"); done
   [ "${#existing[@]}" -eq 0 ] && { echo 0; return; }
   # "TOTAL  44%  <stored>  <uncompressed>  <referenced>". compsize prints no total for
   # paths holding no regular file, and stops at a mount that is not btrfs: du answers then.
-  [ -n "$compsize" ] && size=$(sudo -n "$compsize" -b "${existing[@]}" 2>/dev/null |
+  [ -n "$compsize" ] && size=$(sudo -n "$compsize" ${one_fs:+-x} -b "${existing[@]}" 2>/dev/null |
     sed -n 's/^TOTAL[[:space:]]*[0-9]*%[[:space:]]*\([0-9]*\).*/\1/p')
   [ -n "$size" ] || size=$(du -sc --block-size=1 "${existing[@]}" 2>/dev/null | tail -1 | cut -f1)
   echo "$size"
@@ -34,17 +39,18 @@ bytes() {
 
 human() { numfmt --to=iec-i --suffix=B --format=%.1f "$1"; }
 
-# The n biggest of the given paths as "name size, name size". du picks them, since one
-# compsize run per path is too slow for a directory like /tmp; only the n it names are
-# measured again, and ordered by that.
+# The n biggest of the given paths as "name size, name size", named relative to <base>. du
+# picks them, since one compsize run per path is too slow for a directory like /tmp; only
+# the n it names are measured again, and ordered by that.
+# biggest <n> <base> <path>...
 biggest() {
-  local n=$1
-  shift
+  local n=$1 base=${2%/}
+  shift 2
   [ "$#" -eq 0 ] && return 0
   printf '%s\0' "$@" | xargs -0r du -s --block-size=1 2>/dev/null | sort -rn | head -n "$n" |
     while IFS=$'\t' read -r _ path; do printf '%s\t%s\n' "$(bytes "$path")" "${path%/}"; done |
     sort -rn |
-    while IFS=$'\t' read -r size path; do printf '%s %s, ' "${path##*/}" "$(human "$size")"; done |
+    while IFS=$'\t' read -r size path; do printf '%s %s, ' "${path#"$base"/}" "$(human "$size")"; done |
     sed 's/, $//'
 }
 
@@ -53,18 +59,56 @@ top() {
   local dir=$1 n=${2:-3} entries=()
   [ -d "$dir" ] || return 0
   mapfile -d '' entries < <(find "$dir" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
-  biggest "$n" "${entries[@]}"
+  biggest "$n" "$dir" "${entries[@]}"
+}
+
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+worktree_root=${WT_WORKTREE_ROOT:-$HOME/worktrees}
+
+# The paths an entry of their own counts. A check that measures a new path adds it here.
+claimed=(
+  /nix/store /tmp /var/log/journal
+  "$HOME" "$HOME/.cache" "$HOME/.local" "$HOME/.config" "$HOME/.mozilla"
+  "$HOME"/.cache/{nix,uv,npm,pip,go-build,cargo-build,gradle/caches,gradle/wrapper}
+  "$HOME"/{.npm,.pnpm-store,go/pkg/mod,.cargo/registry,.cargo/git}
+  "$data_home"/{pnpm/store,Trash,Steam}
+  "$HOME"/{.claude,.claude-work}/projects "$HOME"/.pi/{agent,work}/sessions
+  "$HOME"/{dev,nixos,models,vms,Downloads} "$worktree_root"
+)
+
+# What no entry claims in a directory, NUL-separated: its entries, opening up only those
+# with a claimed path inside.
+rest() {
+  local entry path inside
+  while IFS= read -r -d '' entry; do
+    inside=
+    for path in "${claimed[@]}"; do
+      [ "$path" = "$entry" ] && continue 2
+      [[ $path == "$entry"/* ]] && inside=1
+    done
+    if [ -n "$inside" ]; then rest "$entry"; else printf '%s\0' "$entry"; fi
+  done < <(find "${1%/}/" -mindepth 1 -maxdepth 1 ! -type l -print0 2>/dev/null)
+}
+
+# emit_rest <key> <dir> <label> <command>...: an entry for what is left in a directory.
+emit_rest() {
+  local key=$1 dir=$2 label=$3 paths=()
+  shift 3
+  mapfile -d '' paths < <(rest "$dir")
+  [ "${#paths[@]}" -eq 0 ] && return 0
+  emit "$key" "$(bytes "${paths[@]}")" "$label" "biggest: $(biggest 4 "$dir" "${paths[@]}")" "$@"
 }
 
 # emit <key> <bytes> <label> <detail> <command>...: one entry, sorted by bytes.
-# A bytes of -1 is a size this cannot measure; it sorts last and prints "?".
+# A bytes of -1 is a size this cannot measure; it sorts last and prints "?". nested=1 marks
+# an entry that is also inside another one, or not on /, and stays out of the sum.
 emit() {
   local key=$1 size=$2 label=$3 detail=$4
   shift 4
   [[ $size =~ ^-?[0-9]+$ ]] || return 0
   [ "$size" = 0 ] && return 0
   {
-    echo "$size"
+    printf '%s\t%s\n' "$size" "${nested:-0}"
     printf '%s\t%s\n' "$label" "$detail"
     printf '%s\n' "$@"
   } >"$out/$key"
@@ -91,28 +135,38 @@ check_nix_cache() {
 }
 
 check_tmp() {
-  local scope="readable part; "
+  local scope="readable part; " nested=0
   [ -n "$compsize" ] && scope=
+  [ "$(stat -f -c %T /tmp)" = tmpfs ] && nested=1
   emit tmp "$(bytes /tmp)" "/tmp" "${scope}biggest: $(top /tmp)" \
     "sudo systemd-tmpfiles --clean     # entries older than 10 days" \
     "rm -rf /tmp/<name>"
 }
 
+# Docker's own sizes are before compression and count shared layers more than once, so the
+# entry is sized from its directory where that is readable.
 check_docker() {
   command -v docker >/dev/null || return 0
-  timeout 10 docker info >/dev/null 2>&1 || return 0
+  [ -n "$docker_root" ] || return 0
   # Docker prints decimal units ("3.312GB", "189MB (100%)").
-  local type size reclaim count active key cmd label
-  while IFS=$'\t' read -r type size reclaim count active; do
+  local type size reclaim name cmd total=0 stored=0 parts=() cmds=()
+  while IFS=$'\t' read -r type size reclaim; do
     case $type in
-      Images) key=images label="docker images" cmd="docker image prune -a            # every image no container uses" ;;
-      Containers) key=containers label="docker containers" cmd="docker container prune           # stopped containers" ;;
-      "Local Volumes") key=volumes label="docker volumes" cmd="docker volume prune -a           # unused volumes, named ones too: their data goes" ;;
-      "Build Cache") key=build label="docker build cache" cmd="docker builder prune -a" ;;
+      Images) name=images cmd="docker image prune -a            # every image no container uses" ;;
+      Containers) name=containers cmd="docker container prune           # stopped containers" ;;
+      "Local Volumes") name=volumes cmd="docker volume prune -a           # unused volumes, named ones too: their data goes" ;;
+      "Build Cache") name="build cache" cmd="docker builder prune -a" ;;
       *) continue ;;
     esac
-    emit "docker-$key" "$(numfmt --from=si "${size%B}")" "$label" "$count total, $active in use, ${reclaim} reclaimable" "$cmd"
-  done < <(docker system df --format '{{.Type}}\t{{.Size}}\t{{.Reclaimable}}\t{{.TotalCount}}\t{{.Active}}' 2>/dev/null)
+    total=$((total + $(numfmt --from=si "${size%B}")))
+    [ "$size" = 0B ] && continue
+    parts+=("$name $size (${reclaim%% *} unused)")
+    [ "${reclaim%% *}" = 0B ] || cmds+=("$cmd")
+  done < <(docker system df --format '{{.Type}}\t{{.Size}}\t{{.Reclaimable}}' 2>/dev/null)
+  # Running containers mount overlays in there, which compsize does not read.
+  [ -n "$compsize" ] && stored=$(one_fs=1 bytes "$docker_root")
+  [ "$stored" -gt 0 ] && total=$stored
+  emit docker "$total" "docker" "by its own count, before compression: $(printf '%s, ' "${parts[@]}" | sed 's/, $//')" "${cmds[@]}"
 }
 
 check_uv() {
@@ -124,7 +178,7 @@ check_uv() {
 }
 
 check_pnpm() {
-  emit pnpm "$(bytes "${XDG_DATA_HOME:-$HOME/.local/share}/pnpm/store" "$HOME/.pnpm-store")" "pnpm store" "content-addressed packages" \
+  emit pnpm "$(bytes "$data_home/pnpm/store" "$HOME/.pnpm-store")" "pnpm store" "content-addressed packages" \
     "pnpm store prune                  # packages no project references"
 }
 
@@ -153,16 +207,38 @@ check_gradle() {
     "rm -rf ~/.cache/gradle/caches ~/.cache/gradle/wrapper"
 }
 
-# ~/.cache minus what the entries above already count.
 check_cache_other() {
-  local claimed=" uv npm pip go-build nix gradle cargo-build pnpm " dir name paths=()
-  for dir in "$HOME"/.cache/*/; do
-    name=$(basename "$dir")
-    [[ $claimed == *" $name "* ]] || paths+=("$dir")
-  done
-  [ "${#paths[@]}" -eq 0 ] && return 0
-  emit cache-other "$(bytes "${paths[@]}")" "other ~/.cache" "biggest: $(biggest 4 "${paths[@]}")" \
+  emit_rest cache-other "$HOME/.cache" "other ~/.cache" \
     "rm -rf ~/.cache/<name>            # caches refill themselves"
+}
+
+check_local_other() {
+  emit_rest local-other "$HOME/.local" "other ~/.local" \
+    "dust -d 3 ~/.local                # app data and state: look before deleting"
+}
+
+check_app_profiles() {
+  emit app-profiles "$(bytes "$HOME/.config" "$HOME/.mozilla")" "app profiles" \
+    "~/.config and ~/.mozilla; biggest: $(biggest 4 "$HOME" "$HOME/.mozilla" "$HOME"/.config/*/)" \
+    "dust -d 2 ~/.config ~/.mozilla    # settings and logins: clear caches from the app"
+}
+
+check_projects() {
+  local paths=() p
+  for p in "$HOME"/dev/*/ "$HOME/nixos"; do [ -d "$p" ] && paths+=("$p"); done
+  emit projects "$(bytes "$HOME/dev" "$HOME/nixos")" "projects" "~/dev and ~/nixos; biggest: $(biggest 4 "$HOME" "${paths[@]}")" \
+    "kondo ~/dev                       # build dirs, pick per project"
+}
+
+check_home_other() {
+  emit_rest home-other "$HOME" "other ~" \
+    "dust -d 2 ~"
+}
+
+# /nix/var, /var, /etc, /root and other users' homes.
+check_system() {
+  emit_rest system / "rest of the system" \
+    "sudo dust -x -d 3 /var /root"
 }
 
 check_build_dirs() {
@@ -174,15 +250,15 @@ check_build_dirs() {
   projects=$(sed -n 's|.*Projects cleaned: [0-9]*/\([0-9]*\).*|\1|p' <<<"$report")
   total=$(sed -n 's|.* / \([0-9.]*[KMGT]\?\)i\?B$|\1|p' <<<"$report")
   [ -n "$total" ] || return 0
-  emit build-dirs "$(numfmt --from=iec "$total")" "build dirs" "${projects:-0} projects idle 2+ months (node_modules, target, .venv...)" \
+  nested=1 emit build-dirs "$(numfmt --from=iec "$total")" "build dirs" "${projects:-0} projects idle 2+ months (node_modules, target, .venv...); part of projects and worktrees" \
     "kondo -o 2M ~/dev ~/nixos ~/worktrees   # pick per project" \
     "kondo --dry-run -o 2M ~/dev             # just list them"
 }
 
 check_worktrees() {
-  local root=${WT_WORKTREE_ROOT:-$HOME/worktrees} count
-  count=$(find "$root" -mindepth 2 -maxdepth 2 -type d 2>/dev/null | wc -l)
-  emit worktrees "$(bytes "$root")" "worktrees" "$count open; biggest repos: $(top "$root")" \
+  local count
+  count=$(find "$worktree_root" -mindepth 2 -maxdepth 2 -type d 2>/dev/null | wc -l)
+  emit worktrees "$(bytes "$worktree_root")" "worktrees" "$count open; biggest repos: $(top "$worktree_root")" \
     "wt clean                          # pick from those with nothing uncommitted" \
     "wt list                           # then wt close <name>"
 }
@@ -197,7 +273,7 @@ check_journal() {
 }
 
 check_trash() {
-  emit trash "$(bytes "${XDG_DATA_HOME:-$HOME/.local/share}/Trash")" "trash" "~/.local/share/Trash" \
+  emit trash "$(bytes "$data_home/Trash")" "trash" "~/.local/share/Trash" \
     "rm -rf ~/.local/share/Trash/{files,info,expunged}"
 }
 
@@ -218,7 +294,7 @@ check_vms() {
 }
 
 check_steam() {
-  emit steam "$(bytes "${XDG_DATA_HOME:-$HOME/.local/share}/Steam")" "Steam" "games and shader caches" \
+  emit steam "$(bytes "$data_home/Steam")" "Steam" "games and shader caches" \
     "# Steam → Settings → Storage, uninstall what you don't play"
 }
 
@@ -247,7 +323,8 @@ check_btrfs_metadata() {
 checks=(
   check_nix_store check_nix_cache check_tmp check_docker
   check_uv check_pnpm check_npm check_pip check_go check_cargo check_gradle
-  check_cache_other check_build_dirs check_worktrees check_journal check_trash
+  check_cache_other check_local_other check_app_profiles check_projects
+  check_home_other check_system check_build_dirs check_worktrees check_journal check_trash
   check_transcripts check_models check_vms check_steam check_downloads
   check_btrfs_metadata
 )
@@ -262,6 +339,18 @@ fi
 # full path, which sudo's secure_path does not hold.
 compsize=
 if [ -n "$btrfs_usage" ] && sudo -n true 2>/dev/null; then compsize=$(command -v compsize); fi
+
+# Docker's directory is its own entry, or part of the system's when it does not answer.
+docker_root=
+command -v docker >/dev/null && docker_root=$(timeout 10 docker info -f '{{.DockerRootDir}}' 2>/dev/null)
+[ -n "$docker_root" ] && claimed+=("$docker_root")
+
+# Other filesystems are not part of /, and /mnt may hold / again by its top-level subvolume.
+claimed+=(/mnt)
+root_source=$(findmnt -rno SOURCE / | sed 's/\[.*//')
+while read -r target source; do
+  [ "${source%%\[*}" = "$root_source" ] || claimed+=("$target")
+done < <(findmnt -rno TARGET,SOURCE)
 
 echo "measuring ${#checks[@]} places, the nix store takes longest..." >&2
 for c in "${checks[@]}"; do "$c" & done
@@ -294,14 +383,25 @@ if [ -n "$btrfs_usage" ]; then
 fi
 echo
 
+listed=0
+for f in "$out"/*; do
+  [ -e "$f" ] || continue
+  IFS=$'\t' read -r size nested <"$f"
+  [ "$nested" = 0 ] && [ "$size" -gt 0 ] && listed=$((listed + size))
+done
+
 for f in "$out"/*; do
   [ -e "$f" ] || continue
   printf '%s\t%s\n' "$(head -1 "$f")" "$f"
-done | sort -t$'\t' -k1,1nr | while IFS=$'\t' read -r size f; do
+done | sort -t$'\t' -k1,1nr | while IFS=$'\t' read -r size _ f; do
   IFS=$'\t' read -r label detail < <(sed -n 2p "$f")
   if [ "$size" = -1 ]; then shown='?'; else shown=$(human "$size"); fi
   printf '%s%8s  %-20s%s %s\n' "$bold" "$shown" "$label" "$reset" "$detail"
   tail -n +3 "$f" | while IFS= read -r cmd; do printf '          %s$ %s%s\n' "$dim" "$cmd" "$reset"; done
 done
 
-printf '\n%sAnything else: dust -d 2 ~%s\n' "$dim" "$reset"
+# Only compsize's sizes compare with what btrfs counts.
+if [ -n "$compsize" ] && [ -n "$used" ]; then
+  printf '\n%sThese add up to %s; btrfs counts %s used. Data shared between two entries is in both.%s\n' \
+    "$dim" "$(human "$listed")" "$(human "$used")" "$reset"
+fi
