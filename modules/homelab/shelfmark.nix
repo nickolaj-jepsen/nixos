@@ -8,6 +8,7 @@
     domain = "shelfmark.${cfg.domain}";
     port = 8084;
     library = "/mnt/data/books";
+    audiobooks = "/mnt/data/audiobooks";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       services.restic.backups.homelab.paths = [config.services.shelfmark.environment.CONFIG_DIR];
@@ -34,6 +35,11 @@
           FLASK_HOST = "127.0.0.1";
           FLASK_PORT = port;
           INGEST_DIR = library;
+          # Unset, audiobooks go to the ebook library. The template is the folder layout
+          # Audiobookshelf reads author, series, number, year and title from.
+          DESTINATION_AUDIOBOOK = audiobooks;
+          FILE_ORGANIZATION_AUDIOBOOK = "organize";
+          TEMPLATE_AUDIOBOOK_ORGANIZE = "{Author}/{Series}/{SeriesPosition - }{(Year) - }{Title}/{Title}{ - Part PartNumber}";
         };
       };
 
@@ -43,7 +49,7 @@
         DynamicUser = lib.mkForce false;
         User = "media";
         Group = "media";
-        ReadWritePaths = [library];
+        ReadWritePaths = [library audiobooks];
         PrivateUsers = lib.mkForce false;
         UMask = lib.mkForce "0022";
       };

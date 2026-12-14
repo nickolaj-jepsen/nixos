@@ -11,7 +11,9 @@
 # Grimmory only indexes it — it never rewrites files and so can't fight Shelfmark or
 # Audiobookshelf over the same tree (read-only also means a world-readable
 # mount is enough, no uid juggling). Shelfmark already drops downloads into that
-# path, so the "Shelfmark integration" is just the shared library.
+# path, so the "Shelfmark integration" is just the shared library. It files several
+# books per author folder, so the Grimmory library (a setting in its database) must be
+# "Book per file": "Book per folder" merges them all into one book.
 {fpLib, ...}: {
   flake.modules.nixos.grimmory = {
     config,
