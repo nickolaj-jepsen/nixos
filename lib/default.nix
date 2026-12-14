@@ -89,6 +89,14 @@ in {
     then null
     else linuxPkg;
 
+  # Where Kanidm lives for a homelab domain. Each OAuth2 client has an issuer of its own,
+  # named after it.
+  kanidm = domain: rec {
+    host = "idm.${domain}";
+    origin = "https://${host}";
+    issuer = client: "${origin}/oauth2/openid/${client}";
+  };
+
   mkVirtualHost = {
     port,
     host ? "127.0.0.1",

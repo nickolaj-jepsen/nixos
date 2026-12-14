@@ -84,7 +84,7 @@
             "https://index.tangled.network"
           ];
           sso.oidc = {
-            issuer = "https://idm.${cfg.domain}/oauth2/openid/tranquil-pds";
+            issuer = (fpLib.kanidm cfg.domain).issuer "tranquil-pds";
             display_name = "Fireproof Auth";
           };
         };

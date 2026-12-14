@@ -15,7 +15,7 @@
     uid = config.users.users.media.uid;
     gid = config.users.groups.media.gid;
     envFile = config.age.secrets.romm-env.path;
-    issuer = "https://idm.${cfg.domain}/oauth2/openid/romm";
+    issuer = (fpLib.kanidm cfg.domain).issuer "romm";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.romm-env = {

@@ -8,7 +8,8 @@
   }: let
     rootDomain = config.fireproof.homelab.domain;
     # Passkeys are bound to `domain`: changing it later strands every one of them.
-    idmDomain = "idm.${rootDomain}";
+    idm = fpLib.kanidm rootDomain;
+    idmDomain = idm.host;
     port = 8443;
     # Zitadel's instance name, kept when Kanidm replaced it.
     domainDisplayName = "Fireproof Auth";
@@ -238,7 +239,7 @@
         server.enable = true;
         server.settings = {
           domain = idmDomain;
-          origin = "https://${idmDomain}";
+          inherit (idm) origin;
           bindaddress = "127.0.0.1:${toString port}";
           tls_chain = "${certDir}/fullchain.pem";
           tls_key = "${certDir}/key.pem";

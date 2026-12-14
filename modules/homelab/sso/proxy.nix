@@ -6,7 +6,7 @@
     ...
   }: let
     rootDomain = config.fireproof.homelab.domain;
-    idmDomain = "idm.${rootDomain}";
+    idm = fpLib.kanidm rootDomain;
     oathproxyDomain = "oauth2-proxy.${rootDomain}";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
@@ -34,8 +34,7 @@
         reverseProxy = true;
         trustedProxyIP = ["127.0.0.1" "::1"];
         redirectURL = "https://${oathproxyDomain}/oauth2/callback";
-        # Each Kanidm client has an issuer of its own, named after it.
-        oidcIssuerUrl = "https://${idmDomain}/oauth2/openid/oauth2-proxy";
+        oidcIssuerUrl = idm.issuer "oauth2-proxy";
         clientID = "oauth2-proxy";
         # Read through systemd credentials, so the kanidm-owned file serves both. Never
         # also set a client secret through keyFile: oauth2-proxy prefers that one.
