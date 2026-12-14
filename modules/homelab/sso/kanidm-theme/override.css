@@ -1,0 +1,185 @@
+/*
+ * The look of the Zitadel login Kanidm replaces: Flexoki dark only, the repo's
+ * monospace font, the flame logo. nginx serves this in place of Kanidm's empty
+ * /pkg/override.css, after a block kanidm.nix writes with the --fp-* palette
+ * (from fireproof.theme.colors) and the @font-face rules.
+ *
+ * Kanidm's UI is Bootstrap 5.3; style.js sets data-bs-theme from the OS
+ * preference, so both modes get the dark palette.
+ */
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  --bs-body-font-family: var(--fp-font), ui-monospace, monospace;
+  --bs-body-bg: var(--fp-bg);
+  --bs-body-bg-rgb: var(--fp-bg-rgb);
+  --bs-body-color: var(--fp-fg);
+  --bs-body-color-rgb: var(--fp-fg-rgb);
+  --bs-emphasis-color: var(--fp-whiteAlt);
+  --bs-emphasis-color-rgb: var(--fp-whiteAlt-rgb);
+  --bs-heading-color: var(--fp-whiteAlt);
+  --bs-secondary-color: var(--fp-fgAlt);
+  --bs-secondary-color-rgb: var(--fp-fgAlt-rgb);
+  --bs-secondary-bg: var(--fp-ui);
+  --bs-secondary-bg-rgb: var(--fp-ui-rgb);
+  --bs-tertiary-color: var(--fp-muted);
+  --bs-tertiary-color-rgb: var(--fp-muted-rgb);
+  --bs-tertiary-bg: var(--fp-bgAlt);
+  --bs-tertiary-bg-rgb: var(--fp-bgAlt-rgb);
+  --bs-border-color: var(--fp-ui);
+  --bs-border-color-translucent: rgba(var(--fp-fg-rgb), 0.15);
+
+  --bs-primary: var(--fp-accent);
+  --bs-primary-rgb: var(--fp-accent-rgb);
+  --bs-primary-text-emphasis: var(--fp-accent);
+  --bs-primary-bg-subtle: var(--fp-accentContainer);
+  --bs-primary-border-subtle: var(--fp-accent);
+
+  --bs-link-color: var(--fp-accent);
+  --bs-link-color-rgb: var(--fp-accent-rgb);
+  --bs-link-hover-color: var(--fp-orange);
+  --bs-link-hover-color-rgb: var(--fp-orange-rgb);
+  --bs-focus-ring-color: rgba(var(--fp-accent-rgb), 0.35);
+
+  /* alert-info carries "Authenticate to access <app>": a quiet card, not blue. */
+  --bs-info: var(--fp-blue);
+  --bs-info-rgb: var(--fp-blue-rgb);
+  --bs-info-text-emphasis: var(--fp-fg);
+  --bs-info-bg-subtle: var(--fp-bgAlt);
+  --bs-info-border-subtle: var(--fp-ui);
+
+  --bs-danger: var(--fp-red);
+  --bs-danger-rgb: var(--fp-red-rgb);
+  --bs-danger-text-emphasis: var(--fp-red);
+  --bs-danger-bg-subtle: rgba(var(--fp-red-rgb), 0.12);
+  --bs-danger-border-subtle: var(--fp-redAlt);
+  --bs-success: var(--fp-green);
+  --bs-success-rgb: var(--fp-green-rgb);
+  --bs-success-text-emphasis: var(--fp-green);
+  --bs-success-bg-subtle: rgba(var(--fp-green-rgb), 0.12);
+  --bs-success-border-subtle: var(--fp-greenAlt);
+  --bs-warning: var(--fp-yellow);
+  --bs-warning-rgb: var(--fp-yellow-rgb);
+  --bs-warning-text-emphasis: var(--fp-yellow);
+  --bs-warning-bg-subtle: rgba(var(--fp-yellow-rgb), 0.12);
+  --bs-warning-border-subtle: var(--fp-yellowAlt);
+
+  --bs-form-valid-color: var(--fp-green);
+  --bs-form-valid-border-color: var(--fp-green);
+  --bs-form-invalid-color: var(--fp-red);
+  --bs-form-invalid-border-color: var(--fp-red);
+}
+
+/* Bootstrap gives each button variant literal colors, not the palette variables. */
+.btn-primary {
+  --bs-btn-color: var(--fp-black);
+  --bs-btn-bg: var(--fp-accent);
+  --bs-btn-border-color: var(--fp-accent);
+  --bs-btn-hover-color: var(--fp-black);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-accent) 85%, white);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-accent) 85%, white);
+  --bs-btn-focus-shadow-rgb: var(--fp-accent-rgb);
+  --bs-btn-active-color: var(--fp-black);
+  --bs-btn-active-bg: color-mix(in srgb, var(--fp-accent) 80%, black);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--fp-accent) 80%, black);
+  --bs-btn-disabled-color: var(--fp-black);
+  --bs-btn-disabled-bg: var(--fp-accent);
+  --bs-btn-disabled-border-color: var(--fp-accent);
+}
+
+.btn-secondary {
+  --bs-btn-color: var(--fp-fg);
+  --bs-btn-bg: var(--fp-ui);
+  --bs-btn-border-color: var(--fp-ui);
+  --bs-btn-hover-color: var(--fp-whiteAlt);
+  --bs-btn-hover-bg: var(--fp-uiAlt);
+  --bs-btn-hover-border-color: var(--fp-uiAlt);
+  --bs-btn-focus-shadow-rgb: var(--fp-ui-rgb);
+  --bs-btn-active-color: var(--fp-whiteAlt);
+  --bs-btn-active-bg: var(--fp-uiAlt);
+  --bs-btn-active-border-color: var(--fp-uiAlt);
+  --bs-btn-disabled-color: var(--fp-muted);
+  --bs-btn-disabled-bg: var(--fp-ui);
+  --bs-btn-disabled-border-color: var(--fp-ui);
+}
+
+.btn-danger {
+  --bs-btn-color: var(--fp-black);
+  --bs-btn-bg: var(--fp-red);
+  --bs-btn-border-color: var(--fp-red);
+  --bs-btn-hover-color: var(--fp-black);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-red) 85%, white);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-red) 85%, white);
+  --bs-btn-focus-shadow-rgb: var(--fp-red-rgb);
+  --bs-btn-active-color: var(--fp-black);
+  --bs-btn-active-bg: var(--fp-redAlt);
+  --bs-btn-active-border-color: var(--fp-redAlt);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--fp-red);
+  --bs-btn-border-color: var(--fp-red);
+  --bs-btn-hover-color: var(--fp-black);
+  --bs-btn-hover-bg: var(--fp-red);
+  --bs-btn-hover-border-color: var(--fp-red);
+  --bs-btn-active-color: var(--fp-black);
+  --bs-btn-active-bg: var(--fp-red);
+  --bs-btn-active-border-color: var(--fp-red);
+}
+
+.btn-success {
+  --bs-btn-color: var(--fp-black);
+  --bs-btn-bg: var(--fp-green);
+  --bs-btn-border-color: var(--fp-green);
+  --bs-btn-hover-color: var(--fp-black);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-green) 85%, white);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-green) 85%, white);
+}
+
+.btn-warning {
+  --bs-btn-color: var(--fp-black);
+  --bs-btn-bg: var(--fp-yellow);
+  --bs-btn-border-color: var(--fp-yellow);
+  --bs-btn-hover-color: var(--fp-black);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-yellow) 85%, white);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-yellow) 85%, white);
+}
+
+/* Bootstrap's focus glow is a literal blue. */
+.form-control:focus,
+.form-check-input:focus {
+  border-color: var(--fp-accent);
+  box-shadow: 0 0 0 0.25rem rgba(var(--fp-accent-rgb), 0.25);
+}
+
+.form-check-input:checked {
+  background-color: var(--fp-accent);
+  border-color: var(--fp-accent);
+}
+
+.list-group {
+  --bs-list-group-bg: var(--fp-bgAlt);
+  --bs-list-group-active-bg: var(--fp-accent);
+  --bs-list-group-active-border-color: var(--fp-accent);
+  --bs-list-group-active-color: var(--fp-black);
+}
+
+/* The footer bar Zitadel had, a shade darker than the page. */
+.bg-body-tertiary {
+  background-color: var(--fp-black) !important;
+}
+
+/* The flame is twice as tall as wide; Kanidm sizes its logo as a 12em square. */
+.kanidm_logo {
+  width: 5em;
+  height: 10em;
+  margin-bottom: 1.5rem;
+}
+
+/* style.css paints the TOTP box with light-mode shadows. */
+.totp-display-container {
+  background-color: var(--fp-bgAlt);
+  box-shadow: none;
+}

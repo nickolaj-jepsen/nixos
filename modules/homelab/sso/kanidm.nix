@@ -10,6 +10,8 @@
     # Passkeys are bound to `domain`: changing it later strands every one of them.
     idmDomain = "idm.${rootDomain}";
     port = 8443;
+    # Zitadel's instance name.
+    domainDisplayName = "Fireproof Auth";
     certDir = config.security.acme.certs.${idmDomain}.directory;
 
     # The values oauth2-proxy's allowed_groups checks, each with the Kanidm group that grants it.
@@ -25,6 +27,58 @@
       else vhost.allowed_groups)
     (lib.attrValues config.services.oauth2-proxy.nginx.virtualHosts));
     unmapped = lib.subtractLists (lib.attrNames ssoGroups) usedGroups;
+
+    # The theme: kanidm-theme/override.css, behind the palette and font it reads.
+    # Its own store path: a bare ./path would put the whole flake source in the closure.
+    themeDir = builtins.path {
+      path = ./kanidm-theme;
+      name = "kanidm-theme";
+    };
+    inherit (config.fireproof.theme) colors font;
+    themeFonts =
+      pkgs.runCommand "kanidm-theme-fonts" {
+        nativeBuildInputs = [(pkgs.python3.withPackages (p: [p.fonttools p.brotli]))];
+      } ''
+        mkdir $out
+        # The Nerd Font files are about 3 MB each; Latin and arrows come to 20 KB.
+        for weight in Regular Bold; do
+          pyftsubset "${lib.replaceStrings ["Regular"] ["$weight"] font.regularFile}" \
+            --unicodes='U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212' \
+            --layout-features='*' --flavor=woff2 --output-file="$out/$weight.woff2"
+        done
+      '';
+    themeCss = pkgs.writeText "kanidm-override.css" ''
+      ${lib.concatMapStrings (weight: ''
+          @font-face {
+            font-family: "${font.monoFamily}";
+            src: url(/pkg/fireproof/${weight.file}.woff2) format("woff2");
+            font-weight: ${toString weight.value};
+            font-display: swap;
+          }
+        '') [
+          {
+            file = "Regular";
+            value = 400;
+          }
+          {
+            file = "Bold";
+            value = 700;
+          }
+        ]}
+      :root {
+        --fp-font: "${font.monoFamily}";
+      ${lib.concatStrings (lib.mapAttrsToList (name: hex: ''
+          --fp-${name}: #${hex};
+          --fp-${name}-rgb: ${fpLib.hexToRgb hex};
+        '')
+        colors)}}
+      ${builtins.readFile "${themeDir}/override.css"}
+    '';
+    # Served in place of Kanidm's own files, which cache-busting keeps for a release.
+    themeFile = file: {
+      alias = file;
+      extraConfig = "add_header Cache-Control no-cache;";
+    };
 
     secret = name: description: {
       file = ./. + "/${name}.age";
@@ -45,15 +99,29 @@
       ];
 
       age.secrets = lib.mapAttrs secret {
+        kanidm-admin = "Kanidm admin password; kanidm-domain-name logs in with it";
         kanidm-idm-admin = "Kanidm idm_admin password; provisioning logs in with it";
         kanidm-oauth2-proxy = "Client secret of oauth2-proxy's Kanidm OAuth2 client";
       };
 
       fireproof.homelab.exposure.publicVhosts."${idmDomain}" = "Kanidm, the identity provider replacing Zitadel";
-      services.nginx.virtualHosts."${idmDomain}" = lib.recursiveUpdate (fpLib.mkVirtualHost {inherit port;}) {
-        # Kanidm serves TLS only; nginx does not verify the upstream certificate by default.
-        locations."/".proxyPass = "https://127.0.0.1:${toString port}";
-      };
+      services.nginx.virtualHosts."${idmDomain}" =
+        lib.recursiveUpdate (fpLib.mkVirtualHost {
+          inherit port;
+          extraLocations =
+            {
+              "= /pkg/override.css" = themeFile themeCss;
+              "^~ /pkg/fireproof/" = themeFile "${themeFonts}/";
+              # Login page and navbar logos, then the favicons.
+              "= /pkg/img/logo-square.svg" = themeFile "${themeDir}/logo.svg";
+              "= /pkg/img/logo.svg" = themeFile "${themeDir}/logo.svg";
+            }
+            // lib.genAttrs (map (name: "= /pkg/img/${name}.png") ["favicon" "logo-180" "logo-192" "logo-256"])
+            (_: themeFile "${themeDir}/icon.png");
+        }) {
+          # Kanidm serves TLS only; nginx does not verify the upstream certificate by default.
+          locations."/".proxyPass = "https://127.0.0.1:${toString port}";
+        };
 
       # Kanidm reads nginx's certificate for this name, through a group of its own
       # so it cannot read the other vhosts' keys.
@@ -68,6 +136,42 @@
       systemd.services.kanidm = {
         wants = ["acme-${idmDomain}.service"];
         after = ["acme-${idmDomain}.service"];
+      };
+
+      # The domain's display name heads the login page and names the passkey in Bitwarden
+      # (the WebAuthn relying party), so it must be set before one is enrolled. Neither
+      # provisioning nor entry management may write it, and kanidmd reads it only at start.
+      systemd.services.kanidm-domain-name = {
+        description = "Set the Kanidm domain display name";
+        wantedBy = ["kanidm.service"];
+        after = ["kanidm.service"];
+        partOf = ["kanidm.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        path = [pkgs.curl pkgs.jq];
+        script = let
+          url = "https://localhost:${toString port}";
+        in ''
+          want=${lib.escapeShellArg domainDisplayName}
+          cookies=$(mktemp)
+          trap 'rm -f "$cookies"' EXIT
+          auth() { curl -sSfk -c "$cookies" -b "$cookies" -H 'content-type: application/json' "$@" ${url}/v1/auth; }
+          session=$(auth -D - -o /dev/null -d '{"step":{"init2":{"username":"admin","issue":"token"}}}' \
+            | tr -d '\r' | awk 'tolower($1) == "x-kanidm-auth-session-id:" { print $2 }')
+          auth -H "x-kanidm-auth-session-id: $session" -o /dev/null -d '{"step":{"begin":"password"}}'
+          token=$(jq -n --rawfile pw ${config.age.secrets.kanidm-admin.path} '{step: {cred: {password: ($pw | rtrimstr("\n"))}}}' \
+            | auth -H "x-kanidm-auth-session-id: $session" -d @- | jq -er .state.success)
+
+          have=$(curl -sSfk -H "authorization: Bearer $token" ${url}/v1/domain | jq -r '.[0].attrs.domain_display_name[0] // empty')
+          [ "$have" = "$want" ] && exit 0
+          jq -n --arg name "$want" '[$name]' \
+            | curl -sSfk -o /dev/null -X PUT -H "authorization: Bearer $token" -H 'content-type: application/json' -d @- \
+              ${url}/v1/domain/_attr/domain_display_name
+          echo "display name set to $want; restarting kanidm to load it"
+          systemctl restart --no-block kanidm.service
+        '';
       };
 
       fireproof.homelab.dashboard.monitors.kanidm = {
@@ -102,6 +206,7 @@
         provision = {
           enable = true;
           idmAdminPasswordFile = config.age.secrets.kanidm-idm-admin.path;
+          adminPasswordFile = config.age.secrets.kanidm-admin.path;
 
           persons.nickolaj = {
             displayName = "Nickolaj Jepsen";
