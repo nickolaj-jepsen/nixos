@@ -237,7 +237,7 @@ let
                 type = lib.types.enum ["home" "media" "downloads" "infra"];
                 description = "Dashboard section; the renderer orders sections and sorts by title within each.";
               };
-              # SSO-gated sites need a loopback check-url; the public URL only reaches the Zitadel login.
+              # SSO-gated sites need a loopback check-url; the public URL only reaches the SSO login.
               checkUrl = lib.mkOption {
                 type = lib.types.nullOr lib.types.str;
                 default = null;
