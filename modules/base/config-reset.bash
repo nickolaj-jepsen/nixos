@@ -59,6 +59,11 @@ reset() {
   while IFS=$'\t' read -r name path source; do
     [[ -n $name ]] || continue
     dir="$STATE/$name"
+    # The usual case, every switch: the app left the file as the last reset wrote it and Nix's
+    # version is the same. Two cmps instead of a diff of two normalized files per config.
+    if [[ -f $path && ! -L $path ]] && cmp -s "$source" "$path" && cmp -s "$source" "$dir/baseline"; then
+      continue
+    fi
     mkdir -p "$dir"
     stamp=$(date +%Y-%m-%dT%H%M%S)
     # Two resets in one second (a switch right after a manual one) keep both.
