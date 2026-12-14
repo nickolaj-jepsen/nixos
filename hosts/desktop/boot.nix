@@ -24,8 +24,14 @@
     boot.kernelPackages = pkgs.linuxPackages_latest;
 
     # Fans, voltages and board temps: the Z390 AORUS ULTRA's IT8688E + IT8795E. Mainline it87
-    # stops at the IT8689E, so this is the out-of-tree fork, which outranks the in-tree module.
-    boot.extraModulePackages = [config.boot.kernelPackages.it87];
+    # stops at the IT8689E, so this is the out-of-tree fork. nixpkgs installs it over the in-tree
+    # kernel/drivers/hwmon/it87.ko.xz, a buildEnv collision since modules got compressed;
+    # updates/ keeps them apart and depmod ranks it first.
+    boot.extraModulePackages = [
+      (config.boot.kernelPackages.it87.overrideAttrs (old: {
+        makeFlags = map (builtins.replaceStrings ["kernel/drivers/hwmon"] ["updates"]) old.makeFlags;
+      }))
+    ];
     boot.kernelModules = ["it87"];
 
     # Limine reads and hashes the whole initrd under Secure Boot, so its size is loader time.
