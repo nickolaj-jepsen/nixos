@@ -73,9 +73,10 @@
           RemainAfterExit = true;
         };
         path = [config.services.nextcloud.occ pkgs.jq];
-        # Through stdin, so the secret never shows in a process list.
+        # Through stdin, so the secret never shows in a process list. custom_providers is an
+        # object, not a JSON string: sociallogin stores it typed as an array, and import refuses a type change.
         script = ''
-          jq -n --rawfile secret ${config.age.secrets.kanidm-nextcloud.path} '{apps: {sociallogin: {custom_providers: ({custom_oidc: [{
+          jq -n --rawfile secret ${config.age.secrets.kanidm-nextcloud.path} '{apps: {sociallogin: {custom_providers: {custom_oidc: [{
             name: "${provider}",
             title: "Fireproof Auth",
             authorizeUrl: "https://idm.${cfg.domain}/ui/oauth2",
@@ -90,7 +91,7 @@
             groupMapping: {admin: "admin", nextcloud: "nextcloud"},
             defaultGroup: "",
             style: ""
-          }]} | tojson)}}}' | nextcloud-occ config:import
+          }]}}}}' | nextcloud-occ config:import
         '';
       };
 
