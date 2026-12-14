@@ -1,4 +1,4 @@
-{
+{fpLib, ...}: {
   flake.modules.nixos.nextcloud = {
     config,
     lib,
@@ -7,9 +7,14 @@
   }: let
     cfg = config.fireproof.homelab;
     host = "nextcloud.${cfg.domain}";
-    # sociallogin names the callback, and each account's link, after it: renaming it unlinks everyone.
-    provider = "kanidm";
-    issuer = "https://idm.${cfg.domain}/oauth2/openid/nextcloud";
+    # user_oidc keys its provider on this name and labels the login button with it:
+    # another name adds a second provider beside the old one.
+    provider = "Fireproof Auth";
+    issuer = (fpLib.kanidm cfg.domain).issuer "nextcloud";
+    # The Kanidm person behind each Nextcloud account. The accounts are older than
+    # Kanidm, and a Nextcloud user id cannot be changed.
+    accounts.nickolaj = "nickolaj1177";
+    uidGroup = uid: "nextcloud-${uid}";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       fireproof.homelab.dashboard.monitors.nextcloud = {
@@ -42,43 +47,47 @@
           };
           # Hour in UTC: heavy background jobs run 01:00-05:00 instead of whenever cron fires.
           settings.maintenance_window_start = 1;
+          # Kanidm signs in the accounts that exist; it never makes one.
+          settings.user_oidc.disable_account_creation = true;
           extraApps = {
-            inherit (config.services.nextcloud.package.packages.apps) sociallogin;
+            inherit (config.services.nextcloud.package.packages.apps) user_oidc;
           };
         };
       };
 
-      age.secrets.kanidm-nextcloud.restartServices = ["nextcloud-sociallogin"];
-      services.kanidm.provision.systems.oauth2.nextcloud = {
-        displayName = "Nextcloud";
-        originUrl = "https://${host}/apps/sociallogin/custom_oidc/${provider}";
-        originLanding = "https://${host}";
-        basicSecretFile = config.age.secrets.kanidm-nextcloud.path;
-        # sociallogin 6.7 sends no code_challenge.
-        allowInsecureClientDisablePkce = true;
-        scopeMaps.homelab-users = ["openid" "email" "profile"];
-        # Not the `groups` scope: Kanidm then overwrites this claim with group UUIDs and SPNs.
-        claimMaps.groups.valuesByGroup = {
-          homelab-users = ["nextcloud"];
-          homelab-admins = ["admin"];
+      age.secrets.kanidm-nextcloud.restartServices = ["nextcloud-user-oidc"];
+      services.kanidm.provision = {
+        # Kanidm has no claim of one person's own, so each account gets a group of one,
+        # and the client a claim that names the account to that group.
+        groups = lib.mapAttrs' (person: uid: lib.nameValuePair (uidGroup uid) {members = [person];}) accounts;
+        systems.oauth2.nextcloud = {
+          displayName = "Nextcloud";
+          originUrl = "https://${host}/apps/user_oidc/code";
+          originLanding = "https://${host}";
+          basicSecretFile = config.age.secrets.kanidm-nextcloud.path;
+          scopeMaps.homelab-users = ["openid" "email" "profile"];
+          claimMaps = {
+            # Not the `groups` scope: Kanidm then overwrites this claim with group UUIDs and SPNs.
+            groups.valuesByGroup = {
+              homelab-users = ["nextcloud"];
+              homelab-admins = ["admin"];
+            };
+            # One value, so the claim is a string and not a list.
+            nextcloud_uid = {
+              joinType = "ssv";
+              valuesByGroup = lib.mapAttrs' (_: uid: lib.nameValuePair (uidGroup uid) [uid]) accounts;
+            };
+          };
         };
       };
 
-      # sociallogin keeps its providers, client secret included, in the database, as a typed
-      # sensitive array: occ config:import only writes strings, and config:app:set would put
-      # the secret on a command line. So the JSON goes through stdin to the app's own setter.
-      systemd.services.nextcloud-sociallogin = let
+      # user_oidc keeps its provider in the database; occ writes it, the client secret from a file.
+      systemd.services.nextcloud-user-oidc = let
         nc = config.services.nextcloud;
         # occ's PHP, with the extensions the module adds (Redis for the cache); nc.phpPackage has none.
         php = config.services.phpfpm.pools.nextcloud.phpPackage;
-        setProviders = pkgs.writeText "set-sociallogin-providers.php" ''
-          <?php
-          require_once 'lib/base.php';
-          $providers = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
-          \OCP\Server::get(\OCP\IAppConfig::class)->setValueArray('sociallogin', 'custom_providers', $providers, false, true);
-        '';
       in {
-        description = "Point Nextcloud's sociallogin at Kanidm";
+        description = "Point Nextcloud's user_oidc at Kanidm";
         wantedBy = ["multi-user.target"];
         after = ["nextcloud-setup.service"];
         requires = ["nextcloud-setup.service"];
@@ -90,24 +99,19 @@
           WorkingDirectory = nc.finalPackage;
           LoadCredential = "secret:${config.age.secrets.kanidm-nextcloud.path}";
         };
-        path = [pkgs.jq];
+        # unique-uid off: the account is the claim's value as it stands, not a hash of it,
+        # so it matches the existing one. Only the two groups Kanidm names are synced.
         script = ''
-          jq -n --rawfile secret "$CREDENTIALS_DIRECTORY/secret" '{custom_oidc: [{
-            name: "${provider}",
-            title: "Fireproof Auth",
-            authorizeUrl: "https://idm.${cfg.domain}/ui/oauth2",
-            tokenUrl: "https://idm.${cfg.domain}/oauth2/token",
-            userInfoUrl: "${issuer}/userinfo",
-            logoutUrl: "",
-            clientId: "nextcloud",
-            clientSecret: ($secret | rtrimstr("\n")),
-            scope: "openid profile email",
-            displayNameClaim: "name",
-            groupsClaim: "groups",
-            groupMapping: {admin: "admin", nextcloud: "nextcloud"},
-            defaultGroup: "",
-            style: ""
-          }]}' | ${php}/bin/php ${setProviders}
+          ${php}/bin/php occ user_oidc:provider ${lib.escapeShellArg provider} \
+            --clientid=nextcloud \
+            --clientsecret-file="$CREDENTIALS_DIRECTORY/secret" \
+            --discoveryuri=${issuer}/.well-known/openid-configuration \
+            --scope='openid email profile' \
+            --unique-uid=0 \
+            --mapping-uid=nextcloud_uid \
+            --group-provisioning=1 \
+            --mapping-groups=groups \
+            --group-whitelist-regex='^(admin|nextcloud)$'
         '';
       };
 

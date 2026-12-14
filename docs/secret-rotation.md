@@ -168,7 +168,7 @@ flowchart TD
   kcs["kanidm-oauth2-proxy, kanidm-nextcloud,<br/>romm-oidc, tranquil-oidc"] -->|"provisioned at start"| kdb
   kcs --> o2p["oauth2-proxy"]
   o2p --> gated["SSO-gated vhosts<br/>arr, glance, zigbee, navidrome, shelfmark"]
-  kcs --> nc["Nextcloud sociallogin<br/>copied into Nextcloud's DB"]
+  kcs --> nc["Nextcloud user_oidc<br/>copied into Nextcloud's DB"]
   kcs --> apps2["RomM, Tranquil PDS"]
 
   mz["mosquitto-zigbee2mqtt"] <-->|"same value"| z2m["zigbee2mqtt-secret.yaml<br/>password"]
@@ -431,7 +431,7 @@ just secret rotate kanidm-oauth2-proxy kanidm-nextcloud romm-oidc tranquil-oidc 
 ```
 
 Deploy. Kanidm restarts and provisions the new client secrets; oauth2-proxy,
-`nextcloud-sociallogin`, RomM and Tranquil PDS restart with them. Logins fail
+`nextcloud-user-oidc`, RomM and Tranquil PDS restart with them. Logins fail
 only between the two restarts. A new cookie secret logs everyone out of the
 gated vhosts.
 
