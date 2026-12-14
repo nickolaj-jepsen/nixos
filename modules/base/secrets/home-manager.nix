@@ -42,6 +42,9 @@ in {
         Unit.Description = "Decrypt age secrets";
         Service = {
           Type = "oneshot";
+          # Stays active, so a switch reruns it only when ExecStart changes (the set of secrets did),
+          # not on every switch as an inactive unit wanted by default.target.
+          RemainAfterExit = true;
           ExecStart = "${install}";
         };
         Install.WantedBy = ["default.target"];
