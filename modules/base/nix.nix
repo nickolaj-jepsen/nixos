@@ -15,6 +15,8 @@
         "https://attic.${config.fireproof.homelab.domain}/nixos"
         "https://nix-community.cachix.org"
         "https://agents.cachix.org"
+        # Determinate Nix itself: nix.package on NixOS.
+        "https://install.determinate.systems"
       ]
       ++ lib.optional cuda "https://cache.nixos-cuda.org";
 
@@ -23,6 +25,7 @@
         "nixos:yGPW0JSJw+piW/f/7XwmwMdnzz2mUEA8b4Zcco80wkI="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         "agents.cachix.org-1:k9+CaEjlEzDvRfdzFNIBtDxvBjgq0tmNYTrH/CHMlvU="
+        "cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM="
       ]
       ++ lib.optional cuda "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=";
   };
@@ -58,7 +61,11 @@
       warn-dirty = false;
     };
 in {
-  flake.modules.nixos.nix = {config, ...}: let
+  flake.modules.nixos.nix = {
+    config,
+    pkgs,
+    ...
+  }: let
     report = config.hardware.facter.report;
     threads = lib.foldl' (n: cpu: n + cpu.siblings) 0 (report.hardware.cpu or []);
     ramBytes = lib.pipe (report.hardware.memory or []) [
@@ -69,9 +76,15 @@ in {
     cores = lib.min 4 threads;
   in {
     nixpkgs.config.allowUnfree = true;
+    # Without determinate-nixd; that daemon would take over GC from gc.nix.
+    nix.package = inputs.determinate-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
     # Defaults run threads² compilers; keep max-jobs × cores ≈ threads.
     nix.settings =
       mkSettings config
+      // {
+        # 0 = every core. The bare package defaults to 1; only the installer's config raises it.
+        eval-cores = 0;
+      }
       // lib.optionalAttrs (threads > 0) {
         inherit cores;
         max-jobs = lib.max 1 (threads / cores);
