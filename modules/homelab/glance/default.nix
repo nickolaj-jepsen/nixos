@@ -29,7 +29,7 @@
     };
 
     homePage = import ./_home-page.nix {
-      inherit cfg lib templates;
+      inherit cfg fpLib lib templates;
       inherit (config) services;
     };
     workPage = import ./_work-page.nix {inherit templates;};
