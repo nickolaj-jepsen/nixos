@@ -1,0 +1,111 @@
+import json
+import tempfile
+import unittest
+from datetime import timedelta
+from pathlib import Path
+from unittest import mock
+
+import ai_usage
+
+T = ai_usage.parse_time("2026-12-15T23:00:00+00:00")
+
+
+def at(hours):
+    return (T + timedelta(hours=hours)).isoformat()
+
+
+class Fetch(unittest.TestCase):
+    def fetch(self, kind, answer):
+        with tempfile.TemporaryDirectory() as d:
+            key = Path(d) / "key"
+            key.write_text("k")
+            answers = answer if callable(answer) else lambda *_, **__: answer
+            oauth = {"claudeAiOauth": {"accessToken": "t", "expiresAt": 9e15}}
+            with (
+                mock.patch.object(ai_usage, "http_json", answers),
+                mock.patch.object(ai_usage, "claude_credentials", lambda _: oauth),
+                mock.patch.object(ai_usage, "now", lambda: T),
+            ):
+                data = ai_usage.FETCHERS[kind]({"id": kind, "configDir": d, "keyFile": key})
+        entry = {"fetchedAt": T.isoformat(), **data}
+        return ai_usage.shape({"id": kind, "name": kind}, entry, T)
+
+    def test_claude_says_why_a_column_is_empty(self):
+        week = {"utilization": 35, "resets_at": at(70)}
+        p = self.fetch("claude", {"five_hour": None, "seven_day": week})
+        self.assertEqual(p["absent"], {"5h": "unreported", "30d": "none"})
+        p = self.fetch("claude", {"five_hour": {"utilization": 0, "resets_at": None}, "seven_day": week})
+        self.assertEqual(p["absent"]["5h"], "idle")
+
+    def test_a_model_limit_does_not_fill_the_column(self):
+        p = self.fetch("claude", {"seven_day_opus": {"utilization": 50, "resets_at": at(70)}})
+        self.assertEqual([(w["slot"], w["scope"]) for w in p["windows"]], [("7d", "Opus")])
+        self.assertEqual(p["absent"]["7d"], "unreported")
+
+    def test_claude_extra_usage(self):
+        def extra(used):
+            return {"is_enabled": True, "used_credits": used, "monthly_limit": 7000, "currency": "EUR"}
+
+        p = self.fetch("claude", {"extra_usage": extra(7008)})
+        self.assertEqual((p["notes"][0]["text"], p["notes"][0]["warn"]), ("Extra €70 spent", True))
+        self.assertTrue(p["extraSpent"])
+        p = self.fetch("claude", {"extra_usage": extra(1250)})
+        self.assertEqual((p["notes"][0]["text"], p["notes"][0]["warn"]), ("€12.50 of €70 extra", False))
+        self.assertFalse(p["extraSpent"])
+
+    def test_opencode_rolling_window_is_idle_until_used(self):
+        def usage(percent, hours):
+            return {"usage": {"rolling": {"percent": percent, "resetsAt": at(hours)}}}
+
+        self.assertEqual(self.fetch("opencode-go", usage(0, 5))["absent"]["5h"], "idle")
+        # Under half a percent rounds to 0, but a window that is counting down is open.
+        self.assertNotIn("5h", self.fetch("opencode-go", usage(0, 3))["absent"])
+
+    def test_command_code(self):
+        def answer(url, *_):
+            if url.endswith("credits"):
+                return {
+                    "credits": {"monthlyCredits": 11.01, "monthlyCreditsGranted": 70},
+                    "windowLimits": {
+                        "fiveHour": {"cap": 14, "used": 0, "resetAt": 0},
+                        "weekly": {"cap": 35, "used": 2.79, "resetAt": at(58)},
+                    },
+                }
+            return {"data": {"currentPeriodStart": at(-600), "currentPeriodEnd": at(66)}}
+
+        p = self.fetch("command-code", answer)
+        self.assertEqual(p["absent"], {"5h": "idle"})
+        # pi's router reads these names, and takes a missing one as untouched.
+        self.assertEqual([w["label"] for w in p["windows"]], ["7d", "month"])
+        self.assertEqual(p["notes"][0]["text"], "$11.01 of $70 left")
+
+
+class Collect(unittest.TestCase):
+    def test_a_failed_part_leaves_its_host_fresh(self):
+        def host(_):
+            return {"windows": [ai_usage.window("7d", 35, at(70), timedelta(days=7))]}
+
+        def part(_):
+            raise ai_usage.FetchError("HTTP 401")
+
+        config = {
+            "providers": [
+                {"id": "claude", "kind": "host", "name": "Claude"},
+                {"id": "anthropic", "kind": "part", "name": "API credit", "partOf": "claude"},
+            ]
+        }
+        with (
+            tempfile.TemporaryDirectory() as d,
+            mock.patch.dict("os.environ", {"XDG_CACHE_HOME": d}),
+            mock.patch.dict(ai_usage.FETCHERS, {"host": host, "part": part}),
+        ):
+            result = ai_usage.collect(config, refresh=True)
+        json.dumps(result)
+        (claude,) = result["providers"]
+        self.assertIsNone(claude["error"])
+        self.assertEqual(claude["notes"][0]["text"], "API credit not updated")
+        self.assertIn("HTTP 401", ai_usage.render(result, color=False))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Print quota windows (and credit balances) for AI agent subscriptions.
 
 Output is a table, or JSON with --json.
@@ -25,11 +26,13 @@ from pathlib import Path
 
 CACHE_TTL = timedelta(minutes=2)
 # Bump when the cached entry shape changes, so an upgrade discards old entries.
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 TIMEOUT = 10
 # Projections from the first few % of a window, or from trivial usage, are noise.
 MIN_ELAPSED_PCT = 5
 MIN_USED_PCT = 10
+# The widget's columns. A window's `label` is its own name ("month"); pi's router reads those.
+SLOTS = ("5h", "7d", "30d")
 CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£"}
 # Codex's own usage endpoint, on the private ChatGPT backend its /status card reads.
 CODEX_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
@@ -88,19 +91,38 @@ def keeps(p, key):
     return not wanted or key in wanted
 
 
-def window(label, used_pct, resets_at, length, ring=None, detail=None, starts=None):
-    """A quota window; `length` is a timedelta, or "month" for a calendar month."""
+def slot_for(seconds):
+    """The widget column a window of this length goes in: short, weekly or monthly."""
+    if seconds <= 86400:
+        return "5h"
+    return "7d" if seconds < 28 * 86400 else "30d"
+
+
+def window(label, used_pct, resets_at, length, detail=None, starts=None, scope=None, slot="length"):
+    """A quota window; `length` is a timedelta, or "month" for a calendar month.
+
+    `scope` names the model a limit is for, None when it covers the whole plan. `slot`
+    follows from the length; None keeps money that merely renews out of the columns.
+    """
     resets = parse_time(resets_at) if isinstance(resets_at, str) else resets_at
     if starts is None:
         starts = month_before(resets) if length == "month" else resets - length
+    if slot == "length":
+        slot = "30d" if length == "month" else slot_for(length.total_seconds())
     return {
         "label": label,
         "usedPct": round(float(used_pct), 1),
         "startsAt": starts.isoformat(),
         "resetsAt": resets.isoformat(),
-        "ring": ring,
+        "slot": slot,
+        "scope": scope,
         "detail": detail,
     }
+
+
+def note(text, detail=None, warn=False):
+    """A line about money or a partial failure, short enough to sit under the account's name."""
+    return {"text": text, "detail": detail or text, "warn": warn}
 
 
 def retry_after(error):
@@ -169,30 +191,37 @@ def fetch_claude(p):
             "User-Agent": f"claude-code/{p.get('clientVersion', '2.1.0')}",
         },
     )
-    windows = []
-    for key, label, length, ring in [
-        ("five_hour", "5h", timedelta(hours=5), "outer"),
-        ("seven_day", "7d", timedelta(days=7), "inner"),
-        ("seven_day_opus", "7d Opus", timedelta(days=7), None),
-        ("seven_day_sonnet", "7d Sonnet", timedelta(days=7), None),
+    windows, absent = [], {}
+    for key, label, length, scope in [
+        ("five_hour", "5h", timedelta(hours=5), None),
+        ("seven_day", "7d", timedelta(days=7), None),
+        ("seven_day_opus", "7d Opus", timedelta(days=7), "Opus"),
+        ("seven_day_sonnet", "7d Sonnet", timedelta(days=7), "Sonnet"),
     ]:
         if not keeps(p, key):
             continue
-        w = data.get(key)
-        if w and w.get("utilization") is not None and w.get("resets_at"):
-            windows.append(window(label, w["utilization"], w["resets_at"], length, ring))
-    overage = None
+        w = data.get(key) or {}
+        if w.get("utilization") is not None and w.get("resets_at"):
+            windows.append(window(label, w["utilization"], w["resets_at"], length, scope=scope))
+        elif scope is None:
+            # A window opens with its first message: until then it has no reset time.
+            absent[label] = "idle" if w.get("utilization") is not None else "unreported"
+    notes = []
     extra = data.get("extra_usage") or {}
     if extra.get("is_enabled"):
         # Amounts are in minor currency units.
         used = (extra.get("used_credits") or 0) / 100
         limit = (extra.get("monthly_limit") or 0) / 100
         currency = extra.get("currency") or ""
-        overage = {
-            "active": used > 0,
-            "text": f"{money(used, currency)} of {money(limit, currency)} extra this month",
-        }
-    return {"windows": windows, "overage": overage}
+        spent = 0 < limit <= used
+        notes.append(
+            note(
+                f"Extra {money(limit, currency)} spent" if spent else f"{money(used, currency)} of {money(limit, currency)} extra",
+                f"{money(used, currency)} of {money(limit, currency)} extra usage this month",
+                warn=spent,
+            )
+        )
+    return {"windows": windows, "absent": absent, "notes": notes, "extraSpent": bool(notes and notes[0]["warn"])}
 
 
 def fetch_opencode_go(p):
@@ -202,18 +231,23 @@ def fetch_opencode_go(p):
         {"Authorization": f"Bearer {token}", "User-Agent": "ai-usage"},
     )
     usage = data.get("usage") or {}
-    windows = []
-    for key, label, length, ring in [
-        ("rolling", "5h", timedelta(hours=5), "outer"),
-        ("weekly", "7d", timedelta(days=7), "inner"),
-        ("monthly", "month", "month", None),
+    windows, absent = [], {}
+    for key, label, length, slot in [
+        ("rolling", "5h", timedelta(hours=5), "5h"),
+        ("weekly", "7d", timedelta(days=7), "7d"),
+        ("monthly", "month", "month", "30d"),
     ]:
         if not keeps(p, key):
             continue
         w = usage.get(key)
-        if w and w.get("percent") is not None and w.get("resetsAt"):
-            windows.append(window(label, w["percent"], w["resetsAt"], length, ring))
-    return {"windows": windows, "overage": None}
+        if not w or w.get("percent") is None or not w.get("resetsAt"):
+            absent[slot] = "unreported"
+        elif key == "rolling" and not w["percent"] and parse_time(w["resetsAt"]) - now() > length - timedelta(minutes=1):
+            # Untouched, its reset is always five hours from the request: no window is open.
+            absent[slot] = "idle"
+        else:
+            windows.append(window(label, w["percent"], w["resetsAt"], length))
+    return {"windows": windows, "absent": absent}
 
 
 def fetch_anthropic_credits(p):
@@ -255,13 +289,14 @@ def fetch_anthropic_credits(p):
     if left_over > 0:
         detail += f", {money(left_over, currency)} left over"
     return {
-        "windows": [window("credit", used, resets, "month", "outer", detail, starts)],
-        "overage": None,
-        "credit": {
-            "remaining": round(remaining, 2),
-            "allowance": allowance,
-            "currency": currency,
-        },
+        "windows": [window("credit", used, resets, "month", detail, starts, slot=None)],
+        "notes": [
+            note(
+                f"{money(remaining, currency)} API credit",
+                f"API credit: {detail}, renews {resets.astimezone():%d %b}",
+                warn=remaining <= 0,
+            )
+        ],
     }
 
 
@@ -313,10 +348,10 @@ def fetch_command_code(p):
         raise FetchError("credits response has no monthly balance")
 
     limits = data.get("windowLimits") or credits.get("windowLimits") or {}
-    windows = []
-    for key, label, length, ring in (
-        ("fiveHour", "5h", timedelta(hours=5), "outer"),
-        ("weekly", "7d", timedelta(days=7), "inner"),
+    windows, absent = [], {}
+    for key, label, length in (
+        ("fiveHour", "5h", timedelta(hours=5)),
+        ("weekly", "7d", timedelta(days=7)),
     ):
         limit = limits.get(key) if isinstance(limits, dict) else None
         if not isinstance(limit, dict):
@@ -325,10 +360,13 @@ def fetch_command_code(p):
         used = number(limit.get("used"))
         resets = command_code_time(limit.get("resetAt"))
         # An untouched rolling window reports resetAt: 0, not a real reset time.
-        if not cap or used is None or resets is None:
+        if not cap or used is None:
+            continue
+        if resets is None:
+            absent[label] = "idle"
             continue
         detail = f"{money(used, 'USD')} of {money(cap, 'USD')} used"
-        windows.append(window(label, used / cap * 100, resets, length, ring, detail))
+        windows.append(window(label, used / cap * 100, resets, length, detail))
 
     sub = (subscription or {}).get("data") or {}
     grant = number(credits.get("monthlyCreditsGranted")) or COMMAND_CODE_MONTHLY_GRANTS.get(sub.get("planId"))
@@ -338,23 +376,17 @@ def fetch_command_code(p):
         starts = command_code_time(sub.get("currentPeriodStart"))
         used = grant - remaining
         detail = f"{money(used, 'USD')} of {money(grant, 'USD')} used"
-        # Before the first billable request neither rolling window has a reset
-        # time, so the monthly meter is the useful one to put on the bar.
-        ring = None if windows else "outer"
-        windows.append(window("month", used / grant * 100, resets, "month", ring, detail, starts))
+        windows.append(window("month", used / grant * 100, resets, "month", detail, starts))
+        notes = [note(f"{money(remaining, 'USD')} of {money(grant, 'USD')} left")]
+    else:
+        # A money-only balance is still useful when the API omits the grant or period.
+        absent["30d"] = "unreported"
+        notes = [note(f"{money(remaining, 'USD')} credits left", f"{money(remaining, 'USD')} monthly credits remaining")]
 
     purchased = number(credits.get("purchasedCredits")) or 0
     if purchased > 0:
-        overage = {
-            "active": remaining <= 0,
-            "text": f"{money(purchased, 'USD')} on-demand credits available",
-        }
-    elif not has_monthly:
-        # A money-only balance is still useful when the API omits the grant or period.
-        overage = {"active": False, "text": f"{money(remaining, 'USD')} monthly credits remaining"}
-    else:
-        overage = None
-    return {"windows": windows, "overage": overage}
+        notes.append(note(f"{money(purchased, 'USD')} on-demand", f"{money(purchased, 'USD')} on-demand credits available"))
+    return {"windows": windows, "absent": absent, "notes": notes}
 
 
 def codex_credentials(p):
@@ -427,7 +459,7 @@ def fetch_codex(p):
     limits = data.get("rate_limit") or {}
     t = now()
     windows = []
-    for key, ring in (("primary_window", "outer"), ("secondary_window", "inner")):
+    for key in ("primary_window", "secondary_window"):
         w = limits.get(key)
         if not keeps(p, key) or not isinstance(w, dict):
             continue
@@ -442,10 +474,10 @@ def fetch_codex(p):
             # A relative reset only where the absolute one is missing.
             else t + timedelta(seconds=number(w.get("reset_after_seconds")) or 0)
         )
-        windows.append(window(codex_label(seconds), used, resets, timedelta(seconds=seconds), ring))
+        windows.append(window(codex_label(seconds), used, resets, timedelta(seconds=seconds)))
     if not windows:
         raise FetchError("no quota windows in the answer")
-    return {"windows": windows, "overage": None}
+    return {"windows": windows}
 
 
 def fetch_copilot(p):
@@ -466,16 +498,16 @@ def fetch_copilot(p):
     )
     premium = (data.get("quota_snapshots") or {}).get("premium_interactions") or {}
     reset = data.get("quota_reset_date_utc") or data.get("quota_reset_date")
-    windows, overage = [], None
+    windows, notes = [], []
     if premium and not premium.get("unlimited") and reset:
         used = 100 - float(premium.get("percent_remaining", 100))
         total = premium.get("entitlement", 0)
         detail = f"{total - premium.get('remaining', 0):g} / {total:g} premium requests"
-        windows.append(window("month", used, reset, "month", "outer", detail))
+        windows.append(window("month", used, reset, "month", detail))
         count = premium.get("overage_count") or 0
         if count:
-            overage = {"active": True, "text": f"{count:g} overage requests this month"}
-    return {"windows": windows, "overage": overage}
+            notes.append(note(f"{count:g} over quota", f"{count:g} overage requests this month", warn=True))
+    return {"windows": windows, "notes": notes}
 
 
 def kimi_reset(data, t):
@@ -562,8 +594,8 @@ def kimi_limits(entries, t):
             rows.append(row)
     rows.sort(key=lambda row: row[0])
     return [
-        window(label, used, resets, length, ("outer", "inner")[i] if i < 2 else None, text)
-        for i, (_, label, used, resets, length, text) in enumerate(rows)
+        window(label, used, resets, length, text)
+        for _, label, used, resets, length, text in rows
     ]
 
 
@@ -582,10 +614,10 @@ def fetch_kimi_coding(p):
     )
     t = now()
     pools = data.get("usages") if isinstance(data.get("usages"), dict) else {}
-    windows = []
-    for name, label, length, ring in (
-        ("limit_5h", "5h", timedelta(hours=5), "outer"),
-        ("limit_month_total", "month", "month", "inner"),
+    windows, absent = [], {}
+    for name, label, length, slot in (
+        ("limit_5h", "5h", timedelta(hours=5), "5h"),
+        ("limit_month_total", "month", "month", "30d"),
     ):
         pool = kimi_pool(pools.get(name), t)
         if pool is None:
@@ -593,14 +625,15 @@ def fetch_kimi_coding(p):
             # same quota under another name, so either one will do.
             pool = kimi_pool(pools.get("limit_month_code"), t) if length == "month" else None
         if pool is None:
+            absent[slot] = "unreported"
             continue
         used, resets = pool
-        windows.append(window(label, used, resets, length, ring))
+        windows.append(window(label, used, resets, length))
     if not windows:
         windows = kimi_limits(data.get("limits"), t)
     if not windows:
         raise FetchError("no quota windows in the answer")
-    return {"windows": windows, "overage": None}
+    return {"windows": windows, "absent": absent}
 
 
 FETCHERS = {
@@ -653,7 +686,7 @@ def resolve(p, refresh):
         entry = {"attemptedAt": t.isoformat(), "fetchedAt": t.isoformat(), "error": None, **FETCHERS[p["kind"]](p)}
     except Exception as e:  # One provider's failure must not hide the others.
         msg = str(e) if isinstance(e, FetchError) else f"{type(e).__name__}: {e}"
-        last = cached or {"fetchedAt": None, "windows": [], "overage": None}
+        last = cached or {"fetchedAt": None, "windows": []}
         entry = {k: v for k, v in last.items() if k not in ("retryAt", "version")}
         entry.update({"attemptedAt": t.isoformat(), "error": msg})
         wait = getattr(e, "retry_after", None)
@@ -696,11 +729,12 @@ def pace(w, t):
 def shape(p, e, t):
     """Provider `p`'s output entry from its cache entry `e`.
 
-    `rings` is what a bar draws beside the icon: one outer/inner pair per fetch.
+    `absent` says why a column has no window: "none" (the plan has no such limit), "idle"
+    (it opens on first use) or "unreported".
     """
     windows = [pace(w, t) for w in e.get("windows", [])]
     error = e.get("error")
-    pair = {ring: next((w for w in windows if w["ring"] == ring), None) for ring in ("outer", "inner")}
+    filled = {w["slot"] for w in windows if not w["scope"]}
     return {
         "id": p["id"],
         "name": p["name"],
@@ -712,28 +746,23 @@ def shape(p, e, t):
         "stale": bool(error) and bool(windows),
         "error": error,
         "windows": windows,
-        "rings": [{**pair, "failed": bool(error)}],
-        "overage": e.get("overage"),
-        "credit": e.get("credit"),
+        "absent": {slot: (e.get("absent") or {}).get(slot, "none") for slot in SLOTS if slot not in filled},
+        "notes": e.get("notes") or [],
+        "extraSpent": bool(e.get("extraSpent")),
     }
 
 
 def fold(host, part):
     """Merge a `partOf` provider into its host: one entry, its windows after the host's.
 
-    The two are still fetched and cached apart, so one failing leaves the other's
-    numbers fresh; the part keeps its own ring pair to show which side failed.
+    The two are fetched and cached apart, so a part that fails is only a note: the host's
+    own numbers are still fresh.
     """
-    if part["stale"]:
-        # The age shown with the error is that of the oldest numbers on the entry.
-        host["fetchedAt"] = min((x["fetchedAt"] for x in (host, part) if x["stale"]), key=parse_time)
-        host["stale"] = True
-    if part["error"]:
-        host["error"] = "; ".join(filter(None, [host["error"], f"{part['name']}: {part['error']}"]))
     host["windows"] += part["windows"]
-    host["rings"] += part["rings"]
-    host["overage"] = host["overage"] or part["overage"]
-    host["credit"] = host["credit"] or part["credit"]
+    if part["error"]:
+        host["notes"].append(note(f"{part['name']} not updated", f"{part['name']}: {part['error']}", warn=True))
+    else:
+        host["notes"] += part["notes"]
 
 
 def collect(config, refresh):
@@ -774,6 +803,8 @@ def render(result, color):
             status = c("33" if p["stale"] else "31", f"  {'stale: ' if p['stale'] else ''}{p['error']}")
         lines.append(c("1", p["name"]) + status)
         for w in p["windows"]:
+            if w["slot"] is None:
+                continue  # Its note below says the same.
             filled = round(min(100, w["usedPct"]) / 10)
             bar = c(pace_color[w["pace"]], "█" * filled) + c("2", "░" * (10 - filled))
             resets = parse_time(w["resetsAt"])
@@ -787,9 +818,11 @@ def render(result, color):
                 + c(pace_color[w["pace"]] if w["pace"] != "under" else "2", f"{projection:<20}")
                 + c("2", f"{w.get('detail') or '':<12} resets {when} (in {left})")
             )
-        if p["overage"]:
-            o = p["overage"]
-            lines.append("  " + (c("31", o["text"]) if o["active"] else c("2", o["text"])))
+        for slot, why in p["absent"].items():
+            if why != "none" and not p["error"]:
+                lines.append(c("2", f"  {slot:<6} {'starts on first use' if why == 'idle' else 'not reported'}"))
+        for n in p["notes"]:
+            lines.append("  " + c("33" if n["warn"] else "2", n["detail"]))
     return "\n".join(lines)
 
 

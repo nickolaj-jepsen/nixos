@@ -25,8 +25,8 @@
       ++ lib.optional fp.dev.pi.enable {
         id = "anthropic";
         kind = "anthropic-credits";
-        # The Max plan's API credit: a row and a ring on the Claude entry, not an
-        # entry of its own. The name only prefixes its errors there.
+        # The Max plan's API credit: a line under the Claude entry's name, not an
+        # entry of its own. The name only shows there when it fails.
         partOf = "claude";
         name = "API credit";
         sessionKeyFile = config.age.secrets.anthropic-console-session.path;
@@ -43,14 +43,11 @@
         clientVersion = pkgs.claude-code.version;
       }
       ++ lib.optional hasAgentKeys {
-        id = "codex";
-        kind = "codex";
-        name = "Codex";
-        short = "CX";
-        icon = "openai";
-        # pi's ChatGPT OAuth credential, which a `/login openai` writes and pi
-        # refreshes; read here, never refreshed.
-        authFile = "${home}/.pi/agent/auth.json";
+        id = "command-code";
+        kind = "command-code";
+        name = "Command Code";
+        short = "CC";
+        keyFile = config.age.secrets.command-code-api-key.path;
       }
       ++ lib.optional hasAgentKeys {
         id = "opencode-go";
@@ -64,11 +61,14 @@
         windows = ["rolling" "weekly" "monthly"];
       }
       ++ lib.optional hasAgentKeys {
-        id = "command-code";
-        kind = "command-code";
-        name = "Command Code";
-        short = "CC";
-        keyFile = config.age.secrets.command-code-api-key.path;
+        id = "codex";
+        kind = "codex";
+        name = "Codex";
+        short = "CX";
+        icon = "openai";
+        # pi's ChatGPT OAuth credential, which a `/login openai` writes and pi
+        # refreshes; read here, never refreshed.
+        authFile = "${home}/.pi/agent/auth.json";
       };
   in {
     config = lib.mkIf fp.dev.ai-usage.enable {
