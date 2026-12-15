@@ -197,8 +197,12 @@
           personal = "claude";
         };
       };
-      # This computer's repos and checkouts in the sidebar wear the theme's accent.
-      machines.colors."" = "#${c.accent}";
+      # This computer's repos and checkouts in the sidebar wear the theme's accent; the dev
+      # machine keeps purple whatever other machines come and go.
+      machines.colors = {
+        "" = "#${c.accent}";
+        dev = "purple";
+      };
     };
     uiSource = inputs.agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr-ui;
     updates = config.fireproof.agents.updates;
