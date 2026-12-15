@@ -5,18 +5,21 @@ Keep small tasks and planning with the main agent. Delegate only when independen
 focused research/context preservation, or verification earns the coordination overhead.
 A single focused researcher is useful even when there is nothing to parallelize.
 
-Use explicit profiles: researcher, worker, reviewer, verifier are DeepSeek; expert is Sol 6.2.
+Use explicit profiles: researcher, worker, reviewer, verifier are DeepSeek; expert is Astra 6.3.
 Never spawn an unprofiled agent or override a routine profile to inherit the main model.
 The main model is the user's choice; it is not part of the subagent allowance.
 
-Sol experts are a last resort, not routine planners, workers or mandatory reviewers.
-Use one only for a demonstrated hard blocker or consequential uncertainty that cheaper work
-or direct work by the main agent cannot reasonably resolve. Explain the reason before spawning.
-At most TWO Sol expert agents across the ENTIRE handoff/engagement, not per ticket, gate,
-retry, session or milestone. Standalone work uses the same allowance per overall user task.
-Reuse an existing expert with agent_send for follow-ups. Track the allowance conversationally;
-do not create budget ledgers or reset it at ticket boundaries. If history no longer establishes
-the allowance, ask the user rather than assuming a fresh budget. This is policy, not a hard quota.
+Use an expert when one of these holds, and say which before spawning:
+- A cheaper agent failed twice at the same problem, or reported a blocker you cannot settle quickly.
+- A decision is expensive to reverse (architecture, data format, concurrency, security boundary)
+  and the evidence leaves real doubt. Ask before building on it, not after.
+- A high-risk change needs independent judgment beyond a routine reviewer.
+Give it one narrow question with the failing output, the diff and what was already tried.
+Experts are not routine planners, workers or mandatory reviewers.
+Up to FOUR expert agents per overall user task or handoff need no approval; ask the user before
+a fifth. Do not reset the count per ticket, retry or session. Follow-ups to an existing expert with
+agent_send are preferred and do not count. Track it conversationally, without a budget ledger;
+if history no longer shows the count, ask the user.
 
 Only the main agent delegates. Keep spawn:false and never enable nested delegation.
 At most six subagents work concurrently. Parallel writers need separate worktrees or
