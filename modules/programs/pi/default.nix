@@ -165,7 +165,19 @@ in {
       defaultModel = "gpt-6.3-astra";
       defaultThinkingLevel = "medium";
       # Keyed provider/id; pi applies it on startup and on every model switch.
-      modelThinkingLevels."auto/deepseek-v4.1-flash" = "high";
+      modelThinkingLevels =
+        {
+          "openai-codex/gpt-6.3-astra" = "high";
+          "auto/deepseek-v4.1-flash" = "high";
+          "anthropic/claude-sonnet-5-5" = "high";
+          "opencode-go/muse-ember-1.1-free" = "max";
+          "opencode-go/subq-savant-1.4-free" = "high";
+        }
+        // lib.optionalAttrs config.fireproof.dev.llm.enable {
+          "local/bonsai-2.5-27b" = "xhigh";
+          "local/bonsai-2.5-27b-long" = "xhigh";
+          "local/qwen3.5-4b" = "off";
+        };
       # A default outside the list starts on the first entry, so the default leads.
       enabledModels =
         [
@@ -403,21 +415,36 @@ in {
               compat = {
                 supportsStore = false;
                 supportsDeveloperRole = false;
-                # llama.cpp drops reasoning_effort; llama-swap pins the depth per entry.
+                # llama.cpp drops top-level reasoning_effort; use template kwargs instead.
                 supportsReasoningEffort = false;
                 maxTokensField = "max_tokens";
                 supportsStrictMode = false;
                 sendSessionAffinityHeaders = false;
-                # llama.cpp merges these over the server's kwargs, so the pinned effort survives.
                 # Not qwen-chat-template: its preserve_thinking replays old reasoning.
                 thinkingFormat = "chat-template";
-                chatTemplateKwargs.enable_thinking = {"$var" = "thinking.enabled";};
               };
               models =
-                lib.mapAttrsToList (id: m: {
+                lib.mapAttrsToList (id: m: let
+                  bonsai = lib.hasPrefix "bonsai-" id;
+                in {
                   inherit id;
                   inherit (m) name;
                   reasoning = true;
+                  # Only Bonsai overrides llama-swap's medium effort. Its template
+                  # accepts medium and xhigh, not the other Pi effort levels.
+                  thinkingLevelMap = lib.optionalAttrs bonsai {
+                    minimal = null;
+                    low = null;
+                    high = null;
+                    xhigh = "xhigh";
+                  };
+                  compat.chatTemplateKwargs =
+                    {
+                      enable_thinking = {"$var" = "thinking.enabled";};
+                    }
+                    // lib.optionalAttrs bonsai {
+                      reasoning_effort = {"$var" = "thinking.effort";};
+                    };
                   # mmproj isn't loaded — no VRAM left for the vision tower.
                   input = ["text"];
                   contextWindow = m.ctx;
