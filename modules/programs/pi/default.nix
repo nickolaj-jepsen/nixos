@@ -102,7 +102,7 @@ in {
         names.add(profile.name);
         if (!profile.tools?.length || profile.tools.some(tool => !tools.has(tool)))
           throw new Error(file + ': unsupported built-in tool');
-        const expected = profile.name === 'expert' ? 'openai-codex/gpt-6.1-sol' : 'auto/deepseek-v4.1-flash';
+        const expected = profile.name === 'expert' ? 'openai-codex/gpt-6.2-sol' : 'auto/deepseek-v4.1-flash';
         if (profile.model !== expected || profile.spawn !== false)
           throw new Error(file + ': model must be explicit and nested delegation disabled');
       }

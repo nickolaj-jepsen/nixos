@@ -1,7 +1,7 @@
 ---
 name: expert
 description: Last-resort Sol specialist for a demonstrated hard blocker or consequential uncertainty needing independent reasoning. May implement only with explicit exclusive ownership; otherwise read-only.
-model: openai-codex/gpt-6.1-sol
+model: openai-codex/gpt-6.2-sol
 thinking: xhigh
 tools: [read, bash, edit, write, grep, find, ls, codemode]
 spawn: false
