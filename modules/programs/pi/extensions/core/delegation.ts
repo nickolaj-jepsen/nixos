@@ -7,6 +7,7 @@ A single focused researcher is useful even when there is nothing to parallelize.
 
 Use explicit profiles: researcher, worker, reviewer, verifier are DeepSeek; expert is Astra 6.3.
 Never spawn an unprofiled agent or override a routine profile to inherit the main model.
+The one model override: a worker on openai-codex/gpt-6.2-sol after a DeepSeek repair has failed.
 The main model is the user's choice; it is not part of the subagent allowance.
 
 Use an expert when one of these holds, and say which before spawning:
@@ -15,7 +16,7 @@ Use an expert when one of these holds, and say which before spawning:
   and the evidence leaves real doubt. Ask before building on it, not after.
 - A high-risk change needs independent judgment beyond a routine reviewer.
 Give it one narrow question with the failing output, the diff and what was already tried.
-Experts are not routine planners, workers or mandatory reviewers.
+Experts are not routine planners, workers or reviewers, except where a skill assigns one a review.
 Up to FOUR expert agents per overall user task or handoff need no approval; ask the user before
 a fifth. Do not reset the count per ticket, retry or session. Follow-ups to an existing expert with
 agent_send are preferred and do not count. Track it conversationally, without a budget ledger;
