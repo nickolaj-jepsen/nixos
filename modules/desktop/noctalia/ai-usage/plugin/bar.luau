@@ -35,11 +35,13 @@ local function account(p)
   local left = if w then usage.left(w) else 0
   local empty = w ~= nil and w.pace == "exhausted"
   local width = if p.badge then 20 else 16
-  -- Faded: its numbers are old or missing. Dimmed: nothing used, nothing to see.
-  local opacity = if p.error or snapshot.error then 0.4 elseif left >= 100 then 0.6 else 1
+  local unused = w ~= nil and usage.unused(w)
+  -- Faded: its numbers are old or missing. Dimmed: nothing used, so nothing to measure.
+  local opacity = if p.error or snapshot.error then 0.4 elseif unused then 0.6 else 1
   return ui.column({ gap = 2, align = "center", opacity = opacity }, {
     logo(p),
-    ui.progress({
+    -- The box keeps the logo level with the others.
+    if unused then ui.box({ width = width, height = LINE }) else ui.progress({
       width = width,
       height = LINE,
       radius = LINE / 2,

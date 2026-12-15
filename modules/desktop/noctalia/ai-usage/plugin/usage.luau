@@ -93,8 +93,8 @@ for _, slot in M.slots do
   slotTitle[slot.id] = slot.title
 end
 
--- Why a column is empty, as ai-usage's `absent` says it.
-M.absent = { none = "No limit", idle = "Starts on use", unreported = "Not reported" }
+-- Why a column is empty, as ai-usage's `absent` says it, after "Codex, 5 hours".
+local absentText = { none = "No limit", idle = "Unused, starts on first use", unreported = "Not reported" }
 
 -- Neutral while on pace, like the bar's other monitors; color only flags trouble.
 function M.paceColor(w, overColor, neutral)
@@ -108,6 +108,11 @@ end
 
 function M.left(w)
   return math.clamp(100 - w.usedPct, 0, 100)
+end
+
+-- Nothing used, or too little to show. Said in words: a full meter reads as a placeholder.
+function M.unused(w)
+  return w.pace == "under" and w.usedPct < 0.5
 end
 
 -- "Claude", or "Claude Opus" for a limit on one model.
@@ -157,10 +162,18 @@ function M.alert(providers, hidden)
   return found, limit
 end
 
--- "5 hours: 60% used", then where it is heading, for tooltips.
+function M.describeAbsent(p, slot, why)
+  return `{p.name}, {slotTitle[slot]}\n{absentText[why] or absentText.unreported}`
+end
+
+-- The limit, what is used, where it is heading, and the even pace the meter's tick marks.
 function M.describe(p, w, now)
-  local lines = { `{M.name(p, w)}, {slotTitle[w.slot]}`, w.detail or `{M.pct(w.usedPct)} used` }
   local resets = at(M.parseTime(w.resetsAt), now)
+  local title = `{M.name(p, w)}, {slotTitle[w.slot]}`
+  if M.unused(w) then
+    return `{title}\nLess than 1% used\nRefills {resets}`
+  end
+  local lines = { title, w.detail or `{M.pct(w.usedPct)} used` }
   if w.pace == "exhausted" then
     table.insert(lines, `Refills {resets}`)
   elseif w.pace == "over" then
@@ -169,6 +182,9 @@ function M.describe(p, w, now)
     table.insert(lines, `On pace for {w.projectedPct}% by {M.clock(M.parseTime(w.resetsAt), now)}`)
   else
     table.insert(lines, `Refills {resets}`)
+  end
+  if w.pace ~= "exhausted" and not p.error then
+    table.insert(lines, `Even pace: {M.pct(100 - w.elapsedPct)} left`)
   end
   return table.concat(lines, "\n")
 end
@@ -180,23 +196,10 @@ function M.summary(w, now)
   elseif w.pace == "over" then
     return `{w.slot} empty {M.clock(M.parseTime(w.runsOutAt), now)}`
   end
-  return `{w.slot} {M.pct(M.left(w))} left`
+  return if M.unused(w) then "unused" else `{w.slot} {M.pct(M.left(w))} left`
 end
 
-local function nextRefill(providers, now)
-  local found, limit, soonest
-  for _, p in providers do
-    for _, w in if p.error then {} else p.windows or {} do
-      local t = M.parseTime(w.resetsAt)
-      if w.slot ~= nil and w.usedPct > 0 and t and t > now and (soonest == nil or t < soonest) then
-        found, limit, soonest = p, w, t
-      end
-    end
-  end
-  return found, limit, soonest
-end
-
--- The panel's title and the line under it, and the pace the title's dot stands for (nil: none).
+-- The panel's title, the line under it ("": none), and the pace the title's dot stands for (nil: none).
 function M.headline(providers, now)
   local p, w = M.alert(providers)
   if p then
@@ -224,10 +227,7 @@ function M.headline(providers, now)
     return `{who} could not be checked`, if #failed < #providers then "The rest are on pace" else "", "over"
   end
 
-  local q, limit, soonest = nextRefill(providers, now)
-  return "All limits on pace",
-    if q then `Next refill: {M.name(q, limit)} {slotTitle[limit.slot]} {at(soonest, now)}` else "Nothing used yet",
-    nil
+  return "All limits on pace", "", nil
 end
 
 function M.pct(value)

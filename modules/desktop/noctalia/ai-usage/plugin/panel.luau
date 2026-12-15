@@ -1,5 +1,5 @@
 --!nonstrict
--- Every account against the three limit lengths: what is left, the even pace (the tick), and
+-- Every account against the three limit lengths: percent left, the even pace (the tick), and
 -- when it refills, or runs out once it is over pace. The title says what needs attention.
 --   noctalia msg panel-toggle fireproof/ai-usage:panel
 
@@ -15,6 +15,7 @@ local LOGO, NAME, COLUMN, GAP = 31, 131, 118, 16
 -- ui.scroll keeps this much around its content whatever `padding` says; the rest lines up with it.
 local INSET = 4
 local LINE = 20
+local QUIET = "on_surface_variant/0.75"
 
 local function text(value, props)
   local node = { text = value, fontSize = 12, color = "on_surface_variant", maxLines = 1 }
@@ -72,8 +73,15 @@ end
 
 -- `watched` is the account's limit the bar shows, drawn bright once it is in use.
 local function limitCell(p, w, watched, now)
+  if usage.unused(w) then
+    return ui.row({ key = `{p.id}:{w.label}`, width = COLUMN, height = LINE, align = "center", tooltip = usage.describe(p, w, now) }, {
+      text("Unused", { color = QUIET }),
+      spacer(),
+      text(usage.clock(usage.parseTime(w.resetsAt), now), { color = QUIET }),
+    })
+  end
   local trouble = w.pace ~= "under" and not p.error
-  local bright = trouble or (watched and w.usedPct > 0 and not p.error)
+  local bright = trouble or (watched and not p.error)
   local left = usage.left(w)
   local when = usage.clock(usage.parseTime(w.resetsAt), now)
   if trouble then
@@ -84,8 +92,8 @@ local function limitCell(p, w, watched, now)
   local empty = w.pace == "exhausted"
   local neutral = if bright then "on_surface" else "on_surface/0.55"
   local color = if p.error then "on_surface/0.35" else usage.paceColor(w, overColor, neutral)
-  -- The even pace says nothing about old numbers, an untouched limit or an empty one.
-  local tick = if p.error or empty or w.usedPct <= 0 then nil else 1 - w.elapsedPct / 100
+  -- The even pace says nothing about old numbers or an empty limit.
+  local tick = if p.error or empty then nil else 1 - w.elapsedPct / 100
   return ui.column({ key = `{p.id}:{w.label}`, width = COLUMN, gap = 3, tooltip = usage.describe(p, w, now) }, {
     ui.row({ height = LINE, align = "center" }, {
       text(usage.pct(left), {
@@ -100,10 +108,12 @@ local function limitCell(p, w, watched, now)
   })
 end
 
-local function emptyCell(why)
-  return ui.row({ width = COLUMN, height = LINE, align = "center" }, {
-    text(usage.absent[why] or "", { color = "on_surface_variant/0.75" }),
-  })
+local function emptyCell(p, slot)
+  local why = p.absent and p.absent[slot]
+  local mark = if why == "none"
+    then ui.glyph({ name = "infinity", size = 16, color = "on_surface_variant/0.45" })
+    else text(if why == "idle" then "Unused" else "Not reported", { color = QUIET })
+  return ui.row({ width = COLUMN, height = LINE, align = "center", tooltip = usage.describeAbsent(p, slot, why) }, { mark })
 end
 
 -- Money and failures, under the name.
@@ -132,7 +142,7 @@ local function cells(p, scope, watched, now)
     if w then
       table.insert(row, limitCell(p, w, w == watched, now))
     elseif scope == nil then
-      table.insert(row, emptyCell(p.absent and p.absent[slot.id]))
+      table.insert(row, emptyCell(p, slot.id))
     else
       table.insert(row, ui.box({ width = COLUMN }))
     end
@@ -211,8 +221,16 @@ local function header(title, sub, tone, refreshing)
   if tone then
     table.insert(heading, 1, dot(if tone == "exhausted" then "error" else overColor, 8))
   end
-  local row = {
-    ui.column({ gap = 2, flexGrow = 1 }, { ui.row({ gap = 8, align = "center" }, heading), text(sub) }),
+  local lines = { ui.row({ gap = 8, align = "center" }, heading) }
+  if sub ~= "" then
+    table.insert(lines, text(sub, { maxWidth = 400 }))
+  end
+  local row = { ui.column({ gap = 2, flexGrow = 1 }, lines) }
+  if snapshot and snapshot.generatedAt then
+    table.insert(row, text(`Updated {usage.clock(usage.parseTime(snapshot.generatedAt), usage.now())}`, { color = QUIET }))
+  end
+  table.insert(
+    row,
     ui.button({
       glyph = "refresh",
       variant = "ghost",
@@ -220,27 +238,12 @@ local function header(title, sub, tone, refreshing)
       enabled = not refreshing,
       rotation = spin,
       onClick = "onRefreshClicked",
-    }),
-  }
+    })
+  )
   if noctalia.getSetting("shell.show_close_buttons") ~= false then
     table.insert(row, ui.button({ glyph = "close", variant = "ghost", onClick = "onCloseClicked" }))
   end
-  return ui.row({ gap = 4, paddingH = INSET, align = "start" }, row)
-end
-
-local function footer()
-  local row = {
-    text("Percent left"),
-    ui.row({ gap = 6, align = "center" }, {
-      ui.box({ width = 2, height = 10, radius = 1, fill = "on_surface_variant" }),
-      text("even pace"),
-    }),
-    spacer(),
-  }
-  if snapshot.generatedAt then
-    table.insert(row, text(`Updated {os.date("%H:%M", math.floor(usage.parseTime(snapshot.generatedAt)))}`))
-  end
-  return ui.row({ gap = 16, paddingH = INSET, align = "center" }, row)
+  return ui.row({ gap = 4, paddingH = INSET, align = "center" }, row)
 end
 
 function render()
@@ -268,11 +271,9 @@ function render()
         table.insert(rows, row)
       end
     end
-    table.insert(rows, divider())
     -- Faded when ai-usage itself failed: these are the numbers from before.
     local opacity = if snapshot.error then 0.5 else 1
     table.insert(body, ui.scroll({ flexGrow = 1, gap = 11, opacity = opacity }, rows))
-    table.insert(body, footer())
   end
   panel.render(ui.column({ gap = 11 }, body))
 
