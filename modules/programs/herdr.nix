@@ -184,7 +184,7 @@
     uiDefaults = json.generate "herdr-ui-defaults.json" {layout = "nested";};
     # What the mods of the agents' herdr-ui read about this machine instead of holding it in
     # their code (its README, "The machine's file"): where checkouts are, which GitHub
-    # organisation is work, and the agent a work-queue card starts.
+    # organisation is work, the agent a work-queue card starts, and this computer's color.
     uiMachine = json.generate "herdr-ui-machine.json" {
       checkouts = ["nixos" "dev/*" "dev/devenv-tilt/projects/*"];
       workqueue = {
@@ -197,6 +197,8 @@
           personal = "claude";
         };
       };
+      # This computer's repos and checkouts in the sidebar wear the theme's accent.
+      machines.colors."" = "#${c.accent}";
     };
     uiSource = inputs.agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr-ui;
     updates = config.fireproof.agents.updates;
