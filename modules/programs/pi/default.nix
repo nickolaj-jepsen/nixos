@@ -162,7 +162,7 @@ in {
         // updates.env);
     settings = {
       defaultProvider = "openai-codex";
-      defaultModel = "gpt-6.1-sol";
+      defaultModel = "gpt-6.3-astra";
       defaultThinkingLevel = "medium";
       # Keyed provider/id; pi applies it on startup and on every model switch.
       modelThinkingLevels."auto/deepseek-v4.1-flash" = "high";
@@ -170,15 +170,11 @@ in {
       enabledModels =
         [
           # The default, on the ChatGPT plan.
-          "openai-codex/gpt-6.1-sol"
+          "openai-codex/gpt-6.3-astra"
+          "openai-codex/gpt-6.2-sol"
           # DeepSeek on whichever subscription has more headroom.
           "auto/deepseek-v4.1-flash"
-          # The bundled catalog ends at GPT-6.1, so 6.2 comes from the pi.dev
-          # catalog overlay and is not pinned in models.json.
-          "openai-codex/gpt-6.2-sol"
-          "kimi-coding/k3.1-pro"
           "anthropic/claude-sonnet-5-5"
-          "openai-codex/gpt-6.3-astra"
           "anthropic/claude-opus-5-5"
         ]
         ++ lib.optional config.fireproof.dev.llm.enable "local/*"
