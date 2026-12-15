@@ -28,8 +28,8 @@ local function notifyNewlyExhausted(providers)
         local key = `{p.id}:{w.label}`
         now[key] = true
         if exhausted ~= nil and not exhausted[key] and notifyExhausted then
-          local resets = usage.when(usage.parseTime(w.resetsAt), usage.now())
-          noctalia.notify(`{p.name}: {w.label} limit reached`, `Resets {resets}.`)
+          local refills = usage.clock(usage.parseTime(w.resetsAt), usage.now())
+          noctalia.notify(`{p.name}: {w.label} limit reached`, `Refills {refills}.`)
         end
       end
     end
@@ -52,7 +52,9 @@ local function onResult(result)
   running = false
   snapshot.refreshing = false
   if result.exitCode ~= 0 then
-    local why = lastLine(result.stderr) or `exited with {result.exitCode}`
+    -- ai-usage's own messages already start with its name.
+    local why = (lastLine(result.stderr) or ""):gsub("^ai%-usage: ", "")
+    why = if why ~= "" then why else `exited with {result.exitCode}`
     snapshot.error = if result.timedOut then "ai-usage timed out" else `ai-usage: {why}`
   else
     local data = noctalia.json.decode(result.stdout)
@@ -85,7 +87,8 @@ function fetch(force)
   if force then
     table.insert(argv, "--refresh")
   end
-  if not noctalia.runAsync(argv, onResult) then
+  -- The default is 5 s, less than ai-usage waits for one slow provider; past it every account is lost.
+  if not noctalia.runAsync(argv, onResult, 60000) then
     onResult({ exitCode = -1, stderr = `could not start {command}` })
   end
 end

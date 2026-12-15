@@ -1,15 +1,15 @@
-# Agent subscription quota windows from `ai-usage --json`: pace rings on the bar, every
-# window with its projection in a panel. One service fetches for every bar and the panel.
+# Agent subscription limits from `ai-usage --json`: a line under each account's logo on the bar,
+# every limit by length in a panel. One service fetches for every bar and the panel.
 
 id = "fireproof/ai-usage"
 name = "AI Usage"
-version = "2.0.0"
-# ui.ring is level 55; onResume is 48.
-plugin_api = 55
+version = "3.0.0"
+# onResume is level 48.
+plugin_api = 48
 author = "fireproof"
 license = "MIT"
 icon = "gauge"
-description = "Agent subscription quota windows from ai-usage, as pace-colored rings."
+description = "What each agent subscription has left, from ai-usage."
 dependencies = ["ai-usage"]
 
 [[setting]]
@@ -60,7 +60,7 @@ entry = "bar.luau"
 [[panel]]
 id = "panel"
 entry = "panel.luau"
-width = 500
+width = 600
 height = "content"
 max_height = 760
 placement = "floating"

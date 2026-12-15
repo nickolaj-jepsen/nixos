@@ -1,6 +1,6 @@
 --!nonstrict
--- Every provider's windows: used share against the elapsed share of the window (the tick),
--- the linear projection to reset, and when it resets or runs out.
+-- Every account against the three limit lengths: what is left, the even pace (the tick), and
+-- when it refills, or runs out once it is over pace. The title says what needs attention.
 --   noctalia msg panel-toggle fireproof/ai-usage:panel
 
 local usage = require("./usage.luau")
@@ -9,108 +9,193 @@ local overColor = noctalia.getConfig("over_pace_color")
 local snapshot = noctalia.state.get("usage")
 local spin = 0
 
-local LABEL, USED, PROJECTION, RESET = 52, 40, 50, 104
-local GAP = 8
+-- Fixed, so the columns line up across rows: a label sizes to its text whatever `width` says.
+-- They add up to the panel's 600, less its own padding (14 a side) and the scroll's (INSET).
+local LOGO, NAME, COLUMN, GAP = 31, 131, 118, 16
+-- ui.scroll keeps this much around its content whatever `padding` says; the rest lines up with it.
+local INSET = 4
+local LINE = 20
 
-local function small(text, color, props)
-  local node = { text = text, fontSize = 12, color = color or "on_surface_variant" }
+local function text(value, props)
+  local node = { text = value, fontSize = 12, color = "on_surface_variant", maxLines = 1 }
   for k, v in props or {} do
     node[k] = v
   end
   return ui.label(node)
 end
 
--- A fixed-width column: a label sizes to its text whatever `width` says.
-local function cell(width, child, justify)
-  return ui.row({ width = width, align = "center", justify = justify or "start" }, { child })
+local function dot(color, size)
+  return ui.box({ width = size, height = size, radius = size / 2, fill = color })
 end
 
--- Errors run long; the tooltip has what the elided chip doesn't.
-local function chip(text, tone)
-  return ui.row({ fill = usage.alpha(tone, 0.15), radius = 999, paddingH = 8, paddingV = 2, align = "center", tooltip = text }, {
-    small(text, tone, { maxLines = 1, maxWidth = 260 }),
-  })
+local function spacer()
+  return ui.box({ flexGrow = 1 })
 end
 
 local function logo(p)
-  if p.icon then
-    return ui.image({ path = `icons/{p.icon}.svg`, width = 16, height = 16, fit = "contain" })
+  local mark = if p.icon
+    then ui.image({ path = `icons/{p.icon}.svg`, width = 16, height = 16, fit = "contain" })
+    else text(p.short, { fontWeight = "bold" })
+  local children = { mark }
+  if p.badge then
+    table.insert(children, text(p.badge, { fontSize = 9, fontWeight = "bold", color = "on_surface" }))
   end
-  return small(p.short, "on_surface_variant", { fontWeight = "semibold" })
+  return ui.row({ width = LOGO, height = LINE, align = "center", opacity = if p.error then 0.45 else 1 }, children)
 end
 
--- An error outranks overage: it says the numbers may be wrong.
-local function status(p, now)
-  if p.error then
-    if p.stale then
-      return chip(`stale {usage.ago(usage.parseTime(p.fetchedAt), now)}: {p.error}`, overColor)
-    end
-    return chip(p.error, "error")
-  elseif p.overage then
-    return chip(p.overage.text, if p.overage.active then overColor else "on_surface_variant")
-  end
-  return nil
+local function segment(width, progress, color)
+  return ui.progress({
+    width = width,
+    height = 4,
+    radius = 2,
+    progress = math.clamp(progress, 0, 1),
+    fill = color,
+    track = "on_surface/0.14",
+  })
 end
 
-local function windowRow(w, now)
-  local tone = usage.paceColor(w, overColor)
-  local notes = {}
-  if w.runsOutAt then
-    table.insert(notes, `runs out {usage.when(usage.parseTime(w.runsOutAt), now)} at this pace`)
+-- ui.progress has a `marker`, but drawn straight on the fill it is lost on a bright one, so the
+-- tick splits the meter and keeps a gap on both sides.
+local function meter(progress, color, tick)
+  if tick == nil then
+    return ui.row({ height = 8, align = "center" }, { segment(COLUMN, progress, color) })
   end
-  if w.detail then
-    table.insert(notes, w.detail)
-  end
+  local room = COLUMN - 6
+  local before = math.clamp(math.floor(room * tick + 0.5), 2, room - 2)
+  local filled = progress * room
+  return ui.row({ height = 8, gap = 2, align = "center" }, {
+    segment(before, filled / before, color),
+    ui.box({ width = 2, height = 8, radius = 1, fill = "on_surface_variant" }),
+    segment(room - before, (filled - before) / (room - before), color),
+  })
+end
 
-  local rows = {
-    ui.row({ gap = GAP, align = "center" }, {
-      cell(LABEL, small(w.label, "on_surface")),
-      -- Fill = used, tinted once it is trouble; the marker = elapsed share of the window.
-      ui.progress({
-        progress = math.clamp(w.usedPct / 100, 0, 1),
-        marker = math.clamp(w.elapsedPct / 100, 0, 1),
-        markerColor = "on_surface/0.6",
-        fill = usage.paceColor(w, overColor, "on_surface/0.75"),
-        track = "on_surface/0.12",
-        height = 6,
-        radius = 3,
-        flexGrow = 1,
+-- `watched` is the account's limit the bar shows, drawn bright once it is in use.
+local function limitCell(p, w, watched, now)
+  local trouble = w.pace ~= "under" and not p.error
+  local bright = trouble or (watched and w.usedPct > 0 and not p.error)
+  local left = usage.left(w)
+  local when = usage.clock(usage.parseTime(w.resetsAt), now)
+  if trouble then
+    -- One unit: "empty in 4h 12m" is wider than the column. The tooltip has the exact time.
+    local span = usage.countdown((usage.changesAt(w) or now) - now)
+    when = if w.pace == "exhausted" then `back in {span}` else `empty in {span}`
+  end
+  local empty = w.pace == "exhausted"
+  local neutral = if bright then "on_surface" else "on_surface/0.55"
+  local color = if p.error then "on_surface/0.35" else usage.paceColor(w, overColor, neutral)
+  -- The even pace says nothing about old numbers, an untouched limit or an empty one.
+  local tick = if p.error or empty or w.usedPct <= 0 then nil else 1 - w.elapsedPct / 100
+  return ui.column({ key = `{p.id}:{w.label}`, width = COLUMN, gap = 3, tooltip = usage.describe(p, w, now) }, {
+    ui.row({ height = LINE, align = "center" }, {
+      text(usage.pct(left), {
+        fontSize = 15,
+        fontWeight = if bright then "semibold" else "medium",
+        color = if bright then "on_surface" else "on_surface_variant",
       }),
-      cell(USED, small(usage.pct(w.usedPct), "on_surface"), "end"),
-      -- Absent early in a window, before the rate means anything.
-      cell(PROJECTION, small(if w.projectedPct ~= nil then `→{w.projectedPct}%` else "", if w.pace == "under" then nil else tone)),
-      ui.row({ width = RESET, gap = 4, align = "center" }, {
-        ui.glyph({ name = "rotate-clockwise", size = 12, color = "on_surface_variant" }),
-        small(usage.when(usage.parseTime(w.resetsAt), now)),
-      }),
+      spacer(),
+      text(when, { color = if trouble then "on_surface" else "on_surface_variant" }),
     }),
-  }
-  if #notes > 0 then
-    table.insert(rows, ui.row({ gap = GAP }, {
-      ui.box({ width = LABEL }),
-      small(table.concat(notes, " · "), if w.runsOutAt then tone else nil, { flexGrow = 1 }),
-    }))
-  end
-  return ui.column({ key = w.label, gap = 2 }, rows)
+    meter(if empty then 1 else left / 100, color, tick),
+  })
 end
 
-local function card(p, now)
-  local header = {
-    logo(p),
-    ui.label({ text = p.name, fontWeight = "medium", flexGrow = 1 }),
-  }
-  local chipNode = status(p, now)
-  if chipNode then
-    table.insert(header, chipNode)
+local function emptyCell(why)
+  return ui.row({ width = COLUMN, height = LINE, align = "center" }, {
+    text(usage.absent[why] or "", { color = "on_surface_variant/0.75" }),
+  })
+end
+
+-- Money and failures, under the name.
+local function noteLine(note)
+  local children = {}
+  if note.warn then
+    table.insert(children, dot(overColor, 6))
   end
-  local children = { ui.row({ gap = GAP, align = "center" }, header) }
+  table.insert(
+    children,
+    text(note.text, { maxWidth = NAME - 11, color = if note.warn then "on_surface" else "on_surface_variant" })
+  )
+  return ui.row({ gap = 5, align = "center", tooltip = note.detail }, children)
+end
+
+local function cells(p, scope, watched, now)
+  local bySlot = {}
   for _, w in p.windows or {} do
-    table.insert(children, windowRow(w, now))
+    if w.slot ~= nil and w.scope == scope then
+      bySlot[w.slot] = w
+    end
   end
-  if #(p.windows or {}) == 0 and not p.error then
-    table.insert(children, small("No quota windows"))
+  local row = {}
+  for _, slot in usage.slots do
+    local w = bySlot[slot.id]
+    if w then
+      table.insert(row, limitCell(p, w, w == watched, now))
+    elseif scope == nil then
+      table.insert(row, emptyCell(p.absent and p.absent[slot.id]))
+    else
+      table.insert(row, ui.box({ width = COLUMN }))
+    end
   end
-  return ui.column({ key = p.id, gap = 8, padding = 12, radius = 10, fill = "surface_container" }, children)
+  return row
+end
+
+local function account(p, now)
+  local names = { ui.row({ height = LINE, align = "center" }, {
+    text(p.name, {
+      fontSize = 13,
+      fontWeight = "semibold",
+      color = if p.error then "on_surface_variant" else "on_surface",
+      maxWidth = NAME,
+    }),
+  }) }
+  if p.stale then
+    local from = usage.clock(usage.parseTime(p.fetchedAt), now)
+    table.insert(names, noteLine({ text = `From {from}, retrying`, detail = p.error, warn = true }))
+  elseif not p.error then
+    for _, note in p.notes or {} do
+      table.insert(names, noteLine(note))
+    end
+  end
+
+  local row = { ui.row({ width = LOGO + NAME }, { logo(p), ui.column({ width = NAME }, names) }) }
+  if p.error and not p.stale then
+    local why = p.error:sub(1, 1):upper() .. p.error:sub(2)
+    table.insert(row, ui.row({ gap = 6, height = LINE, align = "center", tooltip = why }, {
+      dot(overColor, 6),
+      text(why, { color = "on_surface", maxWidth = 3 * COLUMN + 2 * GAP - 12 }),
+    }))
+    return { ui.row({ key = p.id, gap = GAP, align = "start" }, row) }
+  end
+
+  local watched = usage.watch(p)
+  for _, cell in cells(p, nil, watched, now) do
+    table.insert(row, cell)
+  end
+  local rows = { ui.row({ key = p.id, gap = GAP, align = "start" }, row) }
+
+  -- A limit on one model gets a line of its own under the plan's.
+  local seen = {}
+  for _, w in p.windows or {} do
+    if w.slot ~= nil and w.scope ~= nil and not seen[w.scope] then
+      seen[w.scope] = true
+      local scoped = {
+        ui.row({ width = LOGO + NAME, height = LINE, align = "center" }, {
+          ui.box({ width = LOGO }),
+          text(w.scope, { color = "on_surface" }),
+        }),
+      }
+      for _, cell in cells(p, w.scope, watched, now) do
+        table.insert(scoped, cell)
+      end
+      table.insert(rows, ui.row({ key = `{p.id}:{w.scope}`, gap = GAP, align = "start" }, scoped))
+    end
+  end
+  return rows
+end
+
+local function divider()
+  return ui.box({ height = 1, fill = "on_surface/0.1" })
 end
 
 function onRefreshClicked()
@@ -121,46 +206,76 @@ function onCloseClicked()
   panel.close()
 end
 
+local function header(title, sub, tone, refreshing)
+  local heading = { ui.label({ text = title, fontSize = 16, fontWeight = "semibold", color = "on_surface" }) }
+  if tone then
+    table.insert(heading, 1, dot(if tone == "exhausted" then "error" else overColor, 8))
+  end
+  local row = {
+    ui.column({ gap = 2, flexGrow = 1 }, { ui.row({ gap = 8, align = "center" }, heading), text(sub) }),
+    ui.button({
+      glyph = "refresh",
+      variant = "ghost",
+      tooltip = "Refresh past the cache",
+      enabled = not refreshing,
+      rotation = spin,
+      onClick = "onRefreshClicked",
+    }),
+  }
+  if noctalia.getSetting("shell.show_close_buttons") ~= false then
+    table.insert(row, ui.button({ glyph = "close", variant = "ghost", onClick = "onCloseClicked" }))
+  end
+  return ui.row({ gap = 4, paddingH = INSET, align = "start" }, row)
+end
+
+local function footer()
+  local row = {
+    text("Percent left"),
+    ui.row({ gap = 6, align = "center" }, {
+      ui.box({ width = 2, height = 10, radius = 1, fill = "on_surface_variant" }),
+      text("even pace"),
+    }),
+    spacer(),
+  }
+  if snapshot.generatedAt then
+    table.insert(row, text(`Updated {os.date("%H:%M", math.floor(usage.parseTime(snapshot.generatedAt)))}`))
+  end
+  return ui.row({ gap = 16, paddingH = INSET, align = "center" }, row)
+end
+
 function render()
   local now = usage.now()
   local refreshing = snapshot ~= nil and snapshot.refreshing
+  local providers = if snapshot then snapshot.providers else {}
 
-  local header = {
-    ui.label({ text = "AI usage", fontSize = 16, fontWeight = "bold", flexGrow = 1 }),
-  }
-  if snapshot and snapshot.generatedAt then
-    table.insert(header, small(`updated {os.date("%H:%M", math.floor(usage.parseTime(snapshot.generatedAt)))}`))
-  end
-  table.insert(header, ui.button({
-    glyph = "refresh",
-    variant = "ghost",
-    tooltip = "Refresh past the cache",
-    enabled = not refreshing,
-    rotation = spin,
-    onClick = "onRefreshClicked",
-  }))
-  if noctalia.getSetting("shell.show_close_buttons") ~= false then
-    table.insert(header, ui.button({ glyph = "close", variant = "ghost", onClick = "onCloseClicked" }))
-  end
-
-  local body = {}
+  local title, sub, tone = "AI usage", "Loading…", nil
   if snapshot and snapshot.error then
-    table.insert(body, ui.row({ gap = GAP, align = "center", padding = 10, radius = 10, fill = "error/0.12" }, {
-      ui.glyph({ name = "alert-triangle", size = 16, color = "error" }),
-      small(snapshot.error, "error", { flexGrow = 1 }),
-    }))
-  end
-  for _, p in if snapshot then snapshot.providers else {} do
-    table.insert(body, card(p, now))
-  end
-  if #body == 0 then
-    table.insert(body, small("Loading…"))
+    title, sub, tone = "AI usage could not be read", snapshot.error, "exhausted"
+  elseif #providers > 0 then
+    title, sub, tone = usage.headline(providers, now)
   end
 
-  panel.render(ui.column({ gap = 12 }, {
-    ui.row({ gap = 4, align = "center" }, header),
-    ui.scroll({ flexGrow = 1, gap = 8 }, body),
-  }))
+  local body = { header(title, sub, tone, refreshing) }
+  if #providers > 0 then
+    local titles = { ui.box({ width = LOGO + NAME }) }
+    for _, slot in usage.slots do
+      table.insert(titles, ui.row({ width = COLUMN }, { text(slot.title, { fontWeight = "medium" }) }))
+    end
+    local rows = { ui.row({ gap = GAP }, titles) }
+    for _, p in providers do
+      table.insert(rows, divider())
+      for _, row in account(p, now) do
+        table.insert(rows, row)
+      end
+    end
+    table.insert(rows, divider())
+    -- Faded when ai-usage itself failed: these are the numbers from before.
+    local opacity = if snapshot.error then 0.5 else 1
+    table.insert(body, ui.scroll({ flexGrow = 1, gap = 11, opacity = opacity }, rows))
+    table.insert(body, footer())
+  end
+  panel.render(ui.column({ gap = 11 }, body))
+
   -- Spin the refresh glyph while a fetch runs.
   panel.setNeedsFrameTick(refreshing)
   if not refreshing then
