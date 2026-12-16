@@ -26,6 +26,7 @@ in
       cp -r node_modules $out/
       # pi-durable's direct requests bypass Pi's virtual-model retry routing.
       patch --fuzz=0 -d "$out/node_modules/pi-agents" -p1 < ${./pi-agents-failover.patch}
+      patch --fuzz=0 -d "$out/node_modules/pi-agents" -p1 < ${./pi-agents-ctrl-q.patch}
       # Managed-only: read the key at runtime and ignore project settings.
       telemetry="$out/node_modules/@amaster.ai/pi-telemetry"
       patch --fuzz=0 -d "$telemetry" -p1 < ${./pi-telemetry-phoenix.patch}
