@@ -216,6 +216,22 @@ function onCloseClicked()
   panel.close()
 end
 
+-- `rotation` on a button turns its hover background too, so a bare glyph spins in its place.
+local function refreshButton(refreshing)
+  if refreshing then
+    return ui.row({ key = "refreshing", width = 32, height = 32, align = "center", justify = "center" }, {
+      ui.glyph({ name = "refresh", size = 14, color = "on_surface_variant", rotation = spin }),
+    })
+  end
+  return ui.button({
+    key = "refresh",
+    glyph = "refresh",
+    variant = "ghost",
+    tooltip = "Refresh past the cache",
+    onClick = "onRefreshClicked",
+  })
+end
+
 local function header(title, sub, tone, refreshing)
   local heading = { ui.label({ text = title, fontSize = 16, fontWeight = "semibold", color = "on_surface" }) }
   if tone then
@@ -229,17 +245,7 @@ local function header(title, sub, tone, refreshing)
   if snapshot and snapshot.generatedAt then
     table.insert(row, text(`Updated {usage.clock(usage.parseTime(snapshot.generatedAt), usage.now())}`, { color = QUIET }))
   end
-  table.insert(
-    row,
-    ui.button({
-      glyph = "refresh",
-      variant = "ghost",
-      tooltip = "Refresh past the cache",
-      enabled = not refreshing,
-      rotation = spin,
-      onClick = "onRefreshClicked",
-    })
-  )
+  table.insert(row, refreshButton(refreshing))
   if noctalia.getSetting("shell.show_close_buttons") ~= false then
     table.insert(row, ui.button({ glyph = "close", variant = "ghost", onClick = "onCloseClicked" }))
   end
@@ -279,9 +285,6 @@ function render()
 
   -- Spin the refresh glyph while a fetch runs.
   panel.setNeedsFrameTick(refreshing)
-  if not refreshing then
-    spin = 0
-  end
 end
 
 noctalia.state.watch("usage", function(value)
