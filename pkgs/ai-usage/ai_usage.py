@@ -36,6 +36,8 @@ SLOTS = ("5h", "7d", "30d")
 CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£"}
 # Codex's own usage endpoint, on the private ChatGPT backend its /status card reads.
 CODEX_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
+# Lists banked resets. Read only: `/consume` below it spends one.
+CODEX_RESETS_URL = "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits"
 # Where the access token names the ChatGPT account the endpoint scopes its answer to.
 CODEX_AUTH_CLAIM = "https://api.openai.com/auth"
 # Base monthly grants, used only when the credits response omits its grant total.
@@ -458,6 +460,27 @@ def codex_label(seconds):
     return f"{seconds / 86400:g}d" if seconds < 30 * 86400 else "month"
 
 
+def codex_resets(data, headers):
+    """A note on banked resets, which the user was given and can spend when they like.
+
+    The usage answer has only their number; the list says when they expire.
+    """
+    count = int(number((data.get("rate_limit_reset_credits") or {}).get("available_count")) or 0)
+    if count < 1:
+        return []
+    try:
+        credits = http_json(CODEX_RESETS_URL, headers).get("credits") or []
+    except FetchError:
+        credits = []  # The number is still right.
+    ends = [c["expires_at"] for c in credits if c.get("status") == "available" and c.get("expires_at")]
+    text = f"{count} free reset{'s' if count > 1 else ''}"
+    by = ""
+    if ends:
+        first = min(map(parse_time, ends)).astimezone()
+        by = f", {'first expires' if count > 1 else 'expires'} {first:%-d %b}"
+    return [note(text, f"{text}{by} (/usage in Codex)")]
+
+
 def fetch_codex(p):
     """The ChatGPT plan's rate-limit windows from the usage endpoint Codex's own
     `/status` reads, gated on a ChatGPT login rather than an API key: the two are
@@ -495,7 +518,7 @@ def fetch_codex(p):
         windows.append(window(codex_label(seconds), used, resets, timedelta(seconds=seconds)))
     if not windows:
         raise FetchError("no quota windows in the answer")
-    return {"windows": windows}
+    return {"windows": windows, "notes": codex_resets(data, headers)}
 
 
 def fetch_copilot(p):

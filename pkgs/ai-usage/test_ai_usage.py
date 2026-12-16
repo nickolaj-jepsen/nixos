@@ -24,6 +24,7 @@ class Fetch(unittest.TestCase):
             with (
                 mock.patch.object(ai_usage, "http_json", answers),
                 mock.patch.object(ai_usage, "claude_credentials", lambda _: oauth),
+                mock.patch.object(ai_usage, "codex_credentials", lambda _: {"access": "t", "accountId": "a"}),
                 mock.patch.object(ai_usage, "now", lambda: T),
             ):
                 data = ai_usage.FETCHERS[kind]({"id": kind, "configDir": d, "keyFile": key})
@@ -61,6 +62,28 @@ class Fetch(unittest.TestCase):
         p = self.fetch("claude", {"extra_usage": extra(1250)})
         self.assertEqual((p["notes"][0]["text"], p["notes"][0]["warn"]), ("€12.50 of €70 extra", False))
         self.assertFalse(p["extraSpent"])
+
+    def test_codex_banked_reset(self):
+        def answer(listing):
+            def get(url, *_):
+                if url == ai_usage.CODEX_RESETS_URL:
+                    return listing()
+                week = {"used_percent": 0, "limit_window_seconds": 604800, "reset_at": T.timestamp() + 9000}
+                return {"rate_limit": {"primary_window": week}, "rate_limit_reset_credits": {"available_count": 1}}
+
+            return get
+
+        def listed():
+            spent = {"status": "redeemed", "expires_at": at(24)}
+            return {"credits": [spent, {"status": "available", "expires_at": at(252)}]}
+
+        def failed():
+            raise ai_usage.FetchError("HTTP 500")
+
+        (n,) = self.fetch("codex", answer(listed))["notes"]
+        self.assertEqual((n["text"], n["detail"]), ("1 free reset", "1 free reset, expires 26 Dec (/usage in Codex)"))
+        (n,) = self.fetch("codex", answer(failed))["notes"]
+        self.assertEqual(n["detail"], "1 free reset (/usage in Codex)")
 
     def test_opencode_rolling_window_is_idle_until_used(self):
         def usage(percent, hours):
