@@ -10,6 +10,7 @@ from .clean import cmd_clean
 from .commands import cmd_cd, cmd_close, cmd_drop, cmd_list, cmd_new
 from .git import ProbeError, die
 from .land import cmd_land
+from .promote import cmd_promote
 
 
 def _verb(sub: argparse._SubParsersAction, name: str, help: str, description: str, epilog: Optional[str] = None):
@@ -28,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
             "\n"
             "  wt new <name>     start work on a new or existing branch, or reopen a closed worktree\n"
             "  wt land [name]    put it in <default>, locally or through a PR, then close it\n"
+            "  wt promote <name> move its branch to the primary checkout and remove the worktree\n"
             "  wt close [name]   commit what is uncommitted as a wip commit, remove the folder,\n"
             "                    and delete the branch once its work is in <default>\n"
             "  wt clean          pick which worktrees with nothing uncommitted to close, and delete\n"
@@ -125,6 +127,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     close.add_argument("target", nargs="?", help="worktree name, path, or . (default) for the current one")
     close.set_defaults(func=cmd_close)
+
+    promote = _verb(
+        sub,
+        "promote",
+        "Move a worktree's branch to the primary checkout",
+        "Remove a worktree's folder and switch the primary checkout to its branch.",
+        "Uncommitted changes move along, unstaged; a closed worktree works too. The branch the\n"
+        "primary checkout was on stays. Its uncommitted changes are left alone, and this refuses when\n"
+        "the switch would change the same paths or when the worktree has uncommitted changes too.\n"
+        "Also refuses what `wt close` does: mid-rebase, merge or conflict, unsaved work in a\n"
+        "submodule, and from inside the folder. Gitignored files go with the folder.\n"
+        "`wt land` in the primary checkout lands the branch from there. To move it back, switch the\n"
+        "primary checkout to another branch, then `wt new <branch>`.",
+    )
+    promote.add_argument("target", metavar="name", help="worktree name, path, or branch")
+    promote.set_defaults(func=cmd_promote)
 
     drop = _verb(
         sub,

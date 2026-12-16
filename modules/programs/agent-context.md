@@ -24,3 +24,4 @@ Use the repository’s instructions and tools first. These are defaults.
 - Commit as you go in logical steps. Use Conventional Commits by default, unless the repository specifies another format. Rebase rather than merging.
 - Push or open a PR only when asked.
 - Stay in your worktree for testing and follow-ups.
+- When the user asks to have a worktree’s branch in the primary checkout, use `wt promote <name>`, which moves the branch and its uncommitted changes there and removes the worktree. It refuses to run from inside the worktree: if your session is in it, leave first with the harness worktree tool, keeping the worktree.

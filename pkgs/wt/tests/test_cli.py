@@ -133,7 +133,7 @@ class Local(Base):
         usage = self.wt("--help").stdout
         block = usage.split("  <verb>\n", 1)[1].split("\n\n", 1)[0]
         listed = [line.split()[0] for line in block.splitlines()]
-        self.assertEqual(sorted(listed), sorted(["new", "land", "close", "clean", "drop", "list", "cd"]))
+        self.assertEqual(sorted(listed), sorted(["new", "land", "promote", "close", "clean", "drop", "list", "cd"]))
 
     # new, list, cd -----------------------------------------------------------
 
@@ -737,6 +737,93 @@ class Local(Base):
         self.assertFalse(path.exists())
 
     # drop --------------------------------------------------------------------
+
+    # promote ------------------------------------------------------------------
+
+    def test_promote_moves_the_branch_and_removes_the_worktree(self) -> None:
+        path = self.feature("feat/up")
+        result = self.wt("promote", "feat/up")
+        self.assertIn("was on main", result.stderr)
+        self.assertFalse(path.exists())
+        self.assertEqual(self.current(), "feat/up")
+        self.assertEqual(self.subject(), "feat/up")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(self.wt("list", "--name").stdout, "")
+        self.wt("land")
+        self.assertEqual(self.current(), "main")
+        self.assertEqual(self.subject(), "feat/up")
+        self.assertFalse(self.has_branch("feat/up"))
+
+    def test_promote_keeps_a_branch_with_no_commits(self) -> None:
+        self.new("fresh")
+        self.wt("promote", "fresh")
+        self.assertEqual(self.current(), "fresh")
+
+    def test_promote_moves_uncommitted_changes_along(self) -> None:
+        path = self.feature("busy")
+        self.write("a.txt", "edited\n", cwd=str(path))
+        self.write("new.txt", "untracked\n", cwd=str(path))
+        self.wt("promote", "busy")
+        self.assertFalse(path.exists())
+        self.assertEqual(self.subject(), "busy")
+        self.assertEqual(self.git("status", "--porcelain").splitlines(), [" M a.txt", "?? new.txt"])
+
+    def test_promote_takes_a_closed_worktree(self) -> None:
+        path = self.feature("shut")
+        self.write("new.txt", "untracked\n", cwd=str(path))
+        self.wt("close", "shut")
+        self.wt("promote", "shut")
+        self.assertEqual(self.subject(), "shut")
+        self.assertEqual(self.git("status", "--porcelain").strip(), "?? new.txt")
+        self.assertEqual(self.wt("list", "--name").stdout, "")
+
+    def test_promote_leaves_unrelated_changes_in_the_primary_checkout(self) -> None:
+        self.feature("up")
+        self.write("a.txt", "someone else's\n")
+        self.wt("promote", "up")
+        self.assertEqual(self.current(), "up")
+        self.assertEqual(self.git("status", "--porcelain").strip(), "M a.txt")
+
+    def assert_promote_refused(self, path: Path, reason: str, cwd: str | None = None) -> None:
+        status = self.git("status", "--porcelain", cwd=str(path))
+        result = self.wt("promote", path.name, cwd=cwd, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(reason, result.stderr)
+        self.assertEqual(self.current(cwd=str(path)), path.name)
+        self.assertEqual(self.git("status", "--porcelain", cwd=str(path)), status)
+        self.assertEqual(self.current(), "main")
+
+    def test_promote_refuses_to_overwrite_changes_in_the_primary_checkout(self) -> None:
+        path = self.feature("up")
+        self.write("b.txt", "someone else's\n")
+        self.assert_promote_refused(path, "uncommitted changes to b.txt")
+        self.assertEqual(Path(self.main, "b.txt").read_text(), "someone else's\n")
+
+    def test_promote_refuses_to_mix_uncommitted_changes(self) -> None:
+        path = self.feature("up")
+        self.write("new.txt", "mine\n", cwd=str(path))
+        self.write("a.txt", "someone else's\n")
+        self.assert_promote_refused(path, "would mix")
+
+    def test_promote_refuses_the_folder_it_runs_in(self) -> None:
+        path = self.feature("up")
+        self.assert_promote_refused(path, "you are inside", cwd=str(path))
+
+    def test_promote_refuses_a_primary_checkout_mid_merge(self) -> None:
+        path = self.feature("up")
+        Path(self.main, ".git", "MERGE_HEAD").write_text(self.git("rev-parse", "up"))
+        self.assert_promote_refused(path, "middle of a merge")
+
+    def test_promote_reopens_when_the_switch_fails(self) -> None:
+        path = self.feature("up")
+        lock = Path(self.main, ".git", "index.lock")
+        lock.write_text("")
+        result = self.wt("promote", "up", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("'wt new up' reopens", result.stderr)
+        lock.unlink()
+        self.assertEqual(self.new("up"), path)
+        self.assertEqual(self.subject(cwd=str(path)), "up")
 
     def test_drop_deletes_unlanded_work_and_prints_its_way_back(self) -> None:
         path = self.feature("doomed")

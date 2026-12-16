@@ -312,7 +312,7 @@ def _submodule_work(repo: Repo, path: str, sub: str) -> Optional[str]:
 
 
 def _empty_submodules(path: str) -> None:
-    """Empty the submodule folders of a worktree about to go; `_check_closable` found no work in them.
+    """Empty the submodule folders of a worktree about to go; `check_closable` found no work in them.
 
     A rebase that moves a pin leaves the old commit checked out, which git reads as a change and a
     wip commit would record, undoing the pin. Git does not compare an empty folder.
@@ -324,7 +324,7 @@ def _empty_submodules(path: str) -> None:
             os.mkdir(folder)
 
 
-def _check_closable(repo: Repo, entry: Entry) -> None:
+def check_closable(repo: Repo, entry: Entry) -> None:
     """Refuse what closing would lose or bury; the folder is untouched when this dies."""
     path = entry.path or ""
     context = f"'{entry.name}'"
@@ -383,7 +383,7 @@ def _locked(repo: Repo, branch: str) -> Optional[str]:
     return None
 
 
-def _free_branch(repo: Repo, branch: str) -> Optional[str]:
+def free_branch(repo: Repo, branch: str) -> Optional[str]:
     """Prune stale registrations still claiming `branch`, which `git branch -d` refuses past.
 
     Only a registration on a branch is pruned: its commit is named by that very ref, so nothing is
@@ -421,7 +421,7 @@ def settle_branches(repo: Repo, name: str, branches: list[str], dry_run: bool = 
                 info(f"would delete {branch} at {sha}: {why}")
                 would += 1
             continue
-        blocked = _free_branch(repo, branch)
+        blocked = free_branch(repo, branch)
         if blocked:
             # A locked registration is a deliberate keep, as `close` has always treated it.
             info(f"kept {branch} at {sha}: {blocked}")
@@ -463,26 +463,37 @@ def prune(repo: Repo, dry_run: bool = False) -> tuple[int, int]:
     return would, failed
 
 
+def remove_folder(repo: Repo, entry: Entry) -> bool:
+    """Commit what is uncommitted and remove the open folder, its registration and its build directory.
+
+    The caller has run `check_closable`. Returns whether there was anything to commit.
+    """
+    path = entry.path or ""
+    _empty_submodules(path)
+    committed = inspect(f"'{entry.name}'", lambda: dirty(path))
+    if committed:
+        _commit_wip(path, entry.name)
+    build = reported_build_directory(path)
+    run(["git", "-C", repo.main, "worktree", "remove", "--force", path])
+    prune_registration(repo, entry.registration)
+    remove_build_directory(path, build, repo.main)
+    return committed
+
+
 def close_entry(repo: Repo, entry: Entry) -> None:
     """Commit what is uncommitted, remove the folder, and drop the branch when nothing of it is unlanded.
 
     The caller holds the repo lock and has checked that the shell is not inside the folder.
     """
     path = entry.path or ""
-    _check_closable(repo, entry)
+    check_closable(repo, entry)
     # Read before the folder goes: `gh stack` answers for the checkout it runs in.
     stacked = [b for b in stack_layers(path) if b != entry.branch] if has_origin(repo) else []
-    _empty_submodules(path)
-    if inspect(f"'{entry.name}'", lambda: dirty(path)):
-        _commit_wip(path, entry.name)
-        info(f"committed the uncommitted changes in '{entry.name}' as a wip commit")
     if entry.branch:
         set_record(repo, entry.name, entry.branch)
     set_layers(repo, entry.name, stacked)
-    build = reported_build_directory(path)
-    run(["git", "-C", repo.main, "worktree", "remove", "--force", path])
-    prune_registration(repo, entry.registration)
-    remove_build_directory(path, build, repo.main)
+    if remove_folder(repo, entry):
+        info(f"committed the uncommitted changes in '{entry.name}' as a wip commit")
     info(f"closed {entry.name}")
     settle_branches(repo, entry.name, [*stacked, entry.branch] if entry.branch else stacked)
     if branch_exists(repo, entry.branch):
@@ -502,7 +513,7 @@ def cmd_close(args: argparse.Namespace) -> None:
         if not entry.open:
             info(f"'{entry.name}' is already closed")
             return
-        _check_closable(repo, entry)
+        check_closable(repo, entry)
         if is_within(os.getcwd(), os.path.realpath(entry.path or "")):
             die(f"you are inside '{entry.name}'; cd out of it first")
         close_entry(repo, entry)
@@ -523,14 +534,8 @@ def cmd_drop(args: argparse.Namespace) -> None:
                 stacked = stack_layers(path)
             if is_within(os.getcwd(), os.path.realpath(path)):
                 die(f"you are inside '{entry.name}'; cd out of it first")
-            _check_closable(repo, entry)
-            _empty_submodules(path)
-            if inspect(f"'{entry.name}'", lambda: dirty(path)):
-                _commit_wip(path, entry.name)
-            build = reported_build_directory(path)
-            run(["git", "-C", repo.main, "worktree", "remove", "--force", path])
-            prune_registration(repo, entry.registration)
-            remove_build_directory(path, build, repo.main)
+            check_closable(repo, entry)
+            remove_folder(repo, entry)
         else:
             # Only data that is still somewhere else can be dropped without a recovery point.
             if not entry.branch and entry.head:
@@ -544,7 +549,7 @@ def cmd_drop(args: argparse.Namespace) -> None:
             return
         for branch in dropped:
             sha = git(repo.main, "rev-parse", f"refs/heads/{branch}").strip()
-            blocked = _free_branch(repo, branch)
+            blocked = free_branch(repo, branch)
             if blocked:
                 info(f"kept {branch} at {sha}: {blocked}")
                 continue

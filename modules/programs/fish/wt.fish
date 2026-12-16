@@ -23,6 +23,7 @@ complete -c wt -f
 
 complete -c wt -n __fish_use_subcommand -a new -d 'Start a worktree, or reopen a closed one'
 complete -c wt -n __fish_use_subcommand -a land -d 'Land in the default branch, then close'
+complete -c wt -n __fish_use_subcommand -a promote -d 'Move the branch to the primary checkout'
 complete -c wt -n __fish_use_subcommand -a close -d 'Remove the folder, keep the work on the branch'
 complete -c wt -n __fish_use_subcommand -a drop -d 'Throw a worktree and its branch away'
 complete -c wt -n __fish_use_subcommand -a list -d 'List worktrees, open and closed'
@@ -40,5 +41,5 @@ complete -c wt -n '__fish_seen_subcommand_from list' -l all -d 'Every repository
 complete -c wt -n '__fish_seen_subcommand_from list' -l json -d 'JSON output'
 complete -c wt -n '__fish_seen_subcommand_from list' -l name -d 'Names only'
 
-complete -c wt -n '__fish_seen_subcommand_from new land close drop list cd' \
+complete -c wt -n '__fish_seen_subcommand_from new land promote close drop list cd' \
     -a '(__wt_names)' -d Worktree
