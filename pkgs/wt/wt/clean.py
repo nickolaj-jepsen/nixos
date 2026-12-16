@@ -2,7 +2,7 @@
 
 Committed work is safe on the branch whatever its state, so the only thing that keeps a folder is
 what is not committed yet. Removing goes through `close`, so a branch whose commits are all in the
-default branch, or whose pull request merged at its tip, goes too and every other branch stays.
+default branch, as they are or under other ids, or whose pull request merged at its tip, goes too and every other branch stays.
 Clean also sweeps: with --yes, or in a terminal, it deletes the finished branches of closed
 worktrees, which `close` and `land` leave alone, and prints each with its tip; otherwise (--dry-run,
 or no terminal and no --yes) it only prints which it would delete.
@@ -16,8 +16,7 @@ import os
 import sys
 from dataclasses import dataclass
 
-from .commands import close_entry, format_age, prune
-from .gh import pr_merged
+from .commands import close_entry, finished, format_age, prune
 from .git import ProbeError, info, is_within, probe
 from .repo import Located, Repo, RepoLock, current_repo, discover_common, repos_under_root
 from .worktrees import Entry, Row, dirty, entries, inspect_row, read_only_git, resolve
@@ -31,7 +30,7 @@ class Candidate:
     entry: Entry
     row: Row
     subject: str
-    # Why closing it leaves nothing behind (its commits are in the default branch, or its PR
+    # Why closing it leaves nothing behind (its work is in the default branch, or its PR
     # merged); empty when its branch still holds work the default branch lacks.
     finished: str = ""
 
@@ -47,14 +46,7 @@ def _finished(repo: Repo, entry: Entry, row: Row) -> str:
     """Why closing `entry` loses nothing, judged as `close` judges when it deletes the branch."""
     if row.landed:
         return f"its commits are in {repo.default}"
-    if entry.branch and row.landed is False:
-        try:
-            sha = probe(entry.path or "", "rev-parse", "HEAD").strip()
-        except ProbeError:
-            return ""
-        if pr_merged(repo, entry.branch, sha):
-            return "its pull request merged"
-    return ""
+    return (finished(repo, entry.branch) or "") if row.landed is False else ""
 
 
 def everywhere(args: argparse.Namespace) -> bool:

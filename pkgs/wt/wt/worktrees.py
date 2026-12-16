@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import os
 import shutil
+import subprocess
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -298,6 +299,70 @@ def landed(repo: Repo, ref: str, cwd: Optional[str] = None) -> Optional[bool]:
     if proc.returncode == 0:
         return True
     return False if proc.returncode == 1 else None
+
+
+# (repository, default tip, branch tip) of branches `rule_out_applied` found a change of its own in.
+# Keyed by commits, so an answer never outlives the state it was read from.
+_NOT_APPLIED: set[tuple[str, str, str]] = set()
+
+
+def _tips(repo: Repo, ref: str) -> tuple[str, str, str]:
+    default, tip = probe(repo.main, "rev-parse", f"{repo.default}^{{commit}}", f"{ref}^{{commit}}").split()
+    return repo.common, default, tip
+
+
+def applied(repo: Repo, branch: str) -> bool:
+    """Whether the default branch has every commit of `branch` under another id: rebased or cherry-picked there.
+
+    A merge commit can hold changes of its own that `git cherry` leaves out of its answer, so a
+    branch with one never counts. Raises ProbeError when git cannot answer.
+    """
+    if _tips(repo, branch) in _NOT_APPLIED:
+        return False
+    if probe(repo.main, "rev-list", "--merges", "--max-count=1", f"{repo.default}..{branch}", "--").strip():
+        return False
+    lines = probe(repo.main, "cherry", repo.default, branch).splitlines()
+    return bool(lines) and all(line.startswith("- ") for line in lines)
+
+
+def _patch_ids(repo: Repo, revisions: list[str]) -> dict[str, str]:
+    """Commit to patch id for the non-merge commits in `revisions`; a commit that changes nothing has none."""
+    log = ["git", "-C", repo.main, "log", "--stdin", "--patch", "--no-merges", "--no-color", "--no-ext-diff",
+           "--no-textconv", "--format=commit %H"]
+    # Piped as bytes between the two: patches are large and need not be text.
+    patches = subprocess.Popen(log, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    ids = subprocess.Popen(["git", "patch-id", "--stable"], stdin=patches.stdout, stdout=subprocess.PIPE)
+    assert patches.stdin and patches.stdout
+    patches.stdout.close()
+    patches.stdin.write("".join(f"{revision}\n" for revision in revisions).encode())
+    patches.stdin.close()
+    out = ids.communicate()[0].decode()
+    if patches.wait() or ids.returncode:
+        raise ProbeError("git could not compute patch ids")
+    return {commit: patch for patch, commit in (line.split() for line in out.splitlines())}
+
+
+def rule_out_applied(repo: Repo, branches: list[str]) -> None:
+    """Find the branches with a change the default branch lacks, in one pass, so `applied` need not ask about each.
+
+    `git cherry` walks the default branch again for every branch, which takes many seconds in a
+    repository with a hundred of them. This only rules out: equal ids here are not proof, since
+    `git patch-id` reads two different binary changes as the same.
+    """
+    try:
+        own = {b: probe(repo.main, "rev-list", "--no-merges", f"{repo.default}..{b}", "--").split() for b in branches}
+        own = {branch: commits for branch, commits in own.items() if commits}
+        if not own:
+            return
+        fork = run(["git", "-C", repo.main, "merge-base", "--octopus", repo.default, *own], check=False).stdout.split()
+        theirs = set(_patch_ids(repo, [repo.default, *(f"^{base}" for base in fork)]).values())
+        ours = _patch_ids(repo, [*own, f"^{repo.default}"])
+        for branch, commits in own.items():
+            if any(ours.get(commit) not in theirs for commit in commits):
+                _NOT_APPLIED.add(_tips(repo, branch))
+    except (OSError, ProbeError):
+        # Only a shortcut: `applied` still asks git about every branch not ruled out.
+        return
 
 
 def idle_seconds(repo: Repo, entry: Entry) -> int:

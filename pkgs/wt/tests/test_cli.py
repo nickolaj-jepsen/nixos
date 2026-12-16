@@ -94,6 +94,9 @@ class Base(unittest.TestCase):
     def current(self, cwd: str | None = None) -> str:
         return self.git("branch", "--show-current", cwd=cwd).strip()
 
+    def sha(self, ref: str) -> str:
+        return self.git("rev-parse", ref).strip()
+
     def subject(self, ref: str = "HEAD", cwd: str | None = None) -> str:
         return self.git("log", "-1", "--format=%s", ref, cwd=cwd).strip()
 
@@ -505,6 +508,60 @@ class Local(Base):
         self.assertFalse(path.exists())
         self.assertFalse(self.has_branch("done"))
         self.assertEqual(self.wt("list", "--name").stdout.split(), [])
+
+    def pick_onto_main(self, *refs: str) -> None:
+        """Cherry-pick `refs` onto main after another commit, so the copies get ids of their own."""
+        self.write("moved.txt", "on\n")
+        self.commit("moved on")
+        self.git("cherry-pick", *refs)
+
+    def test_close_deletes_a_branch_whose_commits_were_cherry_picked(self) -> None:
+        self.feature("picked")
+        tip = self.sha("picked")
+        self.pick_onto_main("picked")
+        closed = self.wt("close", "picked")
+        self.assertFalse(self.has_branch("picked"))
+        self.assertIn(f"deleted picked at {tip}: its changes are in main as other commits", closed.stderr)
+
+    def test_close_keeps_a_branch_with_one_commit_not_picked(self) -> None:
+        path = self.feature("half")
+        self.write("c.txt", "more\n", cwd=str(path))
+        self.commit("more", cwd=str(path))
+        self.pick_onto_main("half~1")
+        self.wt("close", "half")
+        self.assertTrue(self.has_branch("half"))
+
+    def test_close_keeps_a_picked_branch_that_has_a_merge(self) -> None:
+        # `git cherry` says nothing about a merge commit, which may hold changes of its own.
+        path = self.feature("merged")
+        self.write("m.txt", "main\n")
+        self.commit("main's")
+        self.git("merge", "-q", "--no-commit", "main", cwd=str(path))
+        self.write("own.txt", "only in the merge\n", cwd=str(path))
+        self.commit("merge main", cwd=str(path))
+        self.git("cherry-pick", "merged~1")
+        self.wt("close", "merged")
+        self.assertTrue(self.has_branch("merged"))
+
+    def test_clean_sweeps_picked_branches_and_keeps_the_rest(self) -> None:
+        for name in ("one", "two", "own"):
+            self.feature(name, f"{name}.txt")
+            self.wt("close", name)
+        self.feature("open-picked", "open.txt")
+        self.pick_onto_main("one", "two", "open-picked")
+        self.wt("clean", "--yes")
+        self.assertEqual(self.git("branch", "--format=%(refname:short)").split(), ["main", "own"])
+
+    def test_clean_keeps_a_binary_change_that_only_looks_like_one_on_main(self) -> None:
+        # `git patch-id` hashes both as the same "Binary files differ" line.
+        path = self.new("binary")
+        Path(path, "x.bin").write_bytes(b"\0ours")
+        self.commit("binary", cwd=str(path))
+        self.wt("close", "binary")
+        Path(self.main, "x.bin").write_bytes(b"\0theirs")
+        self.commit("binary")
+        self.wt("clean", "--yes")
+        self.assertTrue(self.has_branch("binary"))
 
     def test_close_leaves_the_finished_branch_of_another_closed_worktree(self) -> None:
         self.feature("old")
@@ -1226,9 +1283,6 @@ class GitHub(Base):
 
     def set_state(self, name: str, value) -> None:
         (self.state / name).write_text(json.dumps(value))
-
-    def sha(self, ref: str) -> str:
-        return self.git("rev-parse", ref).strip()
 
     def test_new_on_an_existing_local_branch_checks_it_out(self) -> None:
         self.git("switch", "-q", "-c", "feat/local")

@@ -20,6 +20,7 @@ from .worktrees import (
     Entry,
     Row,
     ahead,
+    applied,
     branch_exists,
     clear_record,
     conflicted,
@@ -36,6 +37,7 @@ from .worktrees import (
     records,
     refs_containing,
     resolve,
+    rule_out_applied,
     set_layers,
     set_record,
 )
@@ -348,8 +350,12 @@ def check_closable(repo: Repo, entry: Entry) -> None:
             die(f"'{entry.name}' is detached at a commit nothing else points to; put it on a branch first")
 
 
-def _finished(repo: Repo, branch: str) -> Optional[str]:
-    """Why `branch` can go with nothing lost: its commits are in the default branch, or its PR merged at this tip."""
+def finished(repo: Repo, branch: str) -> Optional[str]:
+    """Why `branch` can go with nothing lost, or None when it must stay.
+
+    Its commits are in the default branch, as they are or rebased or cherry-picked, or its PR
+    merged at this tip.
+    """
     if not branch_exists(repo, branch) or branch == repo.default:
         return None
     state = landed(repo, branch)
@@ -358,6 +364,11 @@ def _finished(repo: Repo, branch: str) -> Optional[str]:
     if state is None:
         info(f"could not tell whether {branch} is in {repo.default}; keeping it")
         return None
+    try:
+        if applied(repo, branch):
+            return f"its changes are in {repo.default} as other commits"
+    except ProbeError as error:
+        info(f"could not compare the changes of {branch} with {repo.default}: {error}")
     sha = git(repo.main, "rev-parse", f"refs/heads/{branch}").strip()
     if pr_merged(repo, branch, sha):
         return "its pull request merged"
@@ -409,7 +420,7 @@ def settle_branches(repo: Repo, name: str, branches: list[str], dry_run: bool = 
     would = 0
     failed = 0
     for branch in branches:
-        why = _finished(repo, branch)
+        why = finished(repo, branch)
         if not why:
             continue
         sha = git(repo.main, "rev-parse", f"refs/heads/{branch}").strip()
@@ -454,7 +465,11 @@ def prune(repo: Repo, dry_run: bool = False) -> tuple[int, int]:
     With `dry_run` it names the branches it would delete and deletes none. Returns how many it
     would delete and how many it failed to delete (see `settle_branches`).
     """
-    open_names = {entry.name for entry in entries(repo) if entry.open}
+    known = entries(repo)
+    open_names = {entry.name for entry in known if entry.open}
+    # The open ones too: clean asks about them next.
+    branches = [b for entry in known for b in [entry.branch, *layers(repo, entry.name)] if branch_exists(repo, b)]
+    rule_out_applied(repo, list(dict.fromkeys(branches)))
     would = failed = 0
     for name, head in list(records(repo).items()):
         if name not in open_names:

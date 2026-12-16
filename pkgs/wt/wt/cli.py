@@ -118,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
         "close",
         "Remove a worktree's folder, keeping its work on the branch",
         "Commit any uncommitted changes as a wip commit, remove the folder, and delete the branch\n"
-        "when all its commits are in <default>.",
+        "when all its commits are in <default>, as they are or rebased or cherry-picked there.",
         "A kept branch reopens with `wt new <name>`, wip commit undone. Refuses mid-rebase, merge\n"
         "or conflict, with unsaved work in a submodule, and from inside the folder. Gitignored\n"
         "files (.env, build output, result links) go with the folder; `wt new` copies back the\n"
@@ -160,7 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
         "Close the worktrees that hold nothing uncommitted",
         "Close open worktrees with no uncommitted changes: in a terminal, tick which in a checklist.",
         "Committed work stays on the branch, which goes too only when all its commits are in\n"
-        "<default> (COMMITS +0) or its pull request merged. Rows show the commits ahead of and\n"
+        "<default> (COMMITS +0), rebased or cherry-picked there, or its pull request merged. Rows show the commits ahead of and\n"
         "behind <default>, whether the branch goes (BRANCH AFTER), when the worktree last\n"
         "changed, and its last commit. The checklist starts with the worktrees whose branch goes\n"
         "ticked, since closing those leaves nothing behind, and lists the commits not in <default>\n"
@@ -188,7 +188,8 @@ def build_parser() -> argparse.ArgumentParser:
         "list",
         "Show worktrees, open and closed",
         "Show this repository's worktrees, open and closed.",
-        "AHEAD counts commits not in <default>, or says landed. DIRTY is yes for uncommitted\n"
+        "AHEAD counts commits not in <default>, or says landed. A branch whose commits were rebased or\n"
+        "cherry-picked onto <default> still counts as ahead here; `wt clean` compares the changes. DIRTY is yes for uncommitted\n"
         "changes and wip for a closed worktree holding a wip commit.\n"
         "--json prints {version, repos[]}, each repository {name, main, defaultBranch, error,\n"
         "worktrees[]} and each worktree {name, branch, path, open, ahead, behind, landed, dirty,\n"
