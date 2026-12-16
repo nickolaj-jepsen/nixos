@@ -11,6 +11,7 @@ import contextlib
 import io
 import json
 import os
+import pty
 import shutil
 import subprocess
 import sys
@@ -440,7 +441,84 @@ class Local(Base):
         self.assertIn("tidy", result.stdout)
         self.assertTrue(tidy.exists())
 
+    def test_clean_finished_closes_only_worktrees_whose_work_landed(self) -> None:
+        landed = self.feature("landed")
+        picked = self.feature("picked", "picked.txt")
+        unlanded = self.feature("unlanded", "unlanded.txt")
+        fresh = self.new("fresh")
+        self.git("merge", "-q", "--ff-only", "landed")
+        self.pick_onto_main("picked")
+        listed = self.wt("clean", "--finished").stdout
+        self.assertEqual([line.split()[0] for line in listed.splitlines()[1:]], ["landed", "picked"])
+        result = self.wt("clean", "--finished", "--yes")
+        self.assertEqual([p.exists() for p in (landed, picked, unlanded, fresh)], [False, False, True, True])
+        self.assertIn("fresh: nothing was committed in it yet", result.stderr)
+
+    def test_clean_yes_never_drops_a_closed_worktree(self) -> None:
+        self.feature("old")
+        self.wt("close", "old")
+        for args in (["--yes"], ["--finished", "--yes"], []):
+            result = self.wt("clean", *args)
+            self.assertNotIn("old", result.stdout + result.stderr)
+        self.assertTrue(self.has_branch("old"))
+
+    def pick(self, keys: str) -> str:
+        """Run `wt clean` in a terminal, press `keys` once the checklist shows, and return stderr."""
+        terminal, inner = pty.openpty()
+        screen = b""
+        env = {**self.env, "TERM": "xterm-256color", "PROMPT_TOOLKIT_NO_CPR": "1"}
+        with subprocess.Popen(
+            [*WT_CMD, "clean"], cwd=self.main, env=env, stdin=inner, stdout=inner, stderr=subprocess.PIPE, text=True
+        ) as picker:
+            os.close(inner)
+            pressed = False
+            # Reading ends with an error once the picker, the last holder of the other end, exits.
+            with contextlib.suppress(OSError):
+                while chunk := os.read(terminal, 65536):
+                    screen += chunk
+                    if not pressed and b"cancel" in screen:
+                        pressed = True
+                        os.write(terminal, keys.encode())
+            os.close(terminal)
+            assert picker.stderr
+            stderr = picker.stderr.read()
+        self.assertEqual(picker.returncode, 0, stderr)
+        self.screen = screen.decode(errors="replace")
+        return stderr
+
+    def closed_and_open(self) -> tuple[str, Path]:
+        self.feature("old")
+        self.wt("close", "old")
+        return self.sha("old"), self.feature("work", "work.txt")
+
+    def test_clean_picker_drops_a_ticked_closed_worktree(self) -> None:
+        tip, work = self.closed_and_open()
+        # The open one comes first; the closed one is below it.
+        stderr = self.pick("j \r")
+        self.assertFalse(self.has_branch("old"))
+        self.assertIn(f"git branch old {tip}", stderr)
+        self.assertTrue(work.exists())
+        self.assertEqual(self.wt("list", "--name").stdout.split(), ["work"])
+
+    def test_clean_picker_selects_no_closed_worktree_with_its_bulk_keys(self) -> None:
+        for keys in ("a\r", "i\r"):
+            _, work = self.closed_and_open()
+            self.pick(keys)
+            self.assertFalse(work.exists())
+            self.assertTrue(self.has_branch("old"))
+            self.git("branch", "-D", "old", "work")
+
     # close -------------------------------------------------------------------
+
+    def test_close_and_drop_take_several_names_and_go_on_past_a_refusal(self) -> None:
+        for verb in ("close", "drop"):
+            names = f"{verb}-one", f"{verb}-two"
+            one, two = (self.feature(name, name) for name in names)
+            result = self.wt(verb, names[0], "missing", names[1], check=False)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("no worktree named 'missing'", result.stderr)
+            self.assertFalse(one.exists() or two.exists())
+            self.assertEqual([self.has_branch(name) for name in names], [verb == "close"] * 2)
 
     def test_close_commits_the_dirty_tree_and_new_brings_it_back(self) -> None:
         path = self.feature("work")

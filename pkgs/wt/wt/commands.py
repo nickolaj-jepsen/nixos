@@ -9,7 +9,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
-from typing import NoReturn, Optional
+from typing import Callable, NoReturn, Optional
 
 from .cargo import remove_build_directory, reported_build_directory, seed_build_directory
 from .gh import has_origin, pr_merged, stack_layers
@@ -43,6 +43,23 @@ from .worktrees import (
 )
 
 STATUS_VERSION = 4
+
+
+
+def _each(targets: list[str], act: Callable[[str], None]) -> None:
+    """Run `act` on each target; one that refuses does not stop the rest, and the command then exits 1."""
+    failed = False
+    for target in dict.fromkeys(targets):
+        try:
+            act(target)
+        except ProbeError as error:
+            info(str(error))
+            failed = True
+        except SystemExit:
+            # die() already said why.
+            failed = True
+    if failed:
+        raise SystemExit(1)
 
 
 # ---------------------------------------------------------------------------
@@ -411,6 +428,11 @@ def _locked(repo: Repo, branch: str) -> Optional[str]:
     return None
 
 
+def undeletable(repo: Repo, branch: str) -> Optional[str]:
+    """Why git would refuse to delete `branch` as things stand; None when it would not."""
+    return _checked_out(repo, branch) or _locked(repo, branch)
+
+
 def free_branch(repo: Repo, branch: str) -> Optional[str]:
     """Prune stale registrations still claiming `branch`, which `git branch -d` refuses past.
 
@@ -442,7 +464,7 @@ def settle_branches(repo: Repo, name: str, branches: list[str], dry_run: bool = 
             continue
         sha = git(repo.main, "rev-parse", f"refs/heads/{branch}").strip()
         if dry_run:
-            blocked = _checked_out(repo, branch) or _locked(repo, branch)
+            blocked = undeletable(repo, branch)
             if blocked:
                 info(f"kept {branch} at {sha}: {blocked}")
             else:
@@ -537,8 +559,11 @@ def close_entry(repo: Repo, entry: Entry) -> None:
 
 
 def cmd_close(args: argparse.Namespace) -> None:
+    _each(args.targets or ["."], _close)
+
+
+def _close(target: str) -> None:
     # A path names its own repository, so a hook can close without standing in a checkout.
-    target = args.target or "."
     repo = current_repo(target if os.path.isabs(target) and os.path.isdir(target) else None)
     with RepoLock(repo):
         entry = resolve(repo, target)
@@ -555,38 +580,49 @@ def cmd_close(args: argparse.Namespace) -> None:
 # drop
 
 
+def drop_entry(repo: Repo, entry: Entry) -> None:
+    """Remove the worktree and delete its branches whatever they hold, saying how to get each back.
+
+    The caller holds the repo lock.
+    """
+    stacked = layers(repo, entry.name)
+    if entry.open:
+        path = entry.path or ""
+        if has_origin(repo):
+            stacked = stack_layers(path)
+        if is_within(os.getcwd(), os.path.realpath(path)):
+            die(f"you are inside '{entry.name}'; cd out of it first")
+        check_closable(repo, entry)
+        remove_folder(repo, entry)
+    else:
+        # Only data that is still somewhere else can be dropped without a recovery point.
+        if not entry.branch and entry.head:
+            info(f"'{entry.name}' was detached at {entry.head}; keep it with: git branch recovered/{entry.name} {entry.head}")
+        # A stale registration still claims its branch: pruned, or the branch delete refuses.
+        prune_registration(repo, entry.registration)
+    clear_record(repo, entry.name)
+    dropped = [b for b in dict.fromkeys([*stacked, entry.branch]) if branch_exists(repo, b) and b != repo.default]
+    if not dropped:
+        info(f"dropped {entry.name}")
+        return
+    for branch in dropped:
+        sha = git(repo.main, "rev-parse", f"refs/heads/{branch}").strip()
+        blocked = free_branch(repo, branch)
+        if blocked:
+            info(f"kept {branch} at {sha}: {blocked}")
+            continue
+        run(["git", "-C", repo.main, "branch", "--quiet", "-D", branch])
+        info(f"dropped {branch} at {sha}; restore with: git branch {branch} {sha}")
+
+
 def cmd_drop(args: argparse.Namespace) -> None:
     repo = current_repo()
-    with RepoLock(repo):
-        entry = resolve(repo, args.name)
-        stacked = layers(repo, entry.name)
-        if entry.open:
-            path = entry.path or ""
-            if has_origin(repo):
-                stacked = stack_layers(path)
-            if is_within(os.getcwd(), os.path.realpath(path)):
-                die(f"you are inside '{entry.name}'; cd out of it first")
-            check_closable(repo, entry)
-            remove_folder(repo, entry)
-        else:
-            # Only data that is still somewhere else can be dropped without a recovery point.
-            if not entry.branch and entry.head:
-                info(f"'{entry.name}' was detached at {entry.head}; keep it with: git branch recovered/{entry.name} {entry.head}")
-            # A stale registration still claims its branch: pruned, or the branch delete refuses.
-            prune_registration(repo, entry.registration)
-        clear_record(repo, entry.name)
-        dropped = [b for b in dict.fromkeys([*stacked, entry.branch]) if branch_exists(repo, b) and b != repo.default]
-        if not dropped:
-            info(f"dropped {entry.name}")
-            return
-        for branch in dropped:
-            sha = git(repo.main, "rev-parse", f"refs/heads/{branch}").strip()
-            blocked = free_branch(repo, branch)
-            if blocked:
-                info(f"kept {branch} at {sha}: {blocked}")
-                continue
-            run(["git", "-C", repo.main, "branch", "--quiet", "-D", branch])
-            info(f"dropped {branch} at {sha}; restore with: git branch {branch} {sha}")
+
+    def drop(name: str) -> None:
+        with RepoLock(repo):
+            drop_entry(repo, resolve(repo, name))
+
+    _each(args.names, drop)
 
 
 # ---------------------------------------------------------------------------
@@ -594,7 +630,7 @@ def cmd_drop(args: argparse.Namespace) -> None:
 
 
 def _row_document(row: Row) -> dict:
-    """One listing row in the JSON v3 shape: a value that could not be inspected is null."""
+    """One listing row in the JSON shape: a value that could not be inspected is null."""
     return {
         "name": row.name,
         "branch": row.branch,
@@ -611,7 +647,7 @@ def _row_document(row: Row) -> dict:
 
 
 def _repo_document(item: Located, found: list[Row]) -> dict:
-    """One repository in the JSON v3 shape; `error` is set when the repository itself failed."""
+    """One repository in the JSON shape; `error` is set when the repository itself failed."""
     return {
         "name": item.name,
         "main": item.repo.main if item.repo else None,

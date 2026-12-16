@@ -30,10 +30,11 @@ def build_parser() -> argparse.ArgumentParser:
             "  wt new <name>     start work on a new or existing branch, or reopen a closed worktree\n"
             "  wt land [name]    put it in <default>, locally or through a PR, then close it\n"
             "  wt promote <name> move its branch to the primary checkout and remove the worktree\n"
-            "  wt close [name]   commit what is uncommitted as a wip commit, remove the folder,\n"
+            "  wt close [name..] commit what is uncommitted as a wip commit, remove the folder,\n"
             "                    and delete the branch once its work is in <default>\n"
-            "  wt clean          pick which worktrees with nothing uncommitted to close, and delete\n"
-            "                    the finished branches of worktrees already closed\n"
+            "  wt drop <name..>  throw a worktree and its branch away\n"
+            "  wt clean          pick which worktrees with nothing uncommitted to close and which closed\n"
+            "                    ones to drop, and delete the finished branches of closed ones\n"
             "\n"
             "Closing never loses work, and nothing closes a worktree on its own.\n"
             "<default> is the branch origin/HEAD names, else main, else master."
@@ -125,9 +126,10 @@ def build_parser() -> argparse.ArgumentParser:
         "or conflict, with unsaved work in a submodule, and from inside the folder. Gitignored\n"
         "files (.env, build output, result links) go with the folder; `wt new` copies back the\n"
         "paths in the primary checkout's .worktreeinclude. Only this worktree's branch and stack layers\n"
-        "are deleted; `wt clean` sweeps the finished branches of other closed worktrees.",
+        "are deleted; `wt clean` sweeps the finished branches of other closed worktrees. With several\n"
+        "names, one that refuses does not stop the rest, and the exit is 1.",
     )
-    close.add_argument("target", nargs="?", help="worktree name, path, or . (default) for the current one")
+    close.add_argument("targets", nargs="*", metavar="name", help="worktree name, path, or . (default) for the current one")
     close.set_defaults(func=cmd_close)
 
     promote = _verb(
@@ -151,9 +153,10 @@ def build_parser() -> argparse.ArgumentParser:
         "drop",
         "Throw a worktree's branch away",
         "Delete a worktree and its branch, landed or not, and print how to get it back.",
-        "Uncommitted changes are committed first, so the printed sha holds everything.",
+        "Uncommitted changes are committed first, so the printed sha holds everything. With several\n"
+        "names, one that refuses does not stop the rest, and the exit is 1.",
     )
-    drop.add_argument("name")
+    drop.add_argument("names", nargs="+", metavar="name", help="worktree name, path, or branch")
     drop.set_defaults(func=cmd_drop)
 
     clean = _verb(
@@ -169,6 +172,13 @@ def build_parser() -> argparse.ArgumentParser:
         "under the highlighted row. Worktrees with uncommitted changes, a lock, or this shell in\n"
         "them are left, and named on stderr.\n"
         "\n"
+        "Below the open ones the checklist has the worktrees closed earlier that still hold work.\n"
+        "Ticking one deletes its branch, as `wt drop` does, and prints how to restore it. Only a tick\n"
+        "on the row selects one: `a` and `i` skip them, and so does --yes.\n"
+        "\n"
+        "--finished leaves out the worktrees whose branch would stay, and those nothing was committed\n"
+        "in yet, so `wt clean --finished --yes` closes only landed and merged ones.\n"
+        "\n"
         "Every run, in each repository it covers, also sweeps the branches of worktrees closed\n"
         "earlier that have finished since (`wt close` and `wt land` touch only their own worktree).\n"
         "With --yes or in a terminal it deletes them, printing each with the commit its tip was at;\n"
@@ -183,6 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
     clean.add_argument("--all", action="store_true", help="every repository under the root")
     clean.add_argument("--dry-run", action="store_true", help="list what could be closed and close nothing")
     clean.add_argument("--yes", action="store_true", help="close every one listed, without picking")
+    clean.add_argument("--finished", action="store_true", help="only worktrees whose work landed or merged")
     clean.set_defaults(func=cmd_clean)
 
     listing = _verb(

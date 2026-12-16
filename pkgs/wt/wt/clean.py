@@ -7,6 +7,10 @@ Clean also sweeps: with --yes, or in a terminal, it deletes the finished branche
 worktrees, which `close` and `land` leave alone, and prints each with its tip; otherwise (--dry-run,
 or no terminal and no --yes) it only prints which it would delete.
 The picker starts with exactly those worktrees ticked: closing them leaves nothing behind.
+
+The picker also offers the worktrees closed earlier, whose branches still hold work. Ticking one
+throws that work away, as `drop` does, so nothing but a tick on the row itself selects it: no key
+for many rows, no flag.
 """
 
 from __future__ import annotations
@@ -16,10 +20,10 @@ import os
 import sys
 from dataclasses import dataclass
 
-from .commands import close_entry, finished, format_age, prune
+from .commands import close_entry, drop_entry, finished, format_age, prune, undeletable
 from .git import ProbeError, info, is_within, probe
 from .repo import Located, Repo, RepoLock, current_repo, discover_common, repos_under_root
-from .worktrees import Entry, Row, dirty, entries, inspect_row, read_only_git, resolve
+from .worktrees import Entry, Row, dirty, entries, head_of, inspect_row, layers, read_only_git, resolve
 
 UNKNOWN = "?"
 
@@ -33,13 +37,18 @@ class Candidate:
     # Why closing it leaves nothing behind (its work is in the default branch, or its PR
     # merged); empty when its branch still holds work the default branch lacks.
     finished: str = ""
+    # The commit its branch was at when listed, which is all a tick on a closed one agreed to delete.
+    tip: str = ""
 
 
-def _subject(path: str) -> str:
+def _tip(repo: Repo, entry: Entry) -> tuple[str, str]:
+    """The sha and subject of the last commit; empty when git cannot say."""
     try:
-        return probe(path, "log", "-1", "--format=%s", "HEAD", "--").strip()
+        cwd, ref = head_of(repo, entry)
+        sha, _, subject = probe(cwd, "log", "-1", "--format=%H %s", ref, "--").strip().partition(" ")
+        return sha, subject
     except ProbeError:
-        return ""
+        return "", ""
 
 
 def _finished(repo: Repo, entry: Entry, row: Row) -> str:
@@ -47,6 +56,20 @@ def _finished(repo: Repo, entry: Entry, row: Row) -> str:
     if row.landed:
         return f"its commits are in {repo.default}"
     return (finished(repo, entry.branch) or "") if row.landed is False else ""
+
+
+# What the reflog calls an entry that made a commit, as opposed to creating, rebasing or moving the branch.
+_COMMITTED = ("commit", "cherry-pick", "revert", "am:")
+
+
+def _started(entry: Entry) -> bool:
+    """Whether a commit was ever made on the branch here.
+
+    A worktree someone opened a minute ago has all its commits in the default branch, just like a
+    landed one. Without a reflog the answer is no, which keeps the worktree.
+    """
+    log = probe(entry.path or "", "reflog", "show", "--format=%gs", entry.branch or "HEAD", "--")
+    return any(line.startswith(_COMMITTED) for line in log.splitlines())
 
 
 def everywhere(args: argparse.Namespace) -> bool:
@@ -75,10 +98,14 @@ def sweep(args: argparse.Namespace, dry_run: bool) -> tuple[int, int]:
     return would, failed
 
 
-def gather(args: argparse.Namespace) -> tuple[list[Candidate], list[str]]:
-    """The worktrees clean may remove, and a line for each it leaves and why."""
+def gather(args: argparse.Namespace, closed: bool = False) -> tuple[list[Candidate], list[str]]:
+    """The worktrees clean may remove, and a line for each it leaves and why.
+
+    With `closed`, the closed ones whose branch `drop` could delete come after the open ones.
+    """
     found: list[Candidate] = []
     left: list[str] = []
+    unfinished = 0
     cwd = os.path.realpath(os.getcwd())
     every = everywhere(args)
     with read_only_git():
@@ -99,6 +126,10 @@ def gather(args: argparse.Namespace) -> tuple[list[Candidate], list[str]]:
                 continue
             for entry in selected:
                 if not entry.open:
+                    # `sweep` ran first, so a branch still here holds work the default branch lacks.
+                    if closed and entry.branch and entry.branch != repo.default and not undeletable(repo, entry.branch):
+                        tip, subject = _tip(repo, entry)
+                        found.append(Candidate(repo, entry, inspect_row(repo, entry), subject, tip=tip))
                     continue
                 label = f"{repo.key}/{entry.name}" if every else entry.name
                 path = entry.path or ""
@@ -114,7 +145,18 @@ def gather(args: argparse.Namespace) -> tuple[list[Candidate], list[str]]:
                 elif row.dirty:
                     left.append(f"{label}: uncommitted changes")
                 else:
-                    found.append(Candidate(repo, entry, row, _subject(path), _finished(repo, entry, row)))
+                    why = _finished(repo, entry, row)
+                    if args.finished and not why:
+                        unfinished += 1
+                        continue
+                    if args.finished and row.landed and not _started(entry):
+                        left.append(f"{label}: nothing was committed in it yet")
+                        continue
+                    tip, subject = _tip(repo, entry)
+                    found.append(Candidate(repo, entry, row, subject, why, tip))
+    if unfinished:
+        left.append(f"{unfinished} worktree(s) with work not in the default branch")
+    found.sort(key=lambda candidate: not candidate.entry.open)
     return found, left
 
 
@@ -172,13 +214,18 @@ _STYLE = [
     ("merged", "ansigreen"),
     ("unmerged", "ansiyellow"),
     ("key", "bold"),
+    ("drop", "ansired bold"),
 ]
+
+_DIVIDER = "Closed earlier, with work not in the default branch. Ticking one deletes its branch."
 
 
 def _state(candidate: Candidate) -> tuple[str, str]:
     """A word for whether the branch holds work the default branch lacks, and its style."""
     if not candidate.entry.branch:
         return "detached", "class:dim"
+    if not candidate.entry.open:
+        return "closed", "class:dim"
     if candidate.finished:
         return "merged", "class:merged"
     return "unmerged", "class:unmerged"
@@ -191,6 +238,7 @@ class _Checklist:
         self.candidates = candidates
         self.with_repo = with_repo
         self.ticked = {i for i, c in enumerate(candidates) if c.finished}
+        self.open = {i for i, c in enumerate(candidates) if c.entry.open}
         self.at = 0
         self._commits: dict[int, list[tuple[str, str, str]]] = {}
         rows = [c.row for c in candidates]
@@ -215,6 +263,14 @@ class _Checklist:
         from prompt_toolkit.application import get_app
 
         return get_app().output.get_size().columns - 1
+
+    def tick_all(self) -> None:
+        """Tick every open worktree, or untick everything when they all are."""
+        self.ticked = set() if self.open <= self.ticked else self.ticked | self.open
+
+    def invert(self) -> None:
+        """Swap the ticks of the open worktrees; a closed one keeps its own."""
+        self.ticked ^= self.open
 
     def title(self) -> list[tuple[str, str]]:
         return [
@@ -245,6 +301,8 @@ class _Checklist:
             current = i == self.at
             ahead = self.ahead[i]
             state, state_style = _state(candidate)
+            if not candidate.entry.open and (i == 0 or i - 1 in self.open):
+                out.append(("class:dim", _fit(f"  {_DIVIDER}", width) + "\n"))
             if current:
                 out.append(("[SetCursorPosition]", ""))
             out += [
@@ -269,9 +327,10 @@ class _Checklist:
         if i not in self._commits:
             candidate = self.candidates[i]
             try:
+                cwd, ref = head_of(candidate.repo, candidate.entry)
                 out = probe(
-                    candidate.entry.path or "", "log", f"--max-count={_SHOWN}",
-                    "--format=%h%x1f%s%x1f%cr", f"{candidate.repo.default}..HEAD", "--",
+                    cwd, "log", f"--max-count={_SHOWN}",
+                    "--format=%h%x1f%s%x1f%cr", f"{candidate.repo.default}..{ref}", "--",
                 )
             except ProbeError:
                 out = ""
@@ -285,35 +344,47 @@ class _Checklist:
         branch, base = candidate.entry.branch, candidate.repo.default
         # The branch is named only when it differs from the worktree, which it rarely does.
         named = [("", " "), ("class:current", branch)] if branch != candidate.entry.name else []
-        if not branch:
+        count = candidate.row.ahead
+        noun = "commit" if count == 1 else "commits"
+        commits: list[list[tuple[str, str]]] = [
+            [("class:dim", f"  {sha} "), ("", subject), ("class:dim", f"  {when}")]
+            for sha, subject, when in (self._commits_of(self.at) if branch and not candidate.finished else [])
+        ]
+        if commits and count is not None and count > _SHOWN:
+            commits.append([("class:dim", f"  … and {count - _SHOWN} more")])
+        if not candidate.entry.open:
+            stacked = [b for b in layers(candidate.repo, candidate.entry.name) if b != branch]
+            also = f" and its stack layers {', '.join(stacked)}" if stacked else ""
+            lines = [[
+                ("class:drop", "Deletes the branch"), *named,
+                ("", f"{also} with {UNKNOWN if count is None else count} {noun} not in {base}; "
+                     "prints how to restore it:"),
+            ], *commits]
+        elif not branch:
             lines = [[("", "Removes the folder; its HEAD is detached.")]]
         elif candidate.finished:
             lines = [[("", "Removes the folder and the branch"), *named, ("class:dim", f": {candidate.finished}.")]]
         else:
-            count = candidate.row.ahead
-            noun = "commit" if count == 1 else "commits"
             lines = [[
                 ("", "Removes the folder; the branch"), *named,
                 ("", f" stays with {UNKNOWN if count is None else count} {noun} not in {base}:"),
-            ]]
-            for sha, subject, when in self._commits_of(self.at):
-                lines.append([("class:dim", f"  {sha} "), ("", subject), ("class:dim", f"  {when}")])
-            if count is not None and count > _SHOWN:
-                lines.append([("class:dim", f"  … and {count - _SHOWN} more")])
+            ], *commits]
         out: list[tuple[str, str]] = []
         for line in lines:
             out += [("", "\n  "), *_clip(line, width - 2)]
         return out
 
     def footer(self) -> list[tuple[str, str]]:
-        n = len(self.ticked)
-        keys = [
-            ("space", "tick"), ("a", "all"), ("i", "invert"),
-            ("enter", f"close {n}" if n else "close none"), ("esc", "cancel"),
-        ]
+        closing, dropping = len(self.ticked & self.open), len(self.ticked - self.open)
+        keys = [("space", "tick"), ("a", "all open"), ("i", "invert"), ("esc", "cancel")]
         out: list[tuple[str, str]] = [("", "\n")]
-        for j, (key, what) in enumerate(keys):
+        for key, what in keys:
             out += [("", "  "), ("class:key", key), ("class:dim", f" {what}")]
+        out += [("", "  "), ("class:key", "enter")]
+        if closing or not dropping:
+            out.append(("class:dim", f" close {closing or 'none'}"))
+        if dropping:
+            out.append(("class:drop", f"{', ' if closing else ' '}delete {dropping} closed"))
         return out
 
 
@@ -358,7 +429,10 @@ def _pad(text: str, width: int) -> str:
 
 
 def pick(candidates: list[Candidate], with_repo: bool) -> list[Candidate]:
-    """The candidates ticked in a checklist, those that close with nothing left behind ticked to start; none when cancelled."""
+    """The candidates ticked in a checklist, those that close with nothing left behind ticked to start.
+
+    None when cancelled.
+    """
     from prompt_toolkit.application import Application
     from prompt_toolkit.key_binding import KeyBindings
     from prompt_toolkit.layout import FormattedTextControl, HSplit, Layout, Window
@@ -367,6 +441,8 @@ def pick(candidates: list[Candidate], with_repo: bool) -> list[Candidate]:
 
     view = _Checklist(candidates, with_repo)
     n = len(candidates)
+    # The divider takes a line above the closed ones.
+    lines = n + (len(view.open) < n)
     keys = KeyBindings()
 
     def move(step: int) -> None:
@@ -381,8 +457,8 @@ def pick(candidates: list[Candidate], with_repo: bool) -> list[Candidate]:
     keys.add("home")(lambda _: setattr(view, "at", 0))
     keys.add("end")(lambda _: setattr(view, "at", n - 1))
     keys.add(" ")(lambda _: view.ticked.symmetric_difference_update({view.at}))
-    keys.add("a")(lambda _: setattr(view, "ticked", set() if len(view.ticked) == n else set(range(n))))
-    keys.add("i")(lambda _: setattr(view, "ticked", set(range(n)) - view.ticked))
+    keys.add("a")(lambda _: view.tick_all())
+    keys.add("i")(lambda _: view.invert())
     keys.add("enter")(lambda e: e.app.exit(result=sorted(view.ticked)))
     for cancel in ("escape", "c-c", "q"):
         keys.add(cancel, eager=True)(lambda e: e.app.exit(result=None))
@@ -392,7 +468,7 @@ def pick(candidates: list[Candidate], with_repo: bool) -> list[Candidate]:
 
     rows = Window(
         FormattedTextControl(view.rows, focusable=True, show_cursor=False),
-        height=Dimension(min=1, max=n, preferred=n),
+        height=Dimension(min=1, max=lines, preferred=lines),
         always_hide_cursor=True,
         wrap_lines=False,
     )
@@ -408,7 +484,7 @@ def pick(candidates: list[Candidate], with_repo: bool) -> list[Candidate]:
 
 
 def remove(candidates: list[Candidate]) -> int:
-    """Close each chosen worktree, checking again under the lock; the number it left open."""
+    """Close each chosen worktree, or drop one already closed, checking again under the lock; the number it left."""
     failed = 0
     for candidate in candidates:
         repo, name = candidate.repo, candidate.entry.name
@@ -416,6 +492,13 @@ def remove(candidates: list[Candidate]) -> int:
             with RepoLock(repo):
                 entry = resolve(repo, name)
                 path = entry.path or ""
+                if not candidate.entry.open:
+                    if entry.open or not candidate.tip or _tip(repo, entry)[0] != candidate.tip:
+                        info(f"left {name}: it changed since it was listed")
+                        failed += 1
+                        continue
+                    drop_entry(repo, entry)
+                    continue
                 if not entry.open:
                     continue
                 if dirty(path):
@@ -437,7 +520,8 @@ def cmd_clean(args: argparse.Namespace) -> None:
     # --dry-run wins over --yes and over a terminal: it deletes and closes nothing.
     acting = not args.dry_run and (args.yes or interactive)
     would, swept_failed = sweep(args, dry_run=not acting)
-    candidates, left = gather(args)
+    picking = interactive and acting and not args.yes
+    candidates, left = gather(args, closed=picking and not args.finished)
     with_repo = everywhere(args)
     for line in left:
         info(f"left {line}")

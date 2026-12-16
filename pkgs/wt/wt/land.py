@@ -184,7 +184,8 @@ def close_after_landing(repo: Repo, entry: Entry) -> None:
         info(f"{entry.name} is closed already")
         return
     if is_within(os.getcwd(), os.path.realpath(entry.path or "")):
-        info(f"{entry.name} stays open while you are in it; close it from outside, or 'wt clean' later")
+        info(f"{entry.name} stays open while you are in it; from outside, 'wt close {entry.name}' closes it "
+             "and 'wt clean --finished --yes' closes every landed one")
         return
     close_entry(repo, entry)
 
