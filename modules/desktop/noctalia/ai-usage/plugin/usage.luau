@@ -126,12 +126,13 @@ function M.changesAt(w)
 end
 
 -- The limit that decides whether an account can be used: an empty one, the last to refill
--- first, then the one that runs out soonest, then the one with the least left.
-function M.watch(p)
+-- first, then the one that runs out soonest, then the one with the least left. `scoped` looks
+-- at the limits on one model instead: the account still works with the others.
+function M.watch(p, scoped)
   local best, bestRank, bestKey
   for _, w in p.windows or {} do
     -- No slot: money that renews, not a limit.
-    if w.slot ~= nil then
+    if w.slot ~= nil and (w.scope ~= nil) == (scoped == true) then
       local rank, key = 3, M.left(w)
       if w.pace == "exhausted" then
         rank, key = 1, -(M.changesAt(w) or 0)
@@ -148,10 +149,10 @@ end
 
 -- The one account to speak up for, and its limit: whichever runs out soonest, as that can
 -- still be acted on, else whichever empty one refills first. Old numbers never qualify.
-function M.alert(providers, hidden)
+function M.alert(providers, hidden, scoped)
   local found, limit, rank, at
   for _, p in providers do
-    local w = if p.error or (hidden and hidden[p.id]) then nil else M.watch(p)
+    local w = if p.error or (hidden and hidden[p.id]) then nil else M.watch(p, scoped)
     if w and w.pace ~= "under" then
       local r, t = if w.pace == "over" then 1 else 2, M.changesAt(w) or math.huge
       if found == nil or r < rank or (r == rank and t < at) then
@@ -202,15 +203,21 @@ end
 -- The panel's title, the line under it ("": none), and the pace the title's dot stands for (nil: none).
 function M.headline(providers, now)
   local p, w = M.alert(providers)
+  if not p then
+    p, w = M.alert(providers, nil, true)
+  end
   if p then
     local slot = slotTitle[w.slot]
     local resets = at(M.parseTime(w.resetsAt), now)
     local left = M.duration((M.changesAt(w) or now) - now)
     if w.pace == "exhausted" then
-      return `{M.name(p, w)} is back in {left}`, `Its {slot} are used up and refill {resets}.`, w.pace
+      local sub = `Its {slot} are used up and refill {resets}.`
+      return `{M.name(p, w)} is back in {left}`, if w.scope then `{sub} Other models still work.` else sub, w.pace
     end
     local sub = `Its {slot} refill {resets}.`
-    if p.extraSpent then
+    if w.scope then
+      sub ..= " Other models are not affected."
+    elseif p.extraSpent then
       sub ..= " Extra usage is spent, so it stops until then."
     end
     return `{M.name(p, w)} runs out in {left}`, sub, w.pace

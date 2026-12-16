@@ -26,7 +26,7 @@ from pathlib import Path
 
 CACHE_TTL = timedelta(minutes=2)
 # Bump when the cached entry shape changes, so an upgrade discards old entries.
-CACHE_VERSION = 5
+CACHE_VERSION = 6
 TIMEOUT = 10
 # Projections from the first few % of a window, or from trivial usage, are noise.
 MIN_ELAPSED_PCT = 5
@@ -175,6 +175,21 @@ def claude_credentials(config_dir):
         raise FetchError("not logged in") from e
 
 
+def claude_model_limits(data):
+    """Weekly limits on one model: (model, percent, resets_at).
+
+    Newer answers carry them only in the `limits` list, which has no documentation;
+    Claude Code's own /usage is the reference to compare with.
+    """
+    weekly_reset = (data.get("seven_day") or {}).get("resets_at")
+    for limit in data.get("limits") or []:
+        model = ((limit.get("scope") or {}).get("model") or {}).get("display_name")
+        # An untouched one has no reset of its own; it shares the week's.
+        resets = limit.get("resets_at") or weekly_reset
+        if model and limit.get("group", "weekly") == "weekly" and limit.get("percent") is not None and resets:
+            yield model, limit["percent"], resets
+
+
 def fetch_claude(p):
     oauth = claude_credentials(p["configDir"]).get("claudeAiOauth") or {}
     token = oauth.get("accessToken")
@@ -192,20 +207,23 @@ def fetch_claude(p):
         },
     )
     windows, absent = [], {}
-    for key, label, length, scope in [
-        ("five_hour", "5h", timedelta(hours=5), None),
-        ("seven_day", "7d", timedelta(days=7), None),
-        ("seven_day_opus", "7d Opus", timedelta(days=7), "Opus"),
-        ("seven_day_sonnet", "7d Sonnet", timedelta(days=7), "Sonnet"),
+    for key, label, length in [
+        ("five_hour", "5h", timedelta(hours=5)),
+        ("seven_day", "7d", timedelta(days=7)),
     ]:
         if not keeps(p, key):
             continue
         w = data.get(key) or {}
         if w.get("utilization") is not None and w.get("resets_at"):
-            windows.append(window(label, w["utilization"], w["resets_at"], length, scope=scope))
-        elif scope is None:
+            windows.append(window(label, w["utilization"], w["resets_at"], length))
+        elif w.get("utilization") is not None:
             # A window opens with its first message: until then it has no reset time.
-            absent[label] = "idle" if w.get("utilization") is not None else "unreported"
+            absent[label] = "idle"
+        elif not data.get("seven_day"):
+            absent[label] = "unreported"
+        # Else null beside a weekly limit: the plan has none, and /usage leaves it out too.
+    for model, percent, resets in claude_model_limits(data):
+        windows.append(window(f"7d {model}", percent, resets, timedelta(days=7), scope=model))
     notes = []
     extra = data.get("extra_usage") or {}
     if extra.get("is_enabled"):
@@ -814,13 +832,13 @@ def render(result, color):
             if w["runsOutAt"]:
                 projection += " out " + parse_time(w["runsOutAt"]).astimezone().strftime("%a %H:%M")
             lines.append(
-                f"  {w['label']:<6} {bar} {w['usedPct']:5.1f}% "
+                f"  {w['label']:<9} {bar} {w['usedPct']:5.1f}% "
                 + c(pace_color[w["pace"]] if w["pace"] != "under" else "2", f"{projection:<20}")
                 + c("2", f"{w.get('detail') or '':<12} resets {when} (in {left})")
             )
         for slot, why in p["absent"].items():
             if why != "none" and not p["error"]:
-                lines.append(c("2", f"  {slot:<6} {'starts on first use' if why == 'idle' else 'not reported'}"))
+                lines.append(c("2", f"  {slot:<9} {'starts on first use' if why == 'idle' else 'not reported'}"))
         for n in p["notes"]:
             lines.append("  " + c("33" if n["warn"] else "2", n["detail"]))
     return "\n".join(lines)

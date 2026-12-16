@@ -33,14 +33,23 @@ class Fetch(unittest.TestCase):
     def test_claude_says_why_a_column_is_empty(self):
         week = {"utilization": 35, "resets_at": at(70)}
         p = self.fetch("claude", {"five_hour": None, "seven_day": week})
-        self.assertEqual(p["absent"], {"5h": "unreported", "30d": "none"})
+        # What a plan without a 5-hour limit answers, also in the middle of a session.
+        self.assertEqual(p["absent"], {"5h": "none", "30d": "none"})
         p = self.fetch("claude", {"five_hour": {"utilization": 0, "resets_at": None}, "seven_day": week})
         self.assertEqual(p["absent"]["5h"], "idle")
 
     def test_a_model_limit_does_not_fill_the_column(self):
-        p = self.fetch("claude", {"seven_day_opus": {"utilization": 50, "resets_at": at(70)}})
-        self.assertEqual([(w["slot"], w["scope"]) for w in p["windows"]], [("7d", "Opus")])
+        fable = {"group": "weekly", "percent": 99, "resets_at": at(31), "scope": {"model": {"display_name": "Fable"}}}
+        session = {"group": "session", "percent": 10, "resets_at": at(3), "scope": None}
+        p = self.fetch("claude", {"limits": [session, fable]})
+        self.assertEqual([(w["slot"], w["scope"], w["usedPct"]) for w in p["windows"]], [("7d", "Fable", 99.0)])
         self.assertEqual(p["absent"]["7d"], "unreported")
+
+    def test_an_untouched_model_limit_resets_with_the_week(self):
+        week = {"utilization": 35, "resets_at": at(70)}
+        limit = {"group": "weekly", "percent": 0, "resets_at": None, "scope": {"model": {"display_name": "Fable"}}}
+        p = self.fetch("claude", {"seven_day": week, "limits": [limit]})
+        self.assertEqual([(w["scope"], w["resetsAt"]) for w in p["windows"]], [(None, at(70)), ("Fable", at(70))])
 
     def test_claude_extra_usage(self):
         def extra(used):
