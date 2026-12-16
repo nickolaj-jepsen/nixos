@@ -229,16 +229,21 @@ in {
     in
       lib.optionalAttrs (filtered != {}) {mcpServers = filtered;};
     mcp = mcpFile config.programs.mcp.servers;
-    # A key or server dropped here stays in the file until removed by hand.
+    # A key dropped here stays in the file until removed by hand, unless `prune` (a jq
+    # filter over the live file) takes it out first.
     # Rewrites only on a change, so running sessions don't see the file churn.
-    merge = name: value:
+    mergePruned = prune: name: value:
       lib.optionalString (value != {}) ''
         f="$dir/${name}"
         tmp=$(mktemp "$f.XXXXXX")
-        ${lib.getExe pkgs.jq} -s '.[0] * .[1]' <(cat "$f" 2>/dev/null || echo '{}') ${pkgs.writeText "pi-${name}" (builtins.toJSON value)} > "$tmp"
+        ${lib.getExe pkgs.jq} -s '(.[0] | ${prune}) * .[1]' <(cat "$f" 2>/dev/null || echo '{}') ${pkgs.writeText "pi-${name}" (builtins.toJSON value)} > "$tmp"
         chmod 600 "$tmp"
         if cmp -s "$tmp" "$f"; then rm "$tmp"; else mv "$tmp" "$f"; fi
       '';
+    merge = mergePruned ".";
+    # Only Nix writes a store path as a server's command, so one that is no longer declared
+    # is a leftover, and fails to spawn once garbage collected. `/mcp` additions stay.
+    pruneMcp = ''del(.mcpServers[]? | select((.command? // "") | startswith("/nix/store/")))'';
     # Both profiles launch through this: the env is shared, while
     # `dir` and the merged config are the profile's own. It exports `dir`, so the profile pi reads is the one the wrapper just merged into.
     mkWrapper = {
@@ -258,7 +263,7 @@ in {
         export PI_CODING_AGENT_DIR="$dir"
         mkdir -p "$dir"
         ${merge "settings.json" settings}
-        ${merge "mcp.json" mcp}
+        ${mergePruned pruneMcp "mcp.json" mcp}
         ${merge "models.json" models}
         ${launch}
         ${lib.optionalString updates.enable ''
