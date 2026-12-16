@@ -1322,6 +1322,32 @@ class GitHub(Base):
         self.assertEqual(self.subject(cwd=str(path)), "base")
         self.assertNotEqual(self.git("rev-parse", "--abbrev-ref", "@{u}", cwd=str(path), check=False).strip(), "origin/feat/gone")
 
+    def test_new_starts_from_local_main_when_it_has_unpushed_commits(self) -> None:
+        self.write("c.txt", "landed\n")
+        self.commit("landed here")
+        result = self.wt("new", "next")
+        self.assertEqual(self.sha("next"), self.sha("main"))
+        self.assertIn("1 commit(s) not on origin", result.stderr)
+        # A PR still holds only the branch's own commits.
+        path = result.stdout.strip()
+        self.write("b.txt", "next\n", cwd=path)
+        self.commit("next", cwd=path)
+        self.wt("land", "--pr", "next")
+        self.assertEqual(self.git("log", "--format=%s", "origin/main..origin/next").split(), ["next"])
+
+    def test_new_starts_from_origin_when_local_main_is_behind(self) -> None:
+        self.advance_origin()
+        self.new("next")
+        self.assertEqual(self.sha("next"), self.sha("origin/main"))
+
+    def test_new_starts_from_origin_when_both_mains_moved(self) -> None:
+        self.advance_origin()
+        self.write("d.txt", "landed\n")
+        self.commit("landed here")
+        result = self.wt("new", "next")
+        self.assertEqual(self.sha("next"), self.sha("origin/main"))
+        self.assertIn("basing on origin/main", result.stderr)
+
     def test_pr_opens_and_keeps_the_branch_until_it_merges(self) -> None:
         path = self.feature("proposal")
         self.wt("land", "--pr", "proposal")

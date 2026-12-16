@@ -48,7 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
         "Create a worktree on a branch, new or existing, or reopen a closed one, and print its path.",
         "A name that is an existing branch, local or origin's (looked up there), is checked out as it is;\n"
         "an origin-only one gets a local branch tracking it. Any other name is a new branch from\n"
-        "<base>, by default origin/<default> (fetched when over a day old), else <default>.\n"
+        "<base>, by default origin/<default> (fetched when over a day old), or local <default> when\n"
+        "that has all of origin's commits and unpushed ones of its own.\n"
         "An open name just prints its path. Reopening checks out the branch the\n"
         "worktree was closed on and turns a wip commit at its tip back into uncommitted changes.\n"
         "Gitignored paths listed in the primary checkout's .worktreeinclude are copied in, except a\n"

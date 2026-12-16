@@ -200,15 +200,32 @@ def fetch_origin_branch(repo: Repo, branch: str) -> bool:
 
 
 def _base(repo: Repo, base: Optional[str]) -> str:
+    """The ref a new branch starts from: `base`, else whichever default branch has the other's commits.
+
+    Work lands in the local default branch and is pushed later, so origin's may lack it. When each
+    has commits of its own, origin's is the one others share.
+    """
     if base:
         if not git_ok(repo.main, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"):
             die(f"base ref '{base}' not found")
         return base
     refresh_origin_default(repo)
-    for ref in (f"origin/{repo.default}", repo.default):
-        if git_ok(repo.main, "rev-parse", "--verify", "--quiet", ref):
-            return ref
-    die(f"no base: neither origin/{repo.default} nor {repo.default} exists")
+    local, remote = f"refs/heads/{repo.default}", f"refs/remotes/origin/{repo.default}"
+    upstream = f"origin/{repo.default}"
+    has_local = git_ok(repo.main, "rev-parse", "--verify", "--quiet", local)
+    if not git_ok(repo.main, "rev-parse", "--verify", "--quiet", remote):
+        if has_local:
+            return repo.default
+        die(f"no base: neither {upstream} nor {repo.default} exists")
+    unpushed = git(repo.main, "rev-list", "--count", f"{remote}..{local}", check=False).strip() if has_local else ""
+    if unpushed in ("", "0"):
+        return upstream
+    if git_ok(repo.main, "merge-base", "--is-ancestor", remote, local):
+        info(f"local {repo.default} has {unpushed} commit(s) not on origin; the new branch includes them")
+        return repo.default
+    info(f"local {repo.default} has {unpushed} commit(s) {upstream} lacks, and the other way around; "
+         f"basing on {upstream} (pass {repo.default} as the base for the local one)")
+    return upstream
 
 
 def cmd_new(args: argparse.Namespace) -> None:
