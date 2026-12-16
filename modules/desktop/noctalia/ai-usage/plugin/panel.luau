@@ -84,8 +84,10 @@ local function limitCell(p, w, watched, now)
   local bright = trouble or (watched and not p.error)
   local left = usage.left(w)
   local empty = w.pace == "exhausted"
-  local neutral = if bright then "on_surface" else "on_surface/0.55"
-  local color = if p.error then "on_surface/0.35" else usage.paceColor(w, overColor, neutral)
+  local neutral = if bright then "on_surface" else "on_surface_variant"
+  -- Trouble colors the number, never the fill: a colored one reads as used, not as left.
+  local color = if p.error then neutral else usage.paceColor(w, overColor, neutral)
+  local fill = if p.error then "on_surface/0.35" elseif bright then "on_surface" else "on_surface/0.55"
   -- The even pace says nothing about old numbers or an empty limit.
   local tick = if p.error or empty then nil else 1 - w.elapsedPct / 100
   return ui.column({ key = `{p.id}:{w.label}`, width = COLUMN, gap = 3, tooltip = usage.describe(p, w, now) }, {
@@ -93,12 +95,12 @@ local function limitCell(p, w, watched, now)
       text(usage.pct(left), {
         fontSize = 15,
         fontWeight = if bright then "semibold" else "medium",
-        color = if bright then "on_surface" else "on_surface_variant",
+        color = color,
       }),
       spacer(),
       text(usage.clock(usage.parseTime(w.resetsAt), now)),
     }),
-    meter(if empty then 1 else left / 100, color, tick),
+    meter(left / 100, fill, tick),
   })
 end
 
