@@ -669,6 +669,8 @@ def cmd_list(args: argparse.Namespace) -> None:
                 failures.append(f"{repo.key}: {error}")
                 documents.append(_repo_document(Located(name=repo.key, repo=repo, error=str(error)), []))
                 continue
+            if args.open:
+                selected = [entry for entry in selected if entry.open]
             if args.name:
                 names.extend(row.name for row in selected)
                 continue
@@ -702,11 +704,11 @@ def cmd_list(args: argparse.Namespace) -> None:
 
 def cmd_cd(args: argparse.Namespace) -> None:
     repo = current_repo()
-    if args.main:
+    if args.main or not args.target:
         print(repo.main)
         return
-    if not args.target:
-        die("name a worktree, or pass --main")
+    if args.target == "-":
+        die("only the shell knows where it was; 'wt cd -' needs the fish wt function")
     entry = resolve(repo, args.target)
     if not entry.open:
         die(f"'{entry.name}' is closed; 'wt new {entry.name}' reopens it")

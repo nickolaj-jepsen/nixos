@@ -49,8 +49,7 @@
         man.generateCaches = false;
 
         # Rich argument completions for kubectl/gh/docker/git/systemctl; composes
-        # with the bespoke ds/wt completions (carapace defers to existing fish
-        # completions).
+        # with the bespoke ds completions; wt.fish excludes wt.
         carapace = {
           enable = true;
           enableFishIntegration = true;

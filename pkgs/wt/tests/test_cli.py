@@ -144,6 +144,11 @@ class Local(Base):
         self.assertEqual(self.wt("list", "--name").stdout.split(), ["feature"])
         self.assertEqual(self.wt("new", "feature").stdout.strip(), str(path))
 
+    def test_cd_without_a_name_is_the_primary_checkout(self) -> None:
+        path = self.new("feature")
+        self.assertEqual(self.wt("cd", cwd=str(path)).stdout.strip(), self.main)
+        self.assertEqual(self.wt("cd", "--main", cwd=str(path)).stdout.strip(), self.main)
+
     def test_new_names_the_folder_of_a_slashed_branch_with_dashes(self) -> None:
         path = self.new("feat/x")
         self.assertEqual(path.name, "feat-x")
@@ -178,6 +183,7 @@ class Local(Base):
         self.assertIsNone(rows["kept"]["path"])
         self.assertEqual(rows["kept"]["ahead"], 1)
         self.assertEqual(sorted(self.wt("list", "--name").stdout.split()), ["kept", "open"])
+        self.assertEqual(self.wt("list", "--name", "--open").stdout.split(), ["open"])
 
     def test_same_basename_repositories_get_separate_roots(self) -> None:
         other = os.path.join(self.root, "elsewhere", "repo")

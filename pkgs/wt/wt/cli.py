@@ -198,6 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     listing.add_argument("target", nargs="?", help="narrow to one worktree: name, path, or .")
     listing.add_argument("--all", action="store_true", help="every repository under the root")
+    listing.add_argument("--open", action="store_true", help="leave out closed worktrees")
     listing.add_argument("--json", action="store_true", help="machine-readable")
     listing.add_argument("--name", action="store_true", help="names only, one per line")
     listing.set_defaults(func=cmd_list)
@@ -206,11 +207,13 @@ def build_parser() -> argparse.ArgumentParser:
         sub,
         "cd",
         "Print an open worktree's path",
-        "Print an open worktree's path, or the primary checkout's with --main.",
-        "For `cd $(wt cd <name>)`: moves a shell, not an agent's session.",
+        "Print an open worktree's path, or the primary checkout's when none is named.",
+        "For `cd $(wt cd <name>)`: moves a shell, not an agent's session. The fish function does the\n"
+        "cd itself, and there `wt cd -` returns to where the last `wt cd` or `wt new` left from.",
     )
-    cd.add_argument("target", nargs="?")
-    cd.add_argument("--main", action="store_true", help="the primary checkout")
+    cd.add_argument("target", nargs="?", help="worktree name, path, or . for the current one")
+    # The pi worktree plugin in the agents repository still asks for the primary checkout this way.
+    cd.add_argument("--main", action="store_true", help=argparse.SUPPRESS)
     cd.set_defaults(func=cmd_cd)
 
     return parser
