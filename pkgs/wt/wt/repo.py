@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import hashlib
 import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 from .git import ProbeError, die, normpath, probe, run
 
 LOCK_WAIT_SECONDS = float(os.environ.get("WT_LOCK_WAIT_SECONDS") or 10.0)
+# Taking the lock back after a long wait: giving up there would throw the wait away.
+RELOCK_WAIT_SECONDS = 120.0
 
 
 class RepoError(Exception):
@@ -251,12 +254,29 @@ class RepoLock:
         self.handle = None
 
     def __enter__(self):
+        self._take(LOCK_WAIT_SECONDS)
+        return self
+
+    def __exit__(self, *exc):
+        self._drop()
+
+    @contextlib.contextmanager
+    def released(self) -> Iterator[None]:
+        """Let other wt commands in for the duration; whatever was read before may be stale afterwards.
+
+        An error inside ends the command, so the lock is not taken back for it.
+        """
+        self._drop()
+        yield
+        self._take(max(RELOCK_WAIT_SECONDS, LOCK_WAIT_SECONDS))
+
+    def _take(self, wait: float) -> None:
         path = self.repo.lock_path
         try:
             self.handle = open(path, "a+")
         except OSError as error:
             die(f"could not open lock {path}: {error}")
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        deadline = time.monotonic() + wait
         while True:
             try:
                 fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -266,6 +286,7 @@ class RepoLock:
                     self.handle.seek(0)
                     holder = (self.handle.read() or "").strip()
                     self.handle.close()
+                    self.handle = None
                     die(
                         "another wt is mutating this repository"
                         + (f" (pid {holder})" if holder else "")
@@ -275,11 +296,11 @@ class RepoLock:
         self.handle.truncate()
         self.handle.write(str(os.getpid()))
         self.handle.flush()
-        return self
 
-    def __exit__(self, *exc):
+    def _drop(self) -> None:
         if self.handle:
             try:
                 fcntl.flock(self.handle.fileno(), fcntl.LOCK_UN)
             finally:
                 self.handle.close()
+                self.handle = None

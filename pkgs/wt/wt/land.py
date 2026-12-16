@@ -179,6 +179,10 @@ def _fast_forward_default(repo: Repo, entry: Entry) -> None:
 
 def close_after_landing(repo: Repo, entry: Entry) -> None:
     """Close a landed worktree now, or leave it open for `wt clean` when this shell stands in it."""
+    if not os.path.isdir(entry.path or ""):
+        # Waiting for checks lets other wt commands in, and one closed or promoted it.
+        info(f"{entry.name} is closed already")
+        return
     if is_within(os.getcwd(), os.path.realpath(entry.path or "")):
         info(f"{entry.name} stays open while you are in it; close it from outside, or 'wt clean' later")
         return
@@ -308,8 +312,16 @@ def _open_pr(repo: Repo, entry: Entry, args: argparse.Namespace, draft: bool) ->
     return pr
 
 
-def _wait_for_checks(path: str, numbers: list[int], timeout: float) -> None:
-    """Return once every PR's checks pass (or it has none); exit on a failure or the timeout."""
+def _wait_for_checks(repo: Repo, lock: RepoLock, numbers: list[int], timeout: float) -> None:
+    """Return once every PR's checks pass (or it has none); exit on a failure or the timeout.
+
+    Checks take minutes, so the repo lock is free meanwhile: the worktree may be gone afterwards.
+    """
+    with lock.released():
+        _poll_checks(repo.main, numbers, timeout)
+
+
+def _poll_checks(path: str, numbers: list[int], timeout: float) -> None:
     deadline = time.monotonic() + timeout
     poll = float(os.environ.get("WT_GH_POLL") or 15)
     said = ""
@@ -349,7 +361,7 @@ def _report_behind(repo: Repo) -> None:
              f"git -C {default_checkout(repo) or repo.main} pull --ff-only")
 
 
-def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str) -> Optional[dict]:
+def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, lock: RepoLock) -> Optional[dict]:
     """Land through GitHub: `draft` and `pr` open the PR, `green` also merges it once checks pass.
 
     Returns the branch's PR as it stands afterwards, or None when there was none to open, for a
@@ -360,7 +372,7 @@ def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str) -> Op
         die("there is no origin remote; land locally with 'wt land'")
     layered = None if is_root(repo, path) else stack(path)
     if layered:
-        _land_stack(repo, entry, args, mode, layered)
+        _land_stack(repo, entry, args, mode, layered, lock)
         return None
     if args.dry_run:
         info(f"would push {entry.branch} and open a {'draft ' if mode == 'draft' else ''}PR into {repo.default}")
@@ -380,18 +392,20 @@ def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str) -> Op
             _gh(path, "pr", "merge", str(pr["number"]), "--auto", "--rebase", "--match-head-commit", sha)
             info(f"GitHub merges #{pr['number']} once its required checks pass")
         else:
-            _wait_for_checks(path, [pr["number"]], _duration(args.timeout))
-            _gh(path, "pr", "merge", str(pr["number"]), "--rebase", "--match-head-commit", sha)
+            _wait_for_checks(repo, lock, [pr["number"]], _duration(args.timeout))
+            _gh(repo.main, "pr", "merge", str(pr["number"]), "--rebase", "--match-head-commit", sha)
             info(f"merged #{pr['number']} into {repo.default}")
             merged_heads.cache_clear()
-            pr = pr_view(path, str(pr["number"])) or pr
+            pr = pr_view(repo.main, str(pr["number"])) or pr
             if not is_root(repo, path):
                 # The primary checkout's own landing pulls for itself.
                 _report_behind(repo)
     return pr
 
 
-def _land_stack(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, layered: dict) -> None:
+def _land_stack(
+    repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, layered: dict, lock: RepoLock
+) -> None:
     path = entry.path or ""
     names = [branch["name"] for branch in layered.get("branches", [])]
     if args.dry_run:
@@ -404,7 +418,10 @@ def _land_stack(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, l
         layered = stack(path) or layered
         prs = [b["pr"]["number"] for b in layered.get("branches", []) if (b.get("pr") or {}).get("state") == "OPEN"]
         if prs:
-            _wait_for_checks(path, prs, _duration(args.timeout))
+            _wait_for_checks(repo, lock, prs, _duration(args.timeout))
+            if not os.path.isdir(path):
+                die(f"{entry.name} was closed while its checks ran, and gh stack merges from its folder; "
+                    f"'wt new {entry.name}' reopens it, then rerun 'wt land --green'")
             _gh(path, "stack", "merge", str(prs[-1]), "--yes", "--rebase")
             info(f"merged the stack up to #{prs[-1]} into {repo.default}")
             merged_heads.cache_clear()
@@ -433,10 +450,10 @@ def cmd_land(args: argparse.Namespace) -> None:
     from .land_root import land_root, targets_root
 
     repo = current_repo()
-    with RepoLock(repo):
+    with RepoLock(repo) as lock:
         target = args.target or "."
         if targets_root(repo, target):
-            land_root(repo, args)
+            land_root(repo, args, lock)
             return
         if args.rebase or args.branch:
             die("--rebase and --branch apply only to landing from the primary checkout")
@@ -448,7 +465,7 @@ def cmd_land(args: argparse.Namespace) -> None:
             return
         check_landable(repo, entry)
         if args.mode:
-            land_pr(repo, entry, args, args.mode)
+            land_pr(repo, entry, args, args.mode, lock)
             if not args.dry_run:
                 close_after_landing(repo, entry)
         else:

@@ -20,7 +20,7 @@ from .land import (
     rebase,
     rebase_moves,
 )
-from .repo import Repo
+from .repo import Repo, RepoLock
 from .worktrees import Entry, ahead, branch_exists, conflicted, dir_name, entries, is_wip, operation_in_progress
 
 
@@ -66,7 +66,7 @@ def _fetch(repo: Repo) -> str:
     return upstream
 
 
-def land_root(repo: Repo, args: argparse.Namespace) -> None:
+def land_root(repo: Repo, args: argparse.Namespace, lock: RepoLock) -> None:
     path = repo.main
     if args.continue_rebase or args.abort:
         _resume(repo, args)
@@ -81,7 +81,7 @@ def land_root(repo: Repo, args: argparse.Namespace) -> None:
         die(f"{path} is detached; there is no branch to land")
     if branch == repo.default:
         if args.mode:
-            _carve(repo, args)
+            _carve(repo, args, lock)
         else:
             _push_default(repo, args)
         return
@@ -89,7 +89,7 @@ def land_root(repo: Repo, args: argparse.Namespace) -> None:
         die(f"--rebase applies to pushing {repo.default}; a branch is always rebased onto it")
     if args.branch:
         die(f"--branch names the branch {repo.default}'s commits move to; {path} is already on {branch}")
-    _land_branch(repo, branch, args)
+    _land_branch(repo, branch, args, lock)
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +135,7 @@ def _push(repo: Repo, upstream: str) -> None:
     info(f"pushed {count} commit(s) of {repo.default} to {upstream}")
 
 
-def _carve(repo: Repo, args: argparse.Namespace) -> None:
+def _carve(repo: Repo, args: argparse.Namespace, lock: RepoLock) -> None:
     """Move <default>'s unpushed commits to a new branch for a PR, then land that branch through GitHub.
 
     The primary checkout switches to the new branch at the same commit, so no file moves, and local
@@ -164,21 +164,21 @@ def _carve(repo: Repo, args: argparse.Namespace) -> None:
     run(["git", "-C", path, "switch", "--quiet", "-c", name])
     run(["git", "-C", path, "branch", "--quiet", "--force", repo.default, upstream])
     info(f"moved {count} commit(s) from {repo.default} to {name}; {repo.default} is back at {upstream}")
-    _land_branch_pr(repo, name, args)
+    _land_branch_pr(repo, name, args, lock)
 
 
 # ---------------------------------------------------------------------------
 # A branch checked out in the primary checkout
 
 
-def _land_branch(repo: Repo, branch: str, args: argparse.Namespace) -> None:
+def _land_branch(repo: Repo, branch: str, args: argparse.Namespace, lock: RepoLock) -> None:
     path = repo.main
     if has_origin(repo) and stack(path):
         die(f"{path} holds a gh stack; land stacks from a worktree")
     if inspect(path, lambda: is_wip(path, "HEAD")):
         die(f"the tip of {branch} is a wip commit from 'wt close'; turn it into a real commit first")
     if args.mode:
-        _land_branch_pr(repo, branch, args)
+        _land_branch_pr(repo, branch, args, lock)
         return
     holder = default_checkout(repo)
     if holder:
@@ -240,16 +240,19 @@ def _switch_to_default(repo: Repo, branch: str, *, merged: bool) -> None:
     info(f"{path} is on {repo.default}" + ("" if deleted.returncode else f"; deleted {branch}"))
 
 
-def _land_branch_pr(repo: Repo, branch: str, args: argparse.Namespace) -> None:
+def _land_branch_pr(repo: Repo, branch: str, args: argparse.Namespace, lock: RepoLock) -> None:
     path = repo.main
     pr = pr_view(path, branch) if has_origin(repo) else None
     head = probe(path, "rev-parse", "HEAD").strip()
     if not (pr and pr.get("state") == "MERGED" and pr.get("headRefOid") == head):
         # A PR merged at this very commit needs no push: pushing could recreate a deleted remote branch.
-        pr = land_pr(repo, Entry(branch, branch, path), args, args.mode)
+        pr = land_pr(repo, Entry(branch, branch, path), args, args.mode, lock)
     if args.dry_run or not pr:
         return
-    if pr.get("state") == "MERGED":
+    if root_branch(repo) != branch:
+        # Waiting for checks lets other sessions in, and the checkout is theirs too.
+        info(f"{path} is no longer on {branch}; leaving it as it is")
+    elif pr.get("state") == "MERGED":
         _switch_to_default(repo, branch, merged=True)
     elif args.mode == "green":
         info(f"{path} stays on {branch} until #{pr['number']} merges; rerun 'wt land --green' then to switch back to {repo.default}")

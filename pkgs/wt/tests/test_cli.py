@@ -1383,6 +1383,62 @@ class GitHub(Base):
         self.assertIn("CI gate", result.stderr)
         self.assertEqual(self.called("pr", "merge"), [])
 
+    def waiting_for_checks(self, *land: str) -> subprocess.Popen:
+        """A `wt land --green` started and now waiting on PR #1's pending checks."""
+        self.env.update({"WT_GH_POLL": "0.1", "WT_LOCK_WAIT_SECONDS": "0.5"})
+        self.wt("land", "--pr", *land)
+        self.set_checks([{"name": "CI", "status": "IN_PROGRESS"}])
+        if land:
+            self.new(*land)
+        landing = subprocess.Popen(
+            [*WT_CMD, "land", "--green", *land], cwd=self.main, env=self.env, text=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        )
+        self.addCleanup(landing.kill)
+        assert landing.stderr
+        self.addCleanup(landing.stderr.close)
+        for line in landing.stderr:
+            if "waiting for checks" in line:
+                return landing
+        self.fail("land --green ended without waiting")
+
+    def set_checks(self, checks: list) -> None:
+        prs = json.loads((self.state / "prs.json").read_text())
+        prs[0]["statusCheckRollup"] = checks
+        # Replaced whole: the waiting command may read it at any moment.
+        (self.state / "next.json").write_text(json.dumps(prs))
+        os.replace(self.state / "next.json", self.state / "prs.json")
+
+    def passes(self, landing: subprocess.Popen) -> str:
+        self.set_checks([{"name": "CI", "status": "COMPLETED", "conclusion": "SUCCESS"}])
+        stderr = landing.communicate(timeout=30)[1]
+        self.assertEqual(landing.returncode, 0, stderr)
+        self.assertEqual(len(self.called("pr", "merge")), 1)
+        return stderr
+
+    def test_green_lets_other_commands_in_while_it_waits(self) -> None:
+        path = self.feature("slow")
+        landing = self.waiting_for_checks("slow")
+        self.assertTrue(self.new("meanwhile").is_dir())
+        self.passes(landing)
+        self.assertFalse(path.exists())
+        self.assertFalse(self.has_branch("slow"))
+
+    def test_green_merges_a_worktree_closed_while_it_waited(self) -> None:
+        self.feature("slow")
+        landing = self.waiting_for_checks("slow")
+        self.wt("close", "slow")
+        self.assertIn("closed already", self.passes(landing))
+
+    def test_green_leaves_a_primary_checkout_that_switched_while_it_waited(self) -> None:
+        self.git("switch", "-qc", "topic")
+        self.write("b.txt", "topic\n")
+        self.commit("topic")
+        landing = self.waiting_for_checks()
+        self.git("switch", "-qc", "theirs")
+        self.assertIn("no longer on topic", self.passes(landing))
+        self.assertEqual(self.current(), "theirs")
+
     def stacked(self) -> Path:
         path = self.feature("bottom")
         self.git("switch", "-qc", "top", cwd=str(path))

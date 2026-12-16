@@ -78,6 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
         "  --draft  push and open a draft PR          --pr  push and open a PR ready for review\n"
         "  --green  open a PR and merge on green: GitHub auto-merges (rebase) when <default>\n"
         "           requires checks, else this waits for them, up to --timeout; a rerun resumes.\n"
+        "           Other wt commands can run in the repository while it waits.\n"
         "A branch never pushed is rebased onto origin/<default> first; a pushed one is only pushed\n"
         "on, never forced. gh fills the title and body from the commits unless --title/--body-file.\n"
         "A worktree holding a gh stack submits the whole stack, and --green merges it once every\n"
