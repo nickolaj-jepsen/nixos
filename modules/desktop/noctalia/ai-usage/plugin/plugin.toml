@@ -9,7 +9,7 @@ plugin_api = 48
 author = "fireproof"
 license = "MIT"
 icon = "gauge"
-description = "What each agent subscription has left, from ai-usage."
+description = "How much of each agent subscription is used, from ai-usage."
 dependencies = ["ai-usage"]
 
 [[setting]]

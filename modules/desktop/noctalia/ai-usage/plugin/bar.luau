@@ -1,5 +1,5 @@
 --!nonstrict
--- Each account's logo over a line: what the limit to watch has left, neutral until it runs over
+-- Each account's logo over a line: how much of the limit to watch is used, neutral until it runs over
 -- pace. Only the most urgent account gets a countdown, so the pill has two widths. Click for
 -- the panel, right click to refresh past ai-usage's cache.
 
@@ -32,8 +32,7 @@ end
 
 local function account(p)
   local w = usage.watch(p)
-  local left = if w then usage.left(w) else 0
-  local empty = w ~= nil and w.pace == "exhausted"
+  local used = if w then usage.used(w) else 0
   local width = if p.badge then 20 else 16
   local unused = w ~= nil and usage.unused(w)
   -- Faded: its numbers are old or missing. Dimmed: nothing used, so nothing to measure.
@@ -45,8 +44,7 @@ local function account(p)
       width = width,
       height = LINE,
       radius = LINE / 2,
-      -- Nothing left leaves no fill to color, so the whole line turns.
-      progress = if empty then 1 else left / 100,
+      progress = used / 100,
       fill = if w then usage.paceColor(w, overColor, "on_surface") else "on_surface",
       track = "on_surface/0.2",
     }),

@@ -106,11 +106,11 @@ function M.paceColor(w, overColor, neutral)
   return neutral
 end
 
-function M.left(w)
-  return math.clamp(100 - w.usedPct, 0, 100)
+function M.used(w)
+  return math.clamp(w.usedPct, 0, 100)
 end
 
--- Nothing used, or too little to show. Said in words: a full meter reads as a placeholder.
+-- Nothing used, or too little to show. Said in words, not as an empty meter.
 function M.unused(w)
   return w.pace == "under" and w.usedPct < 0.5
 end
@@ -126,14 +126,14 @@ function M.changesAt(w)
 end
 
 -- The limit that decides whether an account can be used: an empty one, the last to refill
--- first, then the one that runs out soonest, then the one with the least left. `scoped` looks
+-- first, then the one that runs out soonest, then the one used the most. `scoped` looks
 -- at the limits on one model instead: the account still works with the others.
 function M.watch(p, scoped)
   local best, bestRank, bestKey
   for _, w in p.windows or {} do
     -- No slot: money that renews, not a limit.
     if w.slot ~= nil and (w.scope ~= nil) == (scoped == true) then
-      local rank, key = 3, M.left(w)
+      local rank, key = 3, -M.used(w)
       if w.pace == "exhausted" then
         rank, key = 1, -(M.changesAt(w) or 0)
       elseif w.pace == "over" then
@@ -185,7 +185,7 @@ function M.describe(p, w, now)
     table.insert(lines, `Refills {resets}`)
   end
   if w.pace ~= "exhausted" and not p.error then
-    table.insert(lines, `Even pace: {M.pct(100 - w.elapsedPct)} left`)
+    table.insert(lines, `Even pace: {M.pct(w.elapsedPct)} used`)
   end
   return table.concat(lines, "\n")
 end
@@ -197,7 +197,7 @@ function M.summary(w, now)
   elseif w.pace == "over" then
     return `{w.slot} empty {M.clock(M.parseTime(w.runsOutAt), now)}`
   end
-  return if M.unused(w) then "unused" else `{w.slot} {M.pct(M.left(w))} left`
+  return if M.unused(w) then "unused" else `{w.slot} {M.pct(M.used(w))} used`
 end
 
 -- The panel's title, the line under it ("": none), and the pace the title's dot stands for (nil: none).

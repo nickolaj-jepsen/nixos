@@ -1,5 +1,5 @@
 --!nonstrict
--- Every account against the three limit lengths: percent left, the even pace (the tick), and
+-- Every account against the three limit lengths: percent used, as in Claude Code's /usage, the even pace (the tick), and
 -- when it refills. The title says what needs attention, the tooltip when a limit runs out.
 --   noctalia msg panel-toggle fireproof/ai-usage:panel
 
@@ -82,25 +82,22 @@ local function limitCell(p, w, watched, now)
   end
   local trouble = w.pace ~= "under" and not p.error
   local bright = trouble or (watched and not p.error)
-  local left = usage.left(w)
-  local empty = w.pace == "exhausted"
-  local neutral = if bright then "on_surface" else "on_surface_variant"
-  -- Trouble colors the number, never the fill: a colored one reads as used, not as left.
-  local color = if p.error then neutral else usage.paceColor(w, overColor, neutral)
-  local fill = if p.error then "on_surface/0.35" elseif bright then "on_surface" else "on_surface/0.55"
-  -- The even pace says nothing about old numbers or an empty limit.
-  local tick = if p.error or empty then nil else 1 - w.elapsedPct / 100
+  local used = usage.used(w)
+  local neutral = if bright then "on_surface" else "on_surface/0.55"
+  local color = if p.error then "on_surface/0.35" else usage.paceColor(w, overColor, neutral)
+  -- The even pace says nothing about old numbers or a used up limit.
+  local tick = if p.error or w.pace == "exhausted" then nil else w.elapsedPct / 100
   return ui.column({ key = `{p.id}:{w.label}`, width = COLUMN, gap = 3, tooltip = usage.describe(p, w, now) }, {
     ui.row({ height = LINE, align = "center" }, {
-      text(usage.pct(left), {
+      text(usage.pct(used), {
         fontSize = 15,
         fontWeight = if bright then "semibold" else "medium",
-        color = color,
+        color = if bright then "on_surface" else "on_surface_variant",
       }),
       spacer(),
       text(usage.clock(usage.parseTime(w.resetsAt), now)),
     }),
-    meter(left / 100, fill, tick),
+    meter(used / 100, color, tick),
   })
 end
 
@@ -262,7 +259,7 @@ function render()
 
   local body = { header(title, sub, tone, refreshing) }
   if #providers > 0 then
-    local titles = { ui.box({ width = LOGO + NAME }) }
+    local titles = { ui.row({ width = LOGO + NAME }, { text("Percent used", { color = QUIET }) }) }
     for _, slot in usage.slots do
       table.insert(titles, ui.row({ width = COLUMN }, { text(slot.title, { fontWeight = "medium" }) }))
     end
