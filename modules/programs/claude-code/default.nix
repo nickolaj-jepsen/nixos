@@ -510,7 +510,9 @@
             "pdf"
             "pptx"
             "xlsx"
-          ];
+          ]
+          # Settings live in this repo, so the agent-setup skill takes these requests.
+          // {update-config = "off";};
         # claude.ai connectors never called from Claude Code; each one lists its
         # tool names, and some their instructions, in every session.
         deniedMcpServers = map (name: {serverName = "claude.ai ${name}";}) [
