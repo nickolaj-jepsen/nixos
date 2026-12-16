@@ -1,6 +1,6 @@
 --!nonstrict
 -- Every account against the three limit lengths: percent left, the even pace (the tick), and
--- when it refills, or runs out once it is over pace. The title says what needs attention.
+-- when it refills. The title says what needs attention, the tooltip when a limit runs out.
 --   noctalia msg panel-toggle fireproof/ai-usage:panel
 
 local usage = require("./usage.luau")
@@ -83,12 +83,6 @@ local function limitCell(p, w, watched, now)
   local trouble = w.pace ~= "under" and not p.error
   local bright = trouble or (watched and not p.error)
   local left = usage.left(w)
-  local when = usage.clock(usage.parseTime(w.resetsAt), now)
-  if trouble then
-    -- One unit: "empty in 4h 12m" is wider than the column. The tooltip has the exact time.
-    local span = usage.countdown((usage.changesAt(w) or now) - now)
-    when = if w.pace == "exhausted" then `back in {span}` else `empty in {span}`
-  end
   local empty = w.pace == "exhausted"
   local neutral = if bright then "on_surface" else "on_surface/0.55"
   local color = if p.error then "on_surface/0.35" else usage.paceColor(w, overColor, neutral)
@@ -102,7 +96,7 @@ local function limitCell(p, w, watched, now)
         color = if bright then "on_surface" else "on_surface_variant",
       }),
       spacer(),
-      text(when, { color = if trouble then "on_surface" else "on_surface_variant" }),
+      text(usage.clock(usage.parseTime(w.resetsAt), now)),
     }),
     meter(if empty then 1 else left / 100, color, tick),
   })
