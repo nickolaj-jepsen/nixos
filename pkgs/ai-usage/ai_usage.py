@@ -397,7 +397,7 @@ def fetch_command_code(p):
         used = grant - remaining
         detail = f"{money(used, 'USD')} of {money(grant, 'USD')} used"
         windows.append(window("month", used / grant * 100, resets, "month", detail, starts))
-        notes = [note(f"{money(remaining, 'USD')} of {money(grant, 'USD')} left")]
+        notes = [note(detail)]
     else:
         # A money-only balance is still useful when the API omits the grant or period.
         absent["30d"] = "unreported"

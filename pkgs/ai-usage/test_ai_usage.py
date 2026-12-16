@@ -109,7 +109,7 @@ class Fetch(unittest.TestCase):
         self.assertEqual(p["absent"], {"5h": "idle"})
         # pi's router reads these names, and takes a missing one as untouched.
         self.assertEqual([w["label"] for w in p["windows"]], ["7d", "month"])
-        self.assertEqual(p["notes"][0]["text"], "$11.01 of $70 left")
+        self.assertEqual(p["notes"][0]["text"], "$58.99 of $70 used")
 
 
 class Collect(unittest.TestCase):
