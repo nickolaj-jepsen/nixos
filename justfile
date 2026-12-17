@@ -233,6 +233,11 @@ update-packages *names:
 fmt:
     {{ nixcmd }} fmt
 
+[doc('Lint and type-check the Python with ruff and ty, in the dev shell')]
+[group('maintenance')]
+lint:
+    {{ nixcmd }} develop --command sh -c 'ruff check . && ty check'
+
 [doc('Check the secrets, then run flake check to validate configuration')]
 [exit-message]
 [group('maintenance')]

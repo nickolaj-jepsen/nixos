@@ -25,7 +25,7 @@ for path in sys.argv[1:]:
     dropped = sorted(t for t in tags if is_ligature(t))
     if "calt" not in dropped:
         sys.exit(f"{path}: no calt feature; check what carries the ligatures now")
-    gsub.subset_feature_tags(tags.difference(dropped))
-    gsub.prune_lookups()
+    gsub.subset_feature_tags(tags.difference(dropped))  # ty: ignore[missing-attribute]
+    gsub.prune_lookups()  # ty: ignore[missing-attribute]
     font.save(path)
     print(f"{path}: dropped {' '.join(dropped)}")

@@ -19,11 +19,15 @@ import argparse
 import os
 import sys
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .commands import close_entry, drop_entry, finished, format_age, prune, undeletable
 from .git import ProbeError, info, is_within, probe
 from .repo import Located, Repo, RepoLock, current_repo, discover_common, repos_under_root
 from .worktrees import Entry, Row, dirty, entries, head_of, inspect_row, layers, read_only_git, resolve
+
+if TYPE_CHECKING:
+    from prompt_toolkit.formatted_text import StyleAndTextTuples
 
 UNKNOWN = "?"
 
@@ -293,10 +297,10 @@ class _Checklist:
         ]
         return [("class:dim", _fit("    " + "  ".join(cells), self._width()))]
 
-    def rows(self) -> list[tuple[str, str]]:
+    def rows(self) -> StyleAndTextTuples:
         width = self._width()
         name_w = self._name_w(width)
-        out: list[tuple[str, str]] = []
+        out: StyleAndTextTuples = []
         for i, candidate in enumerate(self.candidates):
             current = i == self.at
             ahead = self.ahead[i]
@@ -338,7 +342,8 @@ class _Checklist:
                 )
             except ProbeError:
                 out = ""
-            self._commits[i] = [tuple(line.split("\x1f", 2)) for line in out.splitlines()]  # type: ignore[misc]
+            fields = (line.split("\x1f", 2) for line in out.splitlines())
+            self._commits[i] = [(sha, subject, age) for sha, subject, age in fields]
         return self._commits[i]
 
     def detail(self) -> list[tuple[str, str]]:

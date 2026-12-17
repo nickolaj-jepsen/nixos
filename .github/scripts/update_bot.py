@@ -545,10 +545,9 @@ def parse_job_log(job: str, attrs: list[str], lines: list[str]) -> list[Failure]
             )
             continue
         m = CANNOT_BUILD.search(line)
-        root = m and any("builder failed" in nxt for nxt in lines[i + 1 : i + 3])
-        if not root and (m := HASH_MISMATCH.search(line) or LEGACY_BUILDER.search(line)):
-            root = True
-        if root and m[1] not in failures:
+        if not (m and any("builder failed" in nxt for nxt in lines[i + 1 : i + 3])):
+            m = HASH_MISMATCH.search(line) or LEGACY_BUILDER.search(line)
+        if m and m[1] not in failures:
             block = [line]
             for nxt in lines[i + 1 : i + 60]:
                 if CANNOT_BUILD.search(nxt):
@@ -606,9 +605,10 @@ def attribute(failures: list[Failure], units: list[str], base_ref: str) -> None:
             for f in failures:
                 for a in f.attrs:
                     if f.drv:
-                        in_cand = cand[a][0] is not None and f.drv in cand[a][0]
-                        if in_cand and variant[a] is not None and f.drv not in variant[a]:
-                            names = {drv_name(p) for p in variant[a] if p.endswith(".drv")}
+                        built, reverted = cand[a][0], variant[a]
+                        in_cand = built is not None and f.drv in built
+                        if in_cand and reverted is not None and f.drv not in reverted:
+                            names = {drv_name(p) for p in reverted if p.endswith(".drv")}
                             (f.weak if f.name in names else f.units).add(unit)
                     elif cand[a][0] is None and variant[a] is not None:
                         f.units.add(unit)

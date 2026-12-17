@@ -1,0 +1,20 @@
+# `just lint` and the python-types flake check run ty over every Python file, against the
+# interpreter devshell.nix builds with the third-party packages the scripts import.
+[environment]
+python-version = "3.11"
+# Tests import their package's module by name, from the package's own folder.
+root = [
+  ".",
+  ".github/scripts",
+  "modules/base/secrets/_cli",
+  "pkgs/ai-usage",
+  "pkgs/media-integrity",
+  "pkgs/wt",
+]
+
+[analysis]
+# kitty-search.py runs inside kitty, which ships these.
+allowed-unresolved-imports = ["kitty.**", "kittens.**"]
+
+[terminal]
+error-on-warning = true

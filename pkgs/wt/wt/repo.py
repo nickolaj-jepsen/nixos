@@ -7,7 +7,7 @@ import fcntl
 import hashlib
 import os
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -264,7 +264,7 @@ class RepoLock:
         self._drop()
 
     @contextlib.contextmanager
-    def released(self) -> Iterator[None]:
+    def released(self) -> Generator[None]:
         """Let other wt commands in for the duration; whatever was read before may be stale afterwards.
 
         An error inside ends the command, so the lock is not taken back for it.

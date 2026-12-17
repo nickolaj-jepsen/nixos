@@ -11,7 +11,7 @@ import os
 import shutil
 import subprocess
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypeVar
@@ -82,7 +82,7 @@ def dir_name(branch: str) -> str:
 
 
 @contextlib.contextmanager
-def read_only_git() -> Iterator[None]:
+def read_only_git() -> Generator[None]:
     """Make every git call forgo optional locks, so an inspection cannot change what it reads.
 
     With optional locks, `git status` refreshes the stat information in the index it reads, which

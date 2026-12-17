@@ -267,7 +267,9 @@ def fetch_opencode_go(p):
         if not w or w.get("percent") is None or not w.get("resetsAt"):
             absent[slot] = "unreported"
         elif (
-            key == "rolling" and not w["percent"] and parse_time(w["resetsAt"]) - now() > length - timedelta(minutes=1)
+            key == "rolling"
+            and not w["percent"]
+            and parse_time(w["resetsAt"]) - now() > timedelta(hours=5) - timedelta(minutes=1)
         ):
             # Untouched, its reset is always five hours from the request: no window is open.
             absent[slot] = "idle"
@@ -727,7 +729,7 @@ def fetch_mistral(p):
         if not known or used is None:
             continue
         label, length = known
-        slot = "30d" if length == "month" else slot_for(length.total_seconds())
+        slot = "30d" if isinstance(length, str) else slot_for(length.total_seconds())
         if not entry.get("resets_at"):
             # A per-user window opens with that user's next request.
             absent[slot] = "idle"

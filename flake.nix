@@ -7,6 +7,7 @@
         inputs.flake-parts.flakeModules.modules
         ./formatter.nix
         ./devshell.nix
+        ./python.nix
         ./home-check.nix
         ./lib/flake-module.nix
         ./hosts

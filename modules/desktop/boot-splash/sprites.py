@@ -51,7 +51,10 @@ def mix(a, b, t):
 
 def load_bdf(path):
     """{codepoint: 16 rows of 8-bit ints} for a cell-sized BDF font."""
-    glyphs, ascent, code, bbx, rows = {}, None, None, None, None
+    glyphs: dict[int, list[int]] = {}
+    ascent = code = 0
+    bbx = [0, 0, 0, 0]
+    rows: list[int] | None = None
     for line in Path(path).read_text().splitlines():
         word, _, rest = line.partition(" ")
         if word == "FONT_ASCENT":
@@ -62,7 +65,7 @@ def load_bdf(path):
             bbx = list(map(int, rest.split()))
         elif word == "BITMAP":
             rows = []
-        elif word == "ENDCHAR":
+        elif word == "ENDCHAR" and rows is not None:
             _, h, xo, yo = bbx
             cell = [0] * FH
             top = ascent - (yo + h)
@@ -85,6 +88,7 @@ class Painter:
         if key not in self.cache:
             img = Image.new("RGBA", (FW, FH), rgb + (0,))
             px = img.load()
+            assert px is not None  # only None for an image with no pixel data
             for j, v in enumerate(self.font.get(code, [0] * FH)):
                 for i in range(FW):
                     if (v >> (FW - 1 - i)) & 1:
