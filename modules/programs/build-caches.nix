@@ -7,6 +7,7 @@
     ...
   }: let
     cache = config.xdg.cacheHome;
+    inherit (config.fireproof.dev.rust) kache;
     vars = {
       GRADLE_USER_HOME = "${cache}/gradle";
       npm_config_cache = "${cache}/npm";
@@ -18,10 +19,26 @@
       systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux vars;
 
       # Intermediate artifacts (deps/, incremental/); final binaries stay in target/.
-      home.file.".cargo/config.toml".text = ''
-        [build]
-        build-dir = "${cache}/cargo-build/{workspace-path-hash}"
-      '';
+      home.file.".cargo/config.toml".text =
+        ''
+          [build]
+          build-dir = "${cache}/cargo-build/{workspace-path-hash}"
+        ''
+        + lib.optionalString kache.enable ''
+          rustc-wrapper = "${lib.getExe pkgs.kache}"
+
+          # Otherwise a repository's .kache.toml replaces the user config, and can name a remote that gets build output.
+          [env]
+          KACHE_CONFIG = "${config.xdg.configHome}/kache/config.toml"
+        '';
+
+      home.packages = lib.mkIf kache.enable [pkgs.kache];
+      xdg.configFile."kache/config.toml" = lib.mkIf kache.enable {
+        text = ''
+          [cache]
+          local_only = true
+        '';
+      };
 
       # Overrides every project's jvmargs. Setting jvmargs at all drops Gradle's default metaspace cap,
       # and an idle Gradle + Kotlin daemon pair holds ~7 GiB for the default 3 h.
