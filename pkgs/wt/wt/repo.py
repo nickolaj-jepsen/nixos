@@ -10,6 +10,7 @@ import time
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self, TextIO
 
 from .git import ProbeError, die, normpath, probe, run
 
@@ -252,15 +253,15 @@ def repos_under_root() -> list[Located]:
 
 
 class RepoLock:
-    def __init__(self, repo: Repo):
+    def __init__(self, repo: Repo) -> None:
         self.repo = repo
-        self.handle = None
+        self.handle: TextIO | None = None
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         self._take(LOCK_WAIT_SECONDS)
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> None:
         self._drop()
 
     @contextlib.contextmanager

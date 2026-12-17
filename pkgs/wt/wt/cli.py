@@ -12,7 +12,9 @@ from .land import cmd_land
 from .promote import cmd_promote
 
 
-def _verb(sub: argparse._SubParsersAction, name: str, help: str, description: str, epilog: str | None = None):
+def _verb(
+    sub: argparse._SubParsersAction, name: str, help: str, description: str, epilog: str | None = None
+) -> argparse.ArgumentParser:
     return sub.add_parser(
         name, help=help, description=description, epilog=epilog, formatter_class=argparse.RawDescriptionHelpFormatter
     )

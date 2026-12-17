@@ -8,14 +8,15 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 
-def metric(name, app, value):
+def metric(name: str, app: str, value: float) -> None:
     print(f'homelab_arr_{name}{{app="{app}"}} {value}')
 
 
-def request(port, method, path, **kwargs):
+def request(port: int, method: str, path: str, **kwargs: Any) -> Any:
     conn = HTTPConnection("127.0.0.1", port, timeout=10)
     try:
         conn.request(method, path, **kwargs)
@@ -27,7 +28,7 @@ def request(port, method, path, **kwargs):
         conn.close()
 
 
-def sabnzbd(port, config):
+def sabnzbd(port: int, config: Path) -> None:
     # ConfigObj allows nested sections, so this isn't a configparser INI.
     key = next(
         (
@@ -40,7 +41,7 @@ def sabnzbd(port, config):
     if not key:
         raise ValueError("Missing SABnzbd key")
 
-    def get(mode):
+    def get(mode: str) -> Any:
         # POST keeps the key out of URLs and access logs.
         return request(
             port,
@@ -65,7 +66,11 @@ def sabnzbd(port, config):
     metric("failed_in_history", "sabnzbd", int(get("history")["noofslots"]))
 
 
-def collect(app, port, previous, current, now):
+# Queue state between runs: an indexer's first-down time, or an item's [bytes left, unchanged since].
+type State = dict[str, Any]
+
+
+def collect(app: str, port: int, previous: State, current: State, now: int) -> None:
     config = Path(os.environ["CREDENTIALS_DIRECTORY"]) / app
     if app == "sabnzbd":
         return sabnzbd(port, config)
@@ -74,7 +79,7 @@ def collect(app, port, previous, current, now):
         raise ValueError("Missing API key")
     version = "v3" if app in ("sonarr", "radarr") else "v1"
 
-    def get(path):
+    def get(path: str) -> Any:
         return request(port, "GET", f"/api/{version}/{path}", headers={"X-Api-Key": key})
 
     if app == "prowlarr":
@@ -126,7 +131,7 @@ def collect(app, port, previous, current, now):
             wanted = get(f"wanted/{kind}?page=1&pageSize=1&monitored=true")
             metric(kind, app, int(wanted["totalRecords"]))
     if app == "radarr":
-        counts = {720: 0, 1080: 0, 2160: 0, "other": 0}
+        counts: dict[int | str, int] = {720: 0, 1080: 0, 2160: 0, "other": 0}
         for movie in get("movie"):
             if file := movie.get("movieFile"):
                 resolution = file["quality"]["quality"]["resolution"]
@@ -135,12 +140,12 @@ def collect(app, port, previous, current, now):
             print(f'homelab_arr_movies{{resolution="{label}"}} {count}')
 
 
-def main():
+def main() -> None:
     config = json.loads(Path(sys.argv[1]).read_text())
     now = int(time.time())
     state = Path(os.environ["STATE_DIRECTORY"]) / "queue.json"
     previous = json.loads(state.read_text()) if state.exists() else {}
-    current = {}
+    current: State = {}
     for app, port in config["ports"].items():
         try:
             collect(app, port, previous, current, now)

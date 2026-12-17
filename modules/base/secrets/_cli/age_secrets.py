@@ -31,14 +31,16 @@ import string
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from typing import Literal, TypedDict, cast
 
 # age refuses to mix these with classic recipients, so one classic key anywhere
 # would force every file back to classic encryption.
 POST_QUANTUM = ("age1pq1", "age1tagpq1")
 
 # What a `generate` template may hold; each occurrence gets its own value.
-GENERATORS = {
+GENERATORS: dict[str, Callable[[], str]] = {
     "{password}": lambda: "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(48)),
     # For keys that must be exactly 32 bytes, such as oauth2-proxy's cookie secret.
     "{key32}": lambda: "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32)),
@@ -63,21 +65,79 @@ class Fail(Exception):
     """Something the user can act on; printed without a traceback."""
 
 
-def note(message):
+class Secret(TypedDict):
+    """One secret as the plan states it: `entry` in ../default.nix."""
+
+    name: str
+    description: str
+    file: str
+    generate: str | None
+    issuer: str | None
+    roll: str | None
+    flags: list[str]
+
+
+class Reader(TypedDict):
+    """One half of a host: the identity it decrypts with and the secrets it declares."""
+
+    identity: str
+    recipient: str
+    secrets: list[Secret]
+
+
+class Host(TypedDict):
+    username: str
+    readers: dict[str, Reader]
+
+
+class Plan(TypedDict):
+    """`.#secretsPlan`: every path in it is relative to the repository root."""
+
+    manifest: str
+    masters: str
+    ignore: list[str]
+    aliases: dict[str, str]
+    tools: list[Secret]
+    hosts: dict[str, Host]
+
+
+class Declared(TypedDict):
+    """A declared file: what its declarations say of it, and every reader that declares it."""
+
+    name: str
+    description: str
+    generate: str | None
+    issuer: str | None
+    roll: str | None
+    flags: list[str]
+    readers: set[str]
+
+
+class Recorded(TypedDict):
+    """A manifest entry: who a file is encrypted to now, by the fingerprints of their recipients."""
+
+    name: str
+    readers: dict[str, str]
+
+
+type State = Literal["missing", "undeclared", "ok", "stale"]
+
+
+def note(message: str) -> None:
     print(message, file=sys.stderr)
 
 
-def fingerprint(recipient):
+def fingerprint(recipient: str) -> str:
     # Same as `fingerprint` in ../_lib.nix.
     return hashlib.sha256(recipient.encode()).hexdigest()[:16]
 
 
-def fingerprints(recipients):
+def fingerprints(recipients: Mapping[str, str]) -> dict[str, str]:
     """Who a file is encrypted to, as the manifest records it: {reader: fingerprint}."""
     return {reader: fingerprint(recipient) for reader, recipient in recipients.items()}
 
 
-def read_recipient(path):
+def read_recipient(path: Path) -> str:
     """The recipient in a .pub file; `age-plugin-yubikey --list` puts comments around it."""
     for line in map(str.strip, path.read_text().splitlines()):
         if line and not line.startswith("#"):
@@ -85,17 +145,17 @@ def read_recipient(path):
     raise Fail(f"{path} holds no recipient")
 
 
-def render(template):
+def render(template: str) -> bytes:
     placeholders = "|".join(map(re.escape, GENERATORS))
     return re.sub(placeholders, lambda match: GENERATORS[match[0]](), template).encode()
 
 
-def hosts_of(readers):
+def hosts_of(readers: Iterable[str]) -> str:
     hosts = sorted({reader.split("/")[0] for reader in readers} - {"master"})
     return ", ".join(hosts) if hosts else "the masters only"
 
 
-def find_root():
+def find_root() -> Path:
     """The repository: the nearest directory, from here upwards, that holds flake.nix."""
     for directory in (Path.cwd(), *Path.cwd().parents):
         if (directory / "flake.nix").exists():
@@ -106,11 +166,11 @@ def find_root():
 class Repo:
     """The repository's secrets. A file is named by its path relative to the root throughout."""
 
-    def __init__(self, root):
+    def __init__(self, root: str | Path) -> None:
         self.root = Path(root).resolve()
 
     @functools.cached_property
-    def plan(self):
+    def plan(self) -> Plan:
         """What the flake says, as ../default.nix lays it out."""
         result = subprocess.run(
             [
@@ -129,13 +189,13 @@ class Repo:
         return json.loads(result.stdout)
 
     @functools.cached_property
-    def manifest(self):
+    def manifest(self) -> dict[str, Recorded]:
         """{sha256 of a file: {"name": ..., "readers": {reader: fingerprint}}}: who it is encrypted to now."""
         path = self.root / self.plan["manifest"]
         return json.loads(path.read_text()) if path.exists() else {}
 
     @functools.cached_property
-    def readers(self):
+    def readers(self) -> dict[str, Reader]:
         """{"<host>/<half>": {"identity": path on the host, "recipient": its .pub here, "secrets": [...]}}"""
         return {
             f"{host}/{half}": reader
@@ -144,25 +204,27 @@ class Repo:
         }
 
     @functools.cached_property
-    def declared(self):
+    def declared(self) -> dict[str, Declared]:
         """{file: {"name": ..., "readers": {"<host>/<half>", ...}, "generate": template or None, "description": ..., ...}}
 
         Every declared file, with what its declarations say of it: they must all say the same.
         """
-        found = {}
+        found: dict[str, Declared] = {}
         declarations = [("a script", secret) for secret in self.plan["tools"]]
         declarations += [(reader, secret) for reader, facts in self.readers.items() for secret in facts["secrets"]]
         for reader, secret in declarations:
             facts = {key: value for key, value in secret.items() if key != "file"}
-            entry = found.setdefault(secret["file"], {**facts, "readers": set()})
+            # A Secret without its file, which differs per reader, is a Declared without its readers.
+            entry = found.setdefault(secret["file"], cast(Declared, {**facts, "readers": set()}))
+            stated: dict[str, object] = dict(entry)  # read by any key, which a TypedDict refuses
             for key, value in facts.items():
-                if entry[key] != value:
+                if stated[key] != value:
                     raise Fail(
-                        f"{secret['file']} is declared twice with a different `{key}`: {entry[key]!r} and {value!r}"
+                        f"{secret['file']} is declared twice with a different `{key}`: {stated[key]!r} and {value!r}"
                     )
             if "/" in reader:
                 entry["readers"].add(reader)
-        files = {}
+        files: dict[str, str] = {}
         for file, entry in found.items():
             if Path(file).name != f"{entry['name']}.age":
                 raise Fail(
@@ -176,11 +238,11 @@ class Repo:
         return found
 
     @functools.cached_property
-    def names(self):
+    def names(self) -> dict[str, str]:
         """{name: file} for every declared secret."""
         return {entry["name"]: file for file, entry in self.declared.items()}
 
-    def resolve(self, arg):
+    def resolve(self, arg: str) -> str:
         """The file a command line means: a declared name, or a path to an .age file."""
         if arg in self.names:
             return self.names[arg]
@@ -193,11 +255,11 @@ class Repo:
             return str(path.relative_to(self.root))
         raise Fail(f"no secret is declared as {arg}, and it is not a path to an .age file here: see `just secret list`")
 
-    def label(self, file):
+    def label(self, file: str) -> str:
         """What to call a file: its name, or its path while nothing declares it."""
         return self.declared[file]["name"] if file in self.declared else file
 
-    def on_disk(self):
+    def on_disk(self) -> set[str]:
         """Every .age file git tracks or would track, but the fixtures."""
         listed = subprocess.run(
             ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.age"],
@@ -211,16 +273,16 @@ class Repo:
             file for file in files if not any(Path(file).is_relative_to(ignored) for ignored in self.plan["ignore"])
         }
 
-    def files(self):
+    def files(self) -> list[str]:
         """Every file to look after: the declared ones, and whatever else is on disk."""
         return sorted(self.on_disk() | set(self.declared), key=self.label)
 
-    def unenrolled(self):
+    def unenrolled(self) -> list[str]:
         """Readers that declare something but have no key yet; they are left out until `enrol`."""
         readers = {reader for entry in self.declared.values() for reader in entry["readers"]}
         return sorted(reader for reader in readers if not (self.root / self.readers[reader]["recipient"]).exists())
 
-    def recipients(self, file):
+    def recipients(self, file: str) -> dict[str, str]:
         """{reader: recipient} the file should be encrypted to: every master, and each enrolled host that declares it."""
         masters = self.root / self.plan["masters"]
         found = {f"master/{p.stem}": read_recipient(p) for p in sorted(masters.glob("*.pub"))}
@@ -235,10 +297,10 @@ class Repo:
                 found[reader] = read_recipient(pub)
         return found
 
-    def digest(self, file):
+    def digest(self, file: str) -> str:
         return hashlib.sha256((self.root / file).read_bytes()).hexdigest()
 
-    def state(self, file):
+    def state(self, file: str) -> State:
         if not (self.root / file).exists():
             return "missing"
         if file not in self.declared:
@@ -246,10 +308,10 @@ class Repo:
         recorded = self.manifest.get(self.digest(file), {}).get("readers")
         return "ok" if recorded == fingerprints(self.recipients(file)) else "stale"
 
-    def states(self):
+    def states(self) -> dict[str, State]:
         return {file: self.state(file) for file in self.files()}
 
-    def decrypt(self, file):
+    def decrypt(self, file: str) -> bytes:
         """The plaintext, read with a master: the stubs beside the masters' .pub, or whatever AGE_SECRETS_IDENTITY names."""
         override = os.environ.get("AGE_SECRETS_IDENTITY")
         identities = (
@@ -272,7 +334,7 @@ class Repo:
             raise Fail(f"could not decrypt {self.label(file)}: is a master identity (the YubiKey) present?")
         return result.stdout
 
-    def encrypt(self, file, plaintext):
+    def encrypt(self, file: str, plaintext: bytes) -> None:
         recipients = self.recipients(file)
         classic = [reader for reader, recipient in recipients.items() if not recipient.startswith(POST_QUANTUM)]
         if classic:
@@ -296,7 +358,7 @@ class Repo:
         self.manifest[self.digest(file)] = {"name": self.label(file), "readers": fingerprints(recipients)}
         note(f"{self.label(file)}: encrypted for {hosts_of(recipients)}")
 
-    def save(self):
+    def save(self) -> None:
         """Write the manifest and stage it with the files it lists: the flake cannot see an untracked file."""
         current = {self.digest(file): file for file in self.files() if (self.root / file).exists()}
         # The name is only a label, for a diff a person can read.
@@ -321,7 +383,7 @@ class Repo:
             )
 
 
-def cmd_set(repo, args):
+def cmd_set(repo: Repo, args: argparse.Namespace) -> None:
     file = repo.resolve(args.secret)
     name = repo.label(file)
     if (repo.root / file).exists() and not args.force:
@@ -339,7 +401,7 @@ def cmd_set(repo, args):
     repo.save()
 
 
-def cmd_edit(repo, args):
+def cmd_edit(repo: Repo, args: argparse.Namespace) -> None:
     file = repo.resolve(args.secret)
     before = repo.decrypt(file) if (repo.root / file).exists() else b""
     editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
@@ -358,11 +420,11 @@ def cmd_edit(repo, args):
         repo.save()
 
 
-def cmd_show(repo, args):
+def cmd_show(repo: Repo, args: argparse.Namespace) -> None:
     sys.stdout.buffer.write(repo.decrypt(repo.resolve(args.secret)))
 
 
-def cmd_rotate(repo, args):
+def cmd_rotate(repo: Repo, args: argparse.Namespace) -> None:
     files = [repo.resolve(secret) for secret in args.secrets]
     for file in files:
         if not repo.declared.get(file, {}).get("generate"):
@@ -372,11 +434,13 @@ def cmd_rotate(repo, args):
                 f"pipe that to `just secret set {name} --force`"
             )
     for file in files:
-        repo.encrypt(file, render(repo.declared[file]["generate"]))
+        template = repo.declared[file]["generate"]
+        assert template is not None, "the loop above refused every file without one"
+        repo.encrypt(file, render(template))
     repo.save()
 
 
-def cmd_rekey(repo, _args):
+def cmd_rekey(repo: Repo, _args: argparse.Namespace) -> None:
     states = repo.states()
     try:
         for file, state in states.items():
@@ -391,7 +455,7 @@ def cmd_rekey(repo, _args):
         raise Fail("some declared secrets were never written: see `just secret list`")
 
 
-def cmd_list(repo, _args):
+def cmd_list(repo: Repo, _args: argparse.Namespace) -> None:
     """The catalogue: what each declaration says of its secret, and the state of its file."""
     rows = [("STATE", "NAME", "WHAT", "ISSUER", "ROLL", "HOSTS")]
     for file, state in repo.states().items():
@@ -414,14 +478,14 @@ def cmd_list(repo, _args):
         print(f"\nnot enrolled: {', '.join(unenrolled)}")
 
 
-REMEDIES = {
+REMEDIES: dict[State, str] = {
     "missing": "declared but never written: pipe its value to `just secret set <name>`, or `just secret rotate <name>` where it declares `generate`",
     "stale": "its readers changed: `just secret rekey`",
     "undeclared": "nothing declares it: declare it where it is used, or delete it",
 }
 
 
-def cmd_check(repo, _args):
+def cmd_check(repo: Repo, _args: argparse.Namespace) -> None:
     """Silent unless something is wrong: every file ok, and every declaring host enrolled."""
     problems = [f"{repo.label(file)}: {REMEDIES[state]}" for file, state in repo.states().items() if state != "ok"]
     # A file is ok without its unenrolled readers, but their host cannot build.
@@ -433,7 +497,7 @@ def cmd_check(repo, _args):
         raise Fail("\n  ".join(["these need attention:", *problems]))
 
 
-def cmd_enrol(repo, args):
+def cmd_enrol(repo: Repo, args: argparse.Namespace) -> None:
     hosts = repo.plan["hosts"]
     this = socket.gethostname().split(".")[0]
     name = args.host or repo.plan["aliases"].get(this, this)
@@ -475,7 +539,7 @@ def cmd_enrol(repo, args):
     note("Next: `just secret rekey`, then switch the host.")
 
 
-COMMANDS = {
+COMMANDS: dict[str, Callable[[Repo, argparse.Namespace], None]] = {
     "list": cmd_list,
     "check": cmd_check,
     "show": cmd_show,
@@ -487,7 +551,7 @@ COMMANDS = {
 }
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(prog="age-secrets", description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", help="the repository; the nearest flake.nix from here upwards when omitted")
     commands = parser.add_subparsers(dest="command", required=True)

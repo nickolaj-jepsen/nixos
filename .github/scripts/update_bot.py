@@ -26,6 +26,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from update_packages import UPDATERS
@@ -79,7 +80,7 @@ def gh(*args: str, bot: bool = False, check: bool = True) -> str:
     return run("gh", *args, env={"GH_TOKEN": token}, check=check)
 
 
-def gh_json(*args: str, bot: bool = False):
+def gh_json(*args: str, bot: bool = False) -> Any:
     return json.loads(gh(*args, bot=bot) or "null")
 
 
@@ -91,7 +92,7 @@ def owner() -> str:
     return os.environ["GITHUB_REPOSITORY"].split("/")[0]
 
 
-def set_output(**kv) -> None:
+def set_output(**kv: object) -> None:
     if path := os.environ.get("GITHUB_OUTPUT"):
         with open(path, "a") as f:
             f.writelines(f"{k}={v}\n" for k, v in kv.items())
@@ -412,7 +413,7 @@ def gate_cached_inputs(base_ref: str) -> dict[str, str]:
 # --- nightly -----------------------------------------------------------------
 
 
-def cmd_flake_update(args) -> None:
+def cmd_flake_update(args: argparse.Namespace) -> None:
     """Update all inputs; if that fails, update them one by one. Record the inputs that fail to update
     or that the cache gate holds back as {input: [kind, error]}."""
     failures = {}
@@ -432,7 +433,7 @@ def cmd_flake_update(args) -> None:
     args.json.write_text(json.dumps(failures, indent=2) + "\n")
 
 
-def cmd_nightly(args) -> None:
+def cmd_nightly(args: argparse.Namespace) -> None:
     packages = json.loads(args.packages_json.read_text())
     flake_failures = json.loads(args.flake_json.read_text())
     number, state = load_state()
@@ -616,7 +617,7 @@ def attribute(failures: list[Failure], units: list[str], base_ref: str) -> None:
         f.units = f.units or f.weak
 
 
-def cmd_triage(args) -> None:
+def cmd_triage(args: argparse.Namespace) -> None:
     run_info = gh_json("run", "view", str(args.run_id), "--json", "headSha,attempt,jobs")
     head = run("git", "ls-remote", "origin", f"refs/heads/{BRANCH}").split()[:1]
     if head != [run_info["headSha"]]:
@@ -727,7 +728,7 @@ def cmd_triage(args) -> None:
 # --- landed ------------------------------------------------------------------
 
 
-def cmd_landed(args) -> None:
+def cmd_landed(args: argparse.Namespace) -> None:
     pr = gh_json("pr", "view", str(args.pr), "--json", "body,headRefName")
     number, state = load_state()
     if number is None:
@@ -776,7 +777,7 @@ def bump(unit: str) -> None:
         run("git", "commit", "-q", "-m", f"chore(update): bump {unit}")
 
 
-def cmd_prepare_fix(args) -> None:
+def cmd_prepare_fix(args: argparse.Namespace) -> None:
     bump(args.unit)
     set_output(head=run("git", "rev-parse", "HEAD").strip())
 
@@ -808,7 +809,7 @@ def apply_fix(unit: str, patch: bytes) -> str | None:
     return None
 
 
-def cmd_finish_fix(args) -> None:
+def cmd_finish_fix(args: argparse.Namespace) -> None:
     """Act on the fix agent's verdict (env VERDICT, JSON) and patch (env PATCH, base64 `git diff` against
     its bump). Both come from the agent's job, which the agent could fully control: treat them as data and
     run this from a trusted checkout of the commit the agent started from.
@@ -898,7 +899,7 @@ def cmd_finish_fix(args) -> None:
     gh("issue", "comment", issue, "--body", f"**Fix agent verdict: fix-pr** → {url}\n\n{summary}")
 
 
-def cmd_fix_rules(args) -> None:
+def cmd_fix_rules(args: argparse.Namespace) -> None:
     """Print {"ok", "reasons"} for the commits on HEAD that aren't on origin/main."""
     reasons = []
     commits = run("git", "rev-list", "--reverse", "origin/main..HEAD").split()

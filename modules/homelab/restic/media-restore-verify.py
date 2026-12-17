@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-def load_sql(db):
+def load_sql(db: sqlite3.Connection) -> None:
     # sqlite3 -safe rejects sqlite_sequence in real AUTOINCREMENT dumps. Use
     # the SQL API (no shell commands), forbid ATTACH and stream big dumps.
     db.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
@@ -23,7 +23,7 @@ def load_sql(db):
         raise ValueError("Incomplete SQLite dump")
 
 
-def verify(source, path):
+def verify(source: Path, path: Path) -> None:
     dump = source.suffix == ".sql"
     if not dump:
         with path.open("wb") as handle:

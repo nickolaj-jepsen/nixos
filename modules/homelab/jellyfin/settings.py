@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 
-def replace(path, data):
+def replace(path: Path, data: bytes) -> None:
     if path.exists() and path.read_bytes() == data:
         return
     tmp = path.with_suffix(".tmp")
@@ -15,7 +15,7 @@ def replace(path, data):
     tmp.replace(path)
 
 
-def configure(path, tag, **settings):
+def configure(path: Path, tag: str, **settings: object) -> None:
     root = ET.parse(path).getroot() if path.exists() else ET.Element(tag)
     if root.tag != tag:
         raise ValueError(f"Unexpected root in {path}: {root.tag}")

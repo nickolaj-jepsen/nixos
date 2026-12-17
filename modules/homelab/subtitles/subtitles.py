@@ -11,6 +11,7 @@ import stat
 import sys
 import time
 from collections import Counter
+from collections.abc import Iterable, Iterator
 
 METRIC = "homelab_media_subtitle_videos"
 
@@ -41,7 +42,7 @@ IMAGE_CODECS = frozenset(
 )
 
 
-def is_file(path):
+def is_file(path: str | None) -> bool:
     """Whether an external subtitle sidecar is there and not empty."""
     if not path:
         return False
@@ -52,7 +53,9 @@ def is_file(path):
     return stat.S_ISREG(info.st_mode) and info.st_size > 0
 
 
-def statuses(streams):
+def statuses(
+    streams: Iterable[tuple[str | None, str | None, object, str | None]],
+) -> Iterator[tuple[str, str]]:
     """The subtitle status of each wanted language of one video.
 
     A usable text track wins over a broken download, which wins over a picture
@@ -80,9 +83,9 @@ def statuses(streams):
         )
 
 
-def main():
+def main() -> None:
     db = sys.argv[1]
-    counts = Counter()
+    counts: Counter[tuple[str, str]] = Counter()
 
     # The nightly jellyfin-db-backup copy: immutable means SQLite reads that
     # file alone, so no -wal/-shm appears beside it and nothing is locked.

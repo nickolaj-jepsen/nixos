@@ -8,9 +8,21 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from typing import cast
 
 import pytest
-from age_secrets import Fail, Repo, cmd_check, cmd_list, cmd_rotate, find_root, fingerprint, read_recipient, render
+from age_secrets import (
+    Fail,
+    Plan,
+    Repo,
+    cmd_check,
+    cmd_list,
+    cmd_rotate,
+    find_root,
+    fingerprint,
+    read_recipient,
+    render,
+)
 
 MASTER = "age1pq1master"
 FIXTURES = Path(os.environ.get("AGE_SECRETS_FIXTURES") or Path(__file__).parents[2] / "_test")
@@ -259,7 +271,7 @@ def test_files_are_the_declared_ones_and_those_on_disk(make_repo):
 def test_on_disk_leaves_out_what_the_plan_ignores(tmp_path, monkeypatch):
     """The real listing, which make_repo replaces: git's, minus the fixtures and what is deleted but not staged."""
     repo = Repo(tmp_path)
-    repo.plan = {"ignore": ["fixtures"]}
+    repo.plan = cast(Plan, {"ignore": ["fixtures"]})  # the one key files() reads
     for file in ("app/token.age", "fixtures/sealed.age"):
         (tmp_path / file).parent.mkdir(parents=True)
         (tmp_path / file).touch()

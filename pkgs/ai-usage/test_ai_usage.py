@@ -28,7 +28,7 @@ class Fetch(unittest.TestCase):
                 mock.patch.object(ai_usage, "now", lambda: T),
             ):
                 data = ai_usage.FETCHERS[kind]({"id": kind, "configDir": d, "keyFile": key})
-        entry = {"fetchedAt": T.isoformat(), **data}
+        entry: ai_usage.Entry = {"fetchedAt": T.isoformat(), **data}
         return ai_usage.shape({"id": kind, "name": kind}, entry, T)
 
     def test_claude_says_why_a_column_is_empty(self):

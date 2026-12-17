@@ -20,9 +20,11 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any, Literal, NotRequired, TypedDict
 
 CACHE_TTL = timedelta(minutes=2)
 # Bump when the cached entry shape changes, so an upgrade discards old entries.
@@ -54,54 +56,139 @@ COMMAND_CODE_MONTHLY_GRANTS = {
     "teams-pro": 40,
 }
 
+# A decoded JSON object from a server, a credential file or the cache.
+type Json = dict[str, Any]
+# A provider's entry in config.json, as the home-manager leaf writes it.
+type Provider = dict[str, Any]
+# A timedelta, or "month" for a calendar month.
+type Length = timedelta | Literal["month"]
+type Pace = Literal["under", "over", "exhausted"]
+
+
+class Window(TypedDict):
+    label: str
+    usedPct: float
+    startsAt: str
+    resetsAt: str
+    slot: str | None
+    scope: str | None
+    detail: str | None
+
+
+class PacedWindow(Window):
+    elapsedPct: float
+    projectedPct: int | None
+    runsOutAt: str | None
+    pace: Pace
+
+
+class Note(TypedDict):
+    text: str
+    detail: str
+    warn: bool
+
+
+class Fetched(TypedDict):
+    """What a fetcher returns for one provider."""
+
+    windows: list[Window]
+    absent: NotRequired[dict[str, str]]
+    notes: NotRequired[list[Note]]
+    extraSpent: NotRequired[bool]
+
+
+class Entry(TypedDict, total=False):
+    """A provider's cache entry: the last fetch's result, plus when and how it went."""
+
+    attemptedAt: str
+    fetchedAt: str | None
+    error: str | None
+    retryAt: str
+    version: int
+    windows: list[Window]
+    absent: dict[str, str]
+    notes: list[Note]
+    extraSpent: bool
+
+
+class Shaped(TypedDict):
+    """A provider's entry in the output."""
+
+    id: str
+    name: str
+    short: str
+    icon: str | None
+    badge: str | None
+    fetchedAt: str | None
+    stale: bool
+    error: str | None
+    windows: list[PacedWindow]
+    absent: dict[str, str]
+    notes: list[Note]
+    extraSpent: bool
+
+
+class Result(TypedDict):
+    generatedAt: str
+    providers: list[Shaped]
+
 
 class FetchError(Exception):
     """A provider fetch that failed; `retry_after` is the wait the server asked for."""
 
-    def __init__(self, message, retry_after=None):
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
         super().__init__(message)
         self.retry_after = retry_after
 
 
-def now():
+def now() -> datetime:
     return datetime.now(UTC)
 
 
-def parse_time(value):
+def parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
 
-def month_before(t):
+def month_before(t: datetime) -> datetime:
     year, month = (t.year, t.month - 1) if t.month > 1 else (t.year - 1, 12)
     # Clamp to the shorter month (e.g. 31 Mar -> 28/29 Feb).
     return t.replace(year=year, month=month, day=min(t.day, calendar.monthrange(year, month)[1]))
 
 
-def month_after(t):
+def month_after(t: datetime) -> datetime:
     year, month = (t.year, t.month + 1) if t.month < 12 else (t.year + 1, 1)
     return t.replace(year=year, month=month, day=min(t.day, calendar.monthrange(year, month)[1]))
 
 
-def money(amount, currency):
+def money(amount: float, currency: str) -> str:
     text = f"{amount:.2f}".removesuffix(".00")
     symbol = CURRENCY_SYMBOLS.get(currency)
     return f"{symbol}{text}" if symbol else f"{text} {currency}".rstrip()
 
 
-def keeps(p, key):
+def keeps(p: Provider, key: str) -> bool:
     """A provider's `windows` list, when present, is the allowlist of raw window keys."""
     wanted = p.get("windows")
     return not wanted or key in wanted
 
 
-def slot_for(seconds):
+def slot_for(seconds: float) -> str:
     """The widget column a window of this length goes in: short, weekly or monthly."""
     if seconds <= 86400:
         return "5h"
     return "7d" if seconds < 28 * 86400 else "30d"
 
 
-def window(label, used_pct, resets_at, length, detail=None, starts=None, scope=None, slot="length"):
+def window(
+    label: str,
+    used_pct: float,
+    resets_at: str | datetime,
+    length: Length,
+    detail: str | None = None,
+    starts: datetime | None = None,
+    scope: str | None = None,
+    slot: str | None = "length",
+) -> Window:
     """A quota window; `length` is a timedelta, or "month" for a calendar month.
 
     `scope` names the model a limit is for, None when it covers the whole plan. `slot`
@@ -123,12 +210,12 @@ def window(label, used_pct, resets_at, length, detail=None, starts=None, scope=N
     }
 
 
-def note(text, detail=None, warn=False):
+def note(text: str, detail: str | None = None, warn: bool = False) -> Note:
     """A line about money or a partial failure, short enough to sit under the account's name."""
     return {"text": text, "detail": detail or text, "warn": warn}
 
 
-def retry_after(error):
+def retry_after(error: urllib.error.HTTPError) -> float | None:
     """Seconds from a Retry-After header, which is either a count or an HTTP date."""
     value = error.headers.get("Retry-After") if error.headers else None
     if not value:
@@ -144,7 +231,7 @@ def retry_after(error):
     return max(0.0, (when - now()).total_seconds())
 
 
-def http_json(url, headers, timeout=TIMEOUT):
+def http_json(url: str, headers: dict[str, str], timeout: float = TIMEOUT) -> Json:
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -157,7 +244,7 @@ def http_json(url, headers, timeout=TIMEOUT):
         raise FetchError("response is not JSON") from e
 
 
-def claude_credentials(config_dir):
+def claude_credentials(config_dir: str) -> Json:
     if sys.platform == "darwin":
         default = Path.home() / ".claude"
         service = "Claude Code-credentials"
@@ -179,7 +266,7 @@ def claude_credentials(config_dir):
         raise FetchError("not logged in") from e
 
 
-def claude_model_limits(data):
+def claude_model_limits(data: Json) -> Iterator[tuple[str, float, str]]:
     """Weekly limits on one model: (model, percent, resets_at).
 
     Newer answers carry them only in the `limits` list, which has no documentation;
@@ -194,7 +281,7 @@ def claude_model_limits(data):
             yield model, limit["percent"], resets
 
 
-def fetch_claude(p):
+def fetch_claude(p: Provider) -> Fetched:
     oauth = claude_credentials(p["configDir"]).get("claudeAiOauth") or {}
     token = oauth.get("accessToken")
     if not token:
@@ -210,7 +297,8 @@ def fetch_claude(p):
             "User-Agent": f"claude-code/{p.get('clientVersion', '2.1.0')}",
         },
     )
-    windows, absent = [], {}
+    windows: list[Window] = []
+    absent: dict[str, str] = {}
     for key, label, length in [
         ("five_hour", "5h", timedelta(hours=5)),
         ("seven_day", "7d", timedelta(days=7)),
@@ -228,7 +316,7 @@ def fetch_claude(p):
         # Else null beside a weekly limit: the plan has none, and /usage leaves it out too.
     for model, percent, resets in claude_model_limits(data):
         windows.append(window(f"7d {model}", percent, resets, timedelta(days=7), scope=model))
-    notes = []
+    notes: list[Note] = []
     extra = data.get("extra_usage") or {}
     if extra.get("is_enabled"):
         # Amounts are in minor currency units.
@@ -248,19 +336,21 @@ def fetch_claude(p):
     return {"windows": windows, "absent": absent, "notes": notes, "extraSpent": bool(notes and notes[0]["warn"])}
 
 
-def fetch_opencode_go(p):
+def fetch_opencode_go(p: Provider) -> Fetched:
     token = Path(p["keyFile"]).read_text().strip()
     data = http_json(
         "https://opencode.ai/zen/go/v1/usage",
         {"Authorization": f"Bearer {token}", "User-Agent": "ai-usage"},
     )
     usage = data.get("usage") or {}
-    windows, absent = [], {}
-    for key, label, length, slot in [
+    windows: list[Window] = []
+    absent: dict[str, str] = {}
+    spans: list[tuple[str, str, Length, str]] = [
         ("rolling", "5h", timedelta(hours=5), "5h"),
         ("weekly", "7d", timedelta(days=7), "7d"),
         ("monthly", "month", "month", "30d"),
-    ]:
+    ]
+    for key, label, length, slot in spans:
         if not keeps(p, key):
             continue
         w = usage.get(key)
@@ -278,7 +368,7 @@ def fetch_opencode_go(p):
     return {"windows": windows, "absent": absent}
 
 
-def fetch_anthropic_credits(p):
+def fetch_anthropic_credits(p: Provider) -> Fetched:
     """Live balance of the Console's promotional credit grants (the Max plan's API credit).
 
     Anthropic has no API-key route to the balance, so this reads the Console's own
@@ -328,7 +418,7 @@ def fetch_anthropic_credits(p):
     }
 
 
-def number(value):
+def number(value: object) -> float | None:
     """A quota amount, some of which a server writes as dollars ("$2.10")."""
     try:
         return float(str(value).lstrip("$").strip())
@@ -336,7 +426,7 @@ def number(value):
         return None
 
 
-def command_code_time(value):
+def command_code_time(value: object) -> datetime | None:
     """Command Code writes timestamps as ISO strings, seconds, or milliseconds."""
     numeric = number(value)
     if numeric is not None:
@@ -349,7 +439,7 @@ def command_code_time(value):
         return None
 
 
-def fetch_command_code(p):
+def fetch_command_code(p: Provider) -> Fetched:
     """The plan's rolling limits and monthly grant from the CLI's billing routes.
 
     The credits response is required. The subscription response only adds the
@@ -376,7 +466,8 @@ def fetch_command_code(p):
         raise FetchError("credits response has no monthly balance")
 
     limits = data.get("windowLimits") or credits.get("windowLimits") or {}
-    windows, absent = [], {}
+    windows: list[Window] = []
+    absent: dict[str, str] = {}
     for key, label, length in (
         ("fiveHour", "5h", timedelta(hours=5)),
         ("weekly", "7d", timedelta(days=7)),
@@ -421,7 +512,7 @@ def fetch_command_code(p):
     return {"windows": windows, "absent": absent, "notes": notes}
 
 
-def codex_credentials(p):
+def codex_credentials(p: Provider) -> Json:
     """The ChatGPT OAuth credential pi stored: `openai` (Sign in with ChatGPT) first,
     then the older `openai-codex` provider's.
 
@@ -448,7 +539,7 @@ def codex_credentials(p):
     raise FetchError("no ChatGPT login in pi's auth.json")
 
 
-def codex_account_id(cred):
+def codex_account_id(cred: Json) -> str | None:
     """The ChatGPT account the token belongs to, which scopes the usage answer.
 
     `openai-codex` stores it beside the tokens; `openai` only carries it as a
@@ -464,7 +555,7 @@ def codex_account_id(cred):
     return (claims.get(CODEX_AUTH_CLAIM) or {}).get("chatgpt_account_id")
 
 
-def codex_label(seconds):
+def codex_label(seconds: float) -> str:
     """A window's name from its own length, as Codex names them: the plan, not the
     position, decides which windows exist (a Pro account reports only a weekly one)."""
     if seconds <= 86400:
@@ -472,7 +563,7 @@ def codex_label(seconds):
     return f"{seconds / 86400:g}d" if seconds < 30 * 86400 else "month"
 
 
-def codex_resets(data, headers):
+def codex_resets(data: Json, headers: dict[str, str]) -> list[Note]:
     """A note on banked resets, which the user was given and can spend when they like.
 
     The usage answer has only their number; the list says when they expire.
@@ -493,7 +584,7 @@ def codex_resets(data, headers):
     return [note(text, f"{text}{by} (/usage in Codex)")]
 
 
-def fetch_codex(p):
+def fetch_codex(p: Provider) -> Fetched:
     """The ChatGPT plan's rate-limit windows from the usage endpoint Codex's own
     `/status` reads, gated on a ChatGPT login rather than an API key: the two are
     different quotas. `credits` is left out: it is a paid top-up balance, not part
@@ -511,7 +602,7 @@ def fetch_codex(p):
     data = http_json(CODEX_USAGE_URL, headers)
     limits = data.get("rate_limit") or {}
     t = now()
-    windows = []
+    windows: list[Window] = []
     for key in ("primary_window", "secondary_window"):
         w = limits.get(key)
         if not keeps(p, key) or not isinstance(w, dict):
@@ -533,7 +624,7 @@ def fetch_codex(p):
     return {"windows": windows, "notes": codex_resets(data, headers)}
 
 
-def fetch_copilot(p):
+def fetch_copilot(p: Provider) -> Fetched:
     token = subprocess.run(
         [p.get("gh", "gh"), "auth", "token"], capture_output=True, text=True, check=False
     ).stdout.strip()
@@ -551,7 +642,8 @@ def fetch_copilot(p):
     )
     premium = (data.get("quota_snapshots") or {}).get("premium_interactions") or {}
     reset = data.get("quota_reset_date_utc") or data.get("quota_reset_date")
-    windows, notes = [], []
+    windows: list[Window] = []
+    notes: list[Note] = []
     if premium and not premium.get("unlimited") and reset:
         used = 100 - float(premium.get("percent_remaining", 100))
         total = premium.get("entitlement", 0)
@@ -563,7 +655,7 @@ def fetch_copilot(p):
     return {"windows": windows, "notes": notes}
 
 
-def kimi_reset(data, t):
+def kimi_reset(data: Json, t: datetime) -> datetime | None:
     """A pool's turnover: an absolute timestamp, or a number of seconds from now.
 
     A value that is neither leaves the pool unreadable, so the caller skips that
@@ -584,7 +676,7 @@ def kimi_reset(data, t):
     return None
 
 
-def kimi_pool(pool, t):
+def kimi_pool(pool: object, t: datetime) -> tuple[float, datetime] | None:
     """(used_pct, resets_at) from a `usages` entry, whose `used_ratio` is 0-1."""
     if not isinstance(pool, dict):
         return None
@@ -596,7 +688,11 @@ def kimi_pool(pool, t):
     return (ratio if ratio <= 1 else ratio / 100) * 100, resets
 
 
-def kimi_window(entry, detail, t):
+# (seconds, label, used_pct, resets_at, length, text): see kimi_window.
+type KimiRow = tuple[float, str, float, datetime, Length, str]
+
+
+def kimi_window(entry: Json, detail: Json, t: datetime) -> KimiRow | None:
     """A `limits` entry as (seconds, label, used_pct, resets_at, length, text).
 
     `seconds` orders windows from shortest to longest and `text` is the "used of
@@ -604,7 +700,9 @@ def kimi_window(entry, detail, t):
     (`{"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"}`), so a plan that adds or
     drops one needs no change here.
     """
-    span = entry.get("window") if isinstance(entry.get("window"), dict) else {}
+    span = entry.get("window")
+    if not isinstance(span, dict):
+        span = {}
     duration = number(span.get("duration"))
     unit = str(span.get("timeUnit") or span.get("unit") or "").upper()
     if duration:
@@ -636,12 +734,14 @@ def kimi_window(entry, detail, t):
     return seconds, label, used / limit * 100, resets, length, text
 
 
-def kimi_limits(entries, t):
-    rows = []
+def kimi_limits(entries: list[Json] | None, t: datetime) -> list[Window]:
+    rows: list[KimiRow] = []
     for entry in entries or []:
         if not isinstance(entry, dict):
             continue
-        detail = entry.get("detail") if isinstance(entry.get("detail"), dict) else entry
+        detail = entry.get("detail")
+        if not isinstance(detail, dict):
+            detail = entry
         row = kimi_window(entry, detail, t)
         if row:
             rows.append(row)
@@ -649,7 +749,7 @@ def kimi_limits(entries, t):
     return [window(label, used, resets, length, text) for _, label, used, resets, length, text in rows]
 
 
-def fetch_kimi_coding(p):
+def fetch_kimi_coding(p: Provider) -> Fetched:
     """The Kimi Code plan's quota on /coding/v1/usages: the rolling five-hour
     rate window and the monthly pool every membership feature shares.
 
@@ -663,8 +763,11 @@ def fetch_kimi_coding(p):
         {"Authorization": f"Bearer {key}", "User-Agent": "ai-usage"},
     )
     t = now()
-    pools = data.get("usages") if isinstance(data.get("usages"), dict) else {}
-    windows, absent = [], {}
+    pools = data.get("usages")
+    if not isinstance(pools, dict):
+        pools = {}
+    windows: list[Window] = []
+    absent: dict[str, str] = {}
     for name, label, length, slot in (
         ("limit_5h", "5h", timedelta(hours=5), "5h"),
         ("limit_month_total", "month", "month", "30d"),
@@ -686,7 +789,7 @@ def fetch_kimi_coding(p):
     return {"windows": windows, "absent": absent}
 
 
-MISTRAL_WINDOWS = {
+MISTRAL_WINDOWS: dict[str, tuple[str, Length]] = {
     "5h": ("5h", timedelta(hours=5)),
     "week": ("7d", timedelta(days=7)),
     "month": ("month", "month"),
@@ -694,14 +797,14 @@ MISTRAL_WINDOWS = {
 }
 
 
-def mistral_detail(entry, currency):
+def mistral_detail(entry: Json, currency: str) -> str | None:
     used, amount = number(entry.get("used")), number(entry.get("amount"))
     if used is None or not amount:
         return None
     return f"{money(used, currency)} of {money(amount, currency)} used"
 
 
-def fetch_mistral(p):
+def fetch_mistral(p: Provider) -> Fetched:
     """The plan's API allowance, which pi spends, from the beta billing route.
 
     The budget's own `windows` carry the 5h, weekly and monthly limits; the budget's
@@ -722,7 +825,8 @@ def fetch_mistral(p):
     if not isinstance(api, dict):
         raise FetchError("budget response has no api_budget")
     currency = api.get("currency") or ""
-    windows, absent = [], {}
+    windows: list[Window] = []
+    absent: dict[str, str] = {}
     for entry in api.get("windows") or []:
         known = MISTRAL_WINDOWS.get(entry.get("name"))
         used = number(entry.get("usage_percentage"))
@@ -743,7 +847,7 @@ def fetch_mistral(p):
     if not windows:
         raise FetchError("no budget windows in the answer")
 
-    notes = []
+    notes: list[Note] = []
     vibe = data.get("vibe_budget")
     vibe_used = number((vibe or {}).get("usage_percentage"))
     if vibe_used is not None:
@@ -751,7 +855,7 @@ def fetch_mistral(p):
     return {"windows": windows, "absent": absent, "notes": notes}
 
 
-FETCHERS = {
+FETCHERS: dict[str, Callable[[Provider], Fetched]] = {
     "mistral": fetch_mistral,
     "claude": fetch_claude,
     "anthropic-credits": fetch_anthropic_credits,
@@ -763,12 +867,12 @@ FETCHERS = {
 }
 
 
-def cache_dir():
+def cache_dir() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
     return Path(base) / "ai-usage"
 
 
-def read_cache(pid):
+def read_cache(pid: str) -> Entry | None:
     try:
         entry = json.loads((cache_dir() / f"{pid}.json").read_text())
     except FileNotFoundError, json.JSONDecodeError:
@@ -776,7 +880,7 @@ def read_cache(pid):
     return entry if entry.get("version") == CACHE_VERSION else None
 
 
-def write_cache(pid, entry):
+def write_cache(pid: str, entry: Entry) -> None:
     d = cache_dir()
     d.mkdir(parents=True, exist_ok=True)
     tmp = d / f".{pid}.{os.getpid()}.tmp"
@@ -784,7 +888,7 @@ def write_cache(pid, entry):
     tmp.replace(d / f"{pid}.json")
 
 
-def resolve(p, refresh):
+def resolve(p: Provider, refresh: bool) -> Entry:
     """Cached or freshly fetched data for provider `p`, never raising.
 
     The TTL runs from the last attempt, so a failing provider isn't retried on
@@ -799,11 +903,18 @@ def resolve(p, refresh):
     if cached and not refresh and t - parse_time(cached["attemptedAt"]) < CACHE_TTL:
         return cached
     try:
-        entry = {"attemptedAt": t.isoformat(), "fetchedAt": t.isoformat(), "error": None, **FETCHERS[p["kind"]](p)}
+        entry: Entry = {
+            "attemptedAt": t.isoformat(),
+            "fetchedAt": t.isoformat(),
+            "error": None,
+            **FETCHERS[p["kind"]](p),
+        }
     except Exception as e:  # noqa: BLE001 One provider's failure must not hide the others.
         msg = str(e) if isinstance(e, FetchError) else f"{type(e).__name__}: {e}"
-        last = cached or {"fetchedAt": None, "windows": []}
-        entry = {k: v for k, v in last.items() if k not in ("retryAt", "version")}
+        last: Entry = cached or {"fetchedAt": None, "windows": []}
+        entry = last.copy()
+        entry.pop("retryAt", None)
+        entry.pop("version", None)
         entry.update({"attemptedAt": t.isoformat(), "error": msg})
         wait = getattr(e, "retry_after", None)
         if wait:
@@ -813,7 +924,7 @@ def resolve(p, refresh):
     return entry
 
 
-def pace(w, t):
+def pace(w: Window, t: datetime) -> PacedWindow:
     """Add the elapsed share, the linear projection to reset, and the pace status.
 
     Over pace means the projection passes 100%; `runsOutAt` is then when the
@@ -842,7 +953,7 @@ def pace(w, t):
     }
 
 
-def shape(p, e, t):
+def shape(p: Provider, e: Entry, t: datetime) -> Shaped:
     """Provider `p`'s output entry from its cache entry `e`.
 
     `absent` says why a column has no window: "none" (the plan has no such limit), "idle"
@@ -868,7 +979,7 @@ def shape(p, e, t):
     }
 
 
-def fold(host, part):
+def fold(host: Shaped, part: Shaped) -> None:
     """Merge a `partOf` provider into its host: one entry, its windows after the host's.
 
     The two are fetched and cached apart, so a part that fails is only a note: the host's
@@ -881,7 +992,7 @@ def fold(host, part):
         host["notes"] += part["notes"]
 
 
-def collect(config, refresh):
+def collect(config: Json, refresh: bool) -> Result:
     providers = config.get("providers", [])
     with ThreadPoolExecutor(max_workers=max(1, len(providers))) as pool:
         entries = list(pool.map(lambda p: resolve(p, refresh), providers))
@@ -894,7 +1005,7 @@ def collect(config, refresh):
     return {"generatedAt": t.isoformat(), "providers": list(out.values())}
 
 
-def human_delta(seconds):
+def human_delta(seconds: float) -> str:
     seconds = max(0, int(seconds))
     d, rem = divmod(seconds, 86400)
     h, rem = divmod(rem, 3600)
@@ -906,13 +1017,13 @@ def human_delta(seconds):
     return f"{m}m"
 
 
-def render(result, color):
-    def c(code, s):
+def render(result: Result, color: bool) -> str:
+    def c(code: str, s: str) -> str:
         return f"\033[{code}m{s}\033[0m" if color else s
 
-    pace_color = {"under": "32", "over": "33", "exhausted": "31"}
+    pace_color: dict[Pace, str] = {"under": "32", "over": "33", "exhausted": "31"}
     t = parse_time(result["generatedAt"])
-    lines = []
+    lines: list[str] = []
     for p in result["providers"]:
         status = ""
         if p["error"]:
@@ -942,7 +1053,7 @@ def render(result, color):
     return "\n".join(lines)
 
 
-def main():
+def main() -> None:
     default_config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-usage" / "config.json"
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", action="store_true", help="print JSON instead of a table")

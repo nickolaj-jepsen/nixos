@@ -1,5 +1,5 @@
 import unittest
-from types import SimpleNamespace
+from argparse import Namespace
 from unittest.mock import patch
 
 import update_bot as bot
@@ -21,7 +21,7 @@ class TriageTest(unittest.TestCase):
             patch.dict(bot.os.environ, GITHUB_REPOSITORY="owner/repo"),
             patch.object(bot, "gh") as gh,
         ):
-            bot.cmd_triage(SimpleNamespace(run_id=123, dry_run=False))
+            bot.cmd_triage(Namespace(run_id=123, dry_run=False))
         return gh
 
     def test_unassigned_runner_retries_only_cancelled_job(self):

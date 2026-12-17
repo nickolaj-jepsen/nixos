@@ -7,6 +7,8 @@ Usage: obsidian-vault-check [--orphans] [vault]. Prints one problem per line as
 import os
 import re
 import sys
+from collections.abc import Iterator
+from typing import Any
 
 import yaml
 
@@ -30,7 +32,7 @@ WIKILINK = re.compile(r"!?\[\[([^\]|#^]*)[^\]]*\]\]")
 MDLINK = re.compile(r"!?\[[^\]]*\]\((?:<([^>]*)>|([^)\s]+))[^)]*\)")
 
 
-def walk(vault):
+def walk(vault: str) -> Iterator[str]:
     for root, dirs, files in os.walk(vault):
         rel = os.path.relpath(root, vault)
         dirs[:] = [d for d in dirs if not d.startswith(".")]
@@ -39,7 +41,7 @@ def walk(vault):
                 yield os.path.normpath(os.path.join(rel, f))
 
 
-def split_frontmatter(text):
+def split_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
     m = re.match(r"---\n(.*?)\n?---\n", text, re.DOTALL)
     if not m:
         return None, text
@@ -47,7 +49,7 @@ def split_frontmatter(text):
     return yaml.load(m.group(1), Loader=yaml.BaseLoader) or {}, text[m.end() :]
 
 
-def check_frontmatter(path, fm, problems):
+def check_frontmatter(path: str, fm: dict[str, Any], problems: list[str]) -> None:
     top = path.split(os.sep)[0]
     for key in ("created", "area"):
         if key not in fm:
@@ -85,7 +87,7 @@ def check_frontmatter(path, fm, problems):
         problems.append(f"{path}: frontmatter keys out of Linter order ({', '.join(fm)})")
 
 
-def main():
+def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     vault = os.path.expanduser(args[0] if args else "~/obsidian/notes")
     files = sorted(walk(vault))

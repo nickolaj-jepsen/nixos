@@ -5,4 +5,12 @@ target-version = "py314"
 line-length = 120
 
 [lint]
-extend-select = ["I"]
+# ANN: every function outside the tests says its types, so ty checks its callers.
+extend-select = ["I", "ANN"]
+# Any is the honest type for JSON payloads, and for kitty's objects, which only exist inside kitty.
+ignore = ["ANN401"]
+
+[lint.per-file-ignores]
+# Tests are checked by running them.
+"**/tests/**" = ["ANN"]
+"**/test_*.py" = ["ANN"]

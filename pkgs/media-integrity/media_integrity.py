@@ -7,7 +7,9 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any, Literal, NotRequired, TypedDict
 
 VIDEO_EXTENSIONS = {
     ".mkv",
@@ -44,19 +46,93 @@ REASONS = (
 # Bounded so a broken library cannot grow the private report without end.
 MAX_DETAILS_PER_REASON = 200
 
+# A file on disk: [size, mtime].
+type Signature = list[int]
+# A probed file in the state, as JSON keeps it: [size, mtime, verdict, duration].
+type CachedVerdict = list[Any]
+type Log = Callable[[str], None]
 
-def escape_label(value):
+
+class Limits(TypedDict):
+    run_seconds: float
+    probe_files: int
+    probe_seconds: float
+    deep_files: int
+    deep_seconds: float
+    deep_timeout: float
+    max_files: int
+
+
+class Config(TypedDict):
+    """The JSON file modules/homelab/media-integrity writes."""
+
+    metrics: str
+    directories: list[str]
+    arr: dict[str, str]
+    jellyfin: NotRequired[str]
+    state: str
+    report: str
+    ffprobe: str
+    ffmpeg: str
+    limits: Limits
+
+
+class State(TypedDict):
+    files: dict[str, CachedVerdict]
+    deep: dict[str, int]
+    probed_total: int
+    deep_total: int
+    deep_cursor: int
+
+
+type StateKey = Literal["files", "deep", "probed_total", "deep_total", "deep_cursor"]
+STATE_KEYS: tuple[StateKey, ...] = ("files", "deep", "probed_total", "deep_total", "deep_cursor")
+
+
+class Observations(TypedDict):
+    truncated: int
+    unchecked: int
+    library: dict[str, int]
+    arr: dict[str, int]
+    probe_errors: int
+    deep_errors: int
+    jellyfin: NotRequired[int]
+
+
+class Outcome(TypedDict):
+    failed: list[str]
+    observations: Observations
+
+
+class ArrLibrary(TypedDict):
+    files: dict[str, str]
+    roots: list[str]
+
+
+class Detail(TypedDict):
+    path: str
+    detail: str
+
+
+class Payload(TypedDict):
+    generated: int
+    issues: dict[str, int]
+    truncated: dict[str, int]
+    details: dict[str, list[Detail]]
+
+
+def escape_label(value: object) -> str:
     return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
-def sample(name, value, labels=None):
+def sample(name: str, value: float, labels: dict[str, str] | None = None) -> str:
     if not labels:
         return f"{name} {value}"
     inner = ",".join(f'{key}="{escape_label(val)}"' for key, val in labels.items())
     return f"{name}{{{inner}}} {value}"
 
 
-def write_atomic(path, text, mode):
+def write_atomic(path: str | Path, text: str, mode: int) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.tmp")
@@ -65,10 +141,10 @@ def write_atomic(path, text, mode):
     tmp.replace(path)
 
 
-def scan_library(directories, max_files):
+def scan_library(directories: Iterable[str], max_files: int) -> tuple[dict[str, Signature], dict[str, int], bool]:
     """Every video file on disk, keyed by path (size and mtime), plus a per-directory count."""
-    files = {}
-    counts = {}
+    files: dict[str, Signature] = {}
+    counts: dict[str, int] = {}
     truncated = False
     for directory in directories:
         root = Path(directory)
@@ -102,7 +178,7 @@ def scan_library(directories, max_files):
     return files, counts, truncated
 
 
-def run_tool(argv, timeout):
+def run_tool(argv: list[str], timeout: float) -> tuple[subprocess.CompletedProcess[str] | None, str]:
     try:
         # stdin closed: ffmpeg and ffprobe otherwise sit waiting on a terminal's input.
         done = subprocess.run(
@@ -121,12 +197,12 @@ def run_tool(argv, timeout):
     return done, ""
 
 
-def first_line(text):
+def first_line(text: str | None) -> str:
     lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
     return lines[0][:200] if lines else "no message"
 
 
-def probe(ffprobe, path, timeout):
+def probe(ffprobe: str, path: str, timeout: float) -> tuple[str, str, float]:
     """Header-only pass: is the container readable, and does it carry picture and sound?"""
     done, error = run_tool(
         [
@@ -165,7 +241,7 @@ def probe(ffprobe, path, timeout):
     return ("ok", "", duration)
 
 
-def deep_check(ffmpeg, path, offset, seconds, timeout):
+def deep_check(ffmpeg: str, path: str, offset: float, seconds: float, timeout: float) -> tuple[str, str]:
     """Decode a slice from the middle: a header can be intact over dead bytes."""
     done, error = run_tool(
         [
@@ -195,11 +271,11 @@ def deep_check(ffmpeg, path, offset, seconds, timeout):
     return ("ok", "")
 
 
-def open_readonly(path):
+def open_readonly(path: str) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
 
 
-def arr_library(path, app, on_disk):
+def arr_library(path: str, app: str, on_disk: dict[str, Signature]) -> ArrLibrary:
     """Files an Arr app believes it owns.
 
     RelativePath is relative to the row's own folder (Movies.Path, Series.Path),
@@ -222,7 +298,7 @@ def arr_library(path, app, on_disk):
         else:
             raise ValueError("unknown Arr database")
         roots = [os.path.normpath(row[0]) for row in connection.execute("select Path from RootFolders") if row[0]]
-        files = {}
+        files: dict[str, str] = {}
         for base, relative, title in rows:
             if not relative:
                 continue
@@ -237,40 +313,41 @@ def arr_library(path, app, on_disk):
         connection.close()
 
 
-def jellyfin_paths(source):
+def jellyfin_paths(source: str) -> set[str]:
     paths = json.load(sys.stdin) if source == "stdin" else json.loads(Path(source).read_text())
     if not paths or not isinstance(paths, list):
         raise ValueError("No Jellyfin video paths")
     return {os.path.normpath(path) for path in paths}
 
 
-def under(path, roots):
+def under(path: str, roots: Iterable[str]) -> bool:
     return any(path == root or path.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
 
 
-def duplicates(files):
+def duplicates(files: dict[str, Signature]) -> list[str]:
     """Same size under the same name in two places: a re-import or a stray copy."""
-    groups = {}
+    groups: dict[tuple[int, str], list[str]] = {}
     for path, (size, _mtime) in files.items():
         if size > 0:
             groups.setdefault((size, Path(path).name.lower()), []).append(path)
     return [path for paths in groups.values() if len(paths) > 1 for path in sorted(paths)]
 
 
-def load_state(path):
-    state = {"files": {}, "deep": {}, "probed_total": 0, "deep_total": 0, "deep_cursor": 0}
+def load_state(path: str) -> State:
+    state: State = {"files": {}, "deep": {}, "probed_total": 0, "deep_total": 0, "deep_cursor": 0}
     try:
         loaded = json.loads(Path(path).read_text())
     except OSError, ValueError:
         return state
     if isinstance(loaded, dict):
-        for key, default in state.items():
-            if isinstance(loaded.get(key), type(default)):
-                state[key] = loaded[key]
+        for key in STATE_KEYS:
+            if isinstance(loaded.get(key), type(state[key])):
+                # Any fits every key's type; ty rejects it through a union of literal keys.
+                state[key] = loaded[key]  # ty: ignore[invalid-assignment]
     return state
 
 
-def previous_success(metrics_path):
+def previous_success(metrics_path: str) -> int:
     try:
         lines = Path(metrics_path).read_text().splitlines()
     except OSError:
@@ -285,17 +362,17 @@ def previous_success(metrics_path):
 
 
 class Report:
-    def __init__(self):
-        self.counts = Counter()
-        self.details = {reason: [] for reason in REASONS}
+    def __init__(self) -> None:
+        self.counts: Counter[str] = Counter()
+        self.details: dict[str, list[Detail]] = {reason: [] for reason in REASONS}
 
-    def add(self, reason, path, detail="", cached=False):
+    def add(self, reason: str, path: str, detail: str = "", cached: bool = False) -> None:
         self.counts[reason] += 1
         bucket = self.details[reason]
         if len(bucket) < MAX_DETAILS_PER_REASON:
             bucket.append({"path": path, "detail": "cached from an earlier run" if cached else detail})
 
-    def payload(self):
+    def payload(self) -> Payload:
         return {
             "generated": int(time.time()),
             "issues": {reason: self.counts[reason] for reason in REASONS},
@@ -308,12 +385,12 @@ class Report:
         }
 
 
-def collect(config, state, report, log):
+def collect(config: Config, state: State, report: Report, log: Log) -> Outcome:
     """Every check, each isolated so one unreadable source does not hide the others."""
     limits = config["limits"]
     started = time.time()
-    failed = set()
-    observations = {
+    failed: set[str] = set()
+    observations: Observations = {
         "truncated": 0,
         "unchecked": 0,
         "library": {},
@@ -340,9 +417,9 @@ def collect(config, state, report, log):
         comparable = []
 
     known = state["files"]
-    probed_now = set()
+    probed_now: set[str] = set()
 
-    def budget_left():
+    def budget_left() -> float:
         return started + limits["run_seconds"] - time.time()
 
     # Prioritize fresh imports while working through the initial backlog.
@@ -403,8 +480,8 @@ def collect(config, state, report, log):
     for path in duplicates(files):
         report.add("duplicate", path, f"{files[path][0]} bytes")
 
-    arr_files = {}
-    arr_roots = {}
+    arr_files: dict[str, dict[str, str]] = {}
+    arr_roots: dict[str, list[str]] = {}
     for app, path in config["arr"].items():
         try:
             library = arr_library(path, app, files)
@@ -446,10 +523,17 @@ def collect(config, state, report, log):
     return {"failed": sorted(failed), "observations": observations}
 
 
-def render_metrics(report, observations, failed, duration, last_success, state):
-    lines = []
+def render_metrics(
+    report: Report,
+    observations: Observations,
+    failed: list[str],
+    duration: float,
+    last_success: int,
+    state: State,
+) -> str:
+    lines: list[str] = []
 
-    def gauge(name, value, labels=None, kind="gauge"):
+    def gauge(name: str, value: float, labels: dict[str, str] | None = None, kind: str = "gauge") -> None:
         if not any(line.startswith(f"# TYPE {name} ") for line in lines):
             lines.append(f"# TYPE {name} {kind}")
         lines.append(sample(name, value, labels))
@@ -476,11 +560,11 @@ def render_metrics(report, observations, failed, duration, last_success, state):
     return "\n".join(lines) + "\n"
 
 
-def main(argv):
-    config = json.loads(Path(argv[1]).read_text())
+def main(argv: list[str]) -> int:
+    config: Config = json.loads(Path(argv[1]).read_text())
     started = time.time()
 
-    def log(message):
+    def log(message: str) -> None:
         print(message, file=sys.stderr)
 
     state = load_state(config["state"])
@@ -507,7 +591,7 @@ def main(argv):
     return 1 if outcome["failed"] else 0
 
 
-def run():
+def run() -> None:
     """Console entry point; its one argument is the config file."""
     sys.exit(main(sys.argv))
 

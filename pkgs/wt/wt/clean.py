@@ -27,6 +27,8 @@ from .repo import Located, Repo, RepoLock, current_repo, discover_common, repos_
 from .worktrees import Entry, Row, dirty, entries, head_of, inspect_row, layers, read_only_git, resolve
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from prompt_toolkit.formatted_text import StyleAndTextTuples
 
 UNKNOWN = "?"
@@ -276,7 +278,7 @@ class _Checklist:
         """Swap the ticks of the open worktrees; a closed one keeps its own."""
         self.ticked ^= self.open
 
-    def title(self) -> list[tuple[str, str]]:
+    def title(self) -> StyleAndTextTuples:
         return [
             ("class:title", "Close which worktrees?"),
             ("class:dim", f"  {len(self.ticked)} of {len(self.candidates)} ticked"),
@@ -286,7 +288,7 @@ class _Checklist:
         """The name column's width: it gives up room until the last commit has some."""
         return max(12, min(self.name_w, width - self.fixed_w - 24))
 
-    def header(self) -> list[tuple[str, str]]:
+    def header(self) -> StyleAndTextTuples:
         name_w = self._name_w(self._width())
         cells = [
             _pad("NAME", name_w),
@@ -346,7 +348,7 @@ class _Checklist:
             self._commits[i] = [(sha, subject, age) for sha, subject, age in fields]
         return self._commits[i]
 
-    def detail(self) -> list[tuple[str, str]]:
+    def detail(self) -> StyleAndTextTuples:
         """What closing the highlighted worktree removes, and the commits it leaves on the branch."""
         candidate = self.candidates[self.at]
         width = self._width()
@@ -391,15 +393,15 @@ class _Checklist:
                 ],
                 *commits,
             ]
-        out: list[tuple[str, str]] = []
+        out: StyleAndTextTuples = []
         for line in lines:
             out += [("", "\n  "), *_clip(line, width - 2)]
         return out
 
-    def footer(self) -> list[tuple[str, str]]:
+    def footer(self) -> StyleAndTextTuples:
         closing, dropping = len(self.ticked & self.open), len(self.ticked - self.open)
         keys = [("space", "tick"), ("a", "all open"), ("i", "invert"), ("esc", "cancel")]
-        out: list[tuple[str, str]] = [("", "\n")]
+        out: StyleAndTextTuples = [("", "\n")]
         for key, what in keys:
             out += [("", "  "), ("class:key", key), ("class:dim", f" {what}")]
         out += [("", "  "), ("class:key", "enter")]
@@ -485,7 +487,7 @@ def pick(candidates: list[Candidate], with_repo: bool) -> list[Candidate]:
     for cancel in ("escape", "c-c", "q"):
         keys.add(cancel, eager=True)(lambda e: e.app.exit(result=None))
 
-    def text(get) -> Window:
+    def text(get: Callable[[], StyleAndTextTuples]) -> Window:
         return Window(FormattedTextControl(get), dont_extend_height=True, always_hide_cursor=True)
 
     rows = Window(

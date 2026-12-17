@@ -40,16 +40,19 @@ LABELS = {
 }
 
 
-def colour(name):
+type RGB = tuple[int, ...]
+
+
+def colour(name: str) -> RGB:
     h = os.environ[name]
     return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
 
 
-def mix(a, b, t):
+def mix(a: RGB, b: RGB, t: float) -> RGB:
     return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
-def load_bdf(path):
+def load_bdf(path: str) -> dict[int, list[int]]:
     """{codepoint: 16 rows of 8-bit ints} for a cell-sized BDF font."""
     glyphs: dict[int, list[int]] = {}
     ascent = code = 0
@@ -80,10 +83,11 @@ def load_bdf(path):
 
 
 class Painter:
-    def __init__(self, font):
-        self.font, self.cache = font, {}
+    def __init__(self, font: dict[int, list[int]]) -> None:
+        self.font = font
+        self.cache: dict[tuple[int, RGB], Image.Image] = {}
 
-    def glyph(self, code, rgb):
+    def glyph(self, code: int, rgb: RGB) -> Image.Image:
         key = (code, rgb)
         if key not in self.cache:
             img = Image.new("RGBA", (FW, FH), rgb + (0,))
@@ -96,21 +100,29 @@ class Painter:
             self.cache[key] = img.resize((CW, CH), Image.Resampling.NEAREST)
         return self.cache[key]
 
-    def text(self, img, col, s, rgb):
+    def text(self, img: Image.Image, col: int, s: str, rgb: RGB) -> None:
         for i, ch in enumerate(s):
             g = self.glyph(ord(ch), rgb)
             img.alpha_composite(g, ((col + i) * CW, 0))
 
 
-def hc(k):
+def hc(k: int) -> int:
     return HEX0 + k // 2 * 5 + k % 2 * 2
 
 
-def asc(b):
+def asc(b: int) -> str:
     return chr(b) if 32 <= b < 127 else "."
 
 
-def row(p, addr, data, off, hx, ac, band=None):
+def row(
+    p: Painter,
+    addr: int | None,
+    data: bytes | None,
+    off: RGB | None,
+    hx: RGB,
+    ac: RGB,
+    band: RGB | None = None,
+) -> Image.Image:
     """One xxd line: offset (when off is set), hex groups, ASCII gutter; band fills both byte
     areas behind the text, as a selection does."""
     img = Image.new("RGBA", (COLS * CW, CH), (0, 0, 0, 0))
@@ -128,7 +140,7 @@ def row(p, addr, data, off, hx, ac, band=None):
     return img
 
 
-def luks_header(buf, at, magic, offset, rng):
+def luks_header(buf: bytearray, at: int, magic: bytes, offset: int, rng: random.Random) -> None:
     """cryptsetup's luks2_hdr_disk: magic, version, hdr_size, seqid, label, csum_alg, salt, uuid,
     subsystem, hdr_offset, csum."""
     buf[at : at + 6] = magic
@@ -145,7 +157,7 @@ UUID = "-".join(rng.randbytes(n).hex() for n in (4, 2, 2, 2, 6))
 B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 
-def b64():
+def b64() -> str:
     return "".join(rng.choice(B64) for _ in range(43)) + "="
 
 
@@ -194,7 +206,7 @@ METADATA = json.dumps(
 ).encode()
 
 
-def listing():
+def listing() -> list[tuple[int, bytes | None]]:
     """xxd -a over the header area: the first all-zero line prints, the rest of its run is '*'."""
     disk = bytearray(SLOT + SLOT_LINES * N)
     luks_header(disk, 0, b"LUKS\xba\xbe", 0, rng)
@@ -202,7 +214,8 @@ def listing():
     luks_header(disk, 0x4000, b"SKUL\xba\xbe", 0x4000, rng)
     disk[0x5000 : 0x5000 + len(METADATA)] = METADATA
     disk[SLOT:] = rng.randbytes(len(disk) - SLOT)
-    lines, zeros = [], 0
+    lines: list[tuple[int, bytes | None]] = []
+    zeros = 0
     for a in range(0, len(disk), N):
         chunk = bytes(disk[a : a + N])
         zeros = zeros + 1 if not any(chunk) else 0
@@ -213,7 +226,7 @@ def listing():
     return lines
 
 
-def superblock(size):
+def superblock(size: int) -> bytes:
     """The head of a btrfs superblock for a filesystem of `size` bytes."""
     sb = bytearray(0x100)
     sb[0:4] = rng.randbytes(4)  # crc32c; the rest of the 32-byte csum stays zero
@@ -228,7 +241,7 @@ def superblock(size):
     return bytes(sb)
 
 
-def lit_at(d):
+def lit_at(d: float) -> float:
     """walldye's selection glow: 1, 0.6, 0.25 over the rows nearest the focus."""
     if d < 1:
         return 1 - 0.4 * d
@@ -239,12 +252,12 @@ def lit_at(d):
     return 0
 
 
-def smooth(e0, e1, x):
+def smooth(e0: float, e1: float, x: float) -> float:
     t = min(1, max(0, (x - e0) / (e1 - e0)))
     return t * t * (3 - 2 * t)
 
 
-def main():
+def main() -> None:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     p = Painter(load_bdf(sys.argv[2]))
@@ -253,7 +266,7 @@ def main():
     accent, band, acc_hi = (colour(n) for n in ("accent", "band", "accentHi"))
     off = mix(bg_alt, ui, 0.6)
 
-    def tone(lit):
+    def tone(lit: float) -> tuple[RGB, RGB]:
         return mix(ui_alt, muted, lit * 0.8), mix(ui_alt, fg_alt, lit * 0.7)
 
     lines = listing()
