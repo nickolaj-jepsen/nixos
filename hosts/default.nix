@@ -212,6 +212,14 @@
         class
       };
   };
+
+  # Directory names select host keys and secret recipients; a card must not rename them independently.
+  checkHostname = dir: configuration: let
+    actual = configuration.config.fireproof.hostname;
+    expected = baseNameOf dir;
+  in
+    assert lib.assertMsg (actual == expected) "${toString dir}: fireproof.hostname is \"${actual}\", expected \"${expected}\"";
+    configuration;
 in {
   config.flake.hostMeta = lib.genAttrs discovered hostMeta;
   config.flake.hostAliases = hostAliases;
@@ -233,11 +241,11 @@ in {
   };
 
   config.flake.nixosConfigurations =
-    lib.genAttrs nixosHosts (name: buildHost (hostDir name));
+    lib.genAttrs nixosHosts (name: checkHostname (hostDir name) (buildHost (hostDir name)));
 
   config.flake.homeConfigurations =
-    lib.genAttrs homeHosts (name: buildHome (hostDir name));
+    lib.genAttrs homeHosts (name: checkHostname (hostDir name) (buildHome (hostDir name)));
 
   config.flake.darwinConfigurations =
-    lib.genAttrs darwinHosts (name: buildDarwin (hostDir name));
+    lib.genAttrs darwinHosts (name: checkHostname (hostDir name) (buildDarwin (hostDir name)));
 }
