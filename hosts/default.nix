@@ -126,11 +126,11 @@
     c = collect dir;
   in
     assert lib.assertMsg (c.darwin == []) "${toString dir}: a nixos-class host has no darwin eval — move `darwin` config to `nixos`/`homeManager`/`shared`";
-    mkNixos {
-      inherit (c) shared;
-      nixosModules = c.nixos;
-      homeManagerModules = c.homeManager;
-    };
+      mkNixos {
+        inherit (c) shared;
+        nixosModules = c.nixos;
+        homeManagerModules = c.homeManager;
+      };
 
   # home-class host: no NixOS or darwin eval, so those buckets have nowhere to apply (loud error).
   buildHome = dir: let
@@ -218,8 +218,7 @@
     actual = configuration.config.fireproof.hostname;
     expected = baseNameOf dir;
   in
-    assert lib.assertMsg (actual == expected) "${toString dir}: fireproof.hostname is \"${actual}\", expected \"${expected}\"";
-    configuration;
+    assert lib.assertMsg (actual == expected) "${toString dir}: fireproof.hostname is \"${actual}\", expected \"${expected}\""; configuration;
 in {
   config.flake.hostMeta = lib.genAttrs discovered hostMeta;
   config.flake.hostAliases = hostAliases;
