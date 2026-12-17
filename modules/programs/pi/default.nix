@@ -170,6 +170,9 @@ in {
           "openai-codex/gpt-6.3-astra" = "high";
           "auto/deepseek-v4.1-flash" = "high";
           "anthropic/claude-sonnet-5-5" = "high";
+          # No medium, which is the default.
+          "mistral/mistral-5-flash" = "high";
+          "mistral/mistral-5-nano" = "high";
           "opencode-go/muse-ember-1.1-free" = "max";
           "opencode-go/subq-savant-1.4-free" = "high";
         }

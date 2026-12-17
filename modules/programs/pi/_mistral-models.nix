@@ -1,6 +1,5 @@
 # Mistral 5 (public preview), from docs.mistral.ai/models and its pricing page.
-# The effort levels copy mistral-large-4's in pi's catalog: Mistral doesn't list
-# Mistral 5's yet.
+# Effort levels from the API's 400 on `medium`: low, high and max, and no off.
 let
   mistral5 = {
     id,
@@ -24,10 +23,10 @@ let
       off = null;
       minimal = null;
       low = "low";
-      medium = "medium";
+      medium = null;
       high = "high";
       xhigh = null;
-      max = null;
+      max = "max";
     };
   };
 in [
