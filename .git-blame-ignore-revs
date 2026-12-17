@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` (GitHub reads this file; locally pass
+# --ignore-revs-file or set blame.ignoreRevsFile). A rebase changes these hashes: update them.
+
+# style: format Python with ruff
+32b2418d3c1cdac6735fa8b1a379b92f22c15c19
