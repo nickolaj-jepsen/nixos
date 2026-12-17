@@ -677,7 +677,73 @@ def fetch_kimi_coding(p):
     return {"windows": windows, "absent": absent}
 
 
+MISTRAL_WINDOWS = {
+    "5h": ("5h", timedelta(hours=5)),
+    "week": ("7d", timedelta(days=7)),
+    "month": ("month", "month"),
+    "seat_month": ("month", "month"),
+}
+
+
+def mistral_detail(entry, currency):
+    used, amount = number(entry.get("used")), number(entry.get("amount"))
+    if used is None or not amount:
+        return None
+    return f"{money(used, currency)} of {money(amount, currency)} used"
+
+
+def fetch_mistral(p):
+    """The plan's API allowance, which pi spends, from the beta billing route.
+
+    The budget's own `windows` carry the 5h, weekly and monthly limits; the budget's
+    top-level percentage is the month alone, the fallback when none are listed. The
+    Vibe allowance is a separate pool, so it is only a note.
+    """
+    key = Path(p["keyFile"]).read_text().strip()
+    try:
+        data = http_json(
+            "https://api.mistral.ai/v1/billing/budget",
+            {"x-api-key": key, "Accept": "application/json", "User-Agent": "ai-usage"},
+        )
+    except FetchError as e:
+        if str(e) == "HTTP 403":
+            raise FetchError("HTTP 403: the key's user has no seat with a budget") from e
+        raise
+    api = data.get("api_budget")
+    if not isinstance(api, dict):
+        raise FetchError("budget response has no api_budget")
+    currency = api.get("currency") or ""
+    windows, absent = [], {}
+    for entry in api.get("windows") or []:
+        known = MISTRAL_WINDOWS.get(entry.get("name"))
+        used = number(entry.get("usage_percentage"))
+        if not known or used is None:
+            continue
+        label, length = known
+        slot = "30d" if length == "month" else slot_for(length.total_seconds())
+        if not entry.get("resets_at"):
+            # A per-user window opens with that user's next request.
+            absent[slot] = "idle"
+            continue
+        windows.append(window(label, used, entry["resets_at"], length, mistral_detail(entry, currency)))
+    used = number(api.get("usage_percentage"))
+    if not any(w["slot"] == "30d" for w in windows) and used is not None and api.get("reset_at"):
+        initial = number(api.get("initial_budget"))
+        detail = f"{money(initial, currency)} allowance" if initial else None
+        windows.append(window("month", used, api["reset_at"], "month", detail))
+    if not windows:
+        raise FetchError("no budget windows in the answer")
+
+    notes = []
+    vibe = data.get("vibe_budget")
+    vibe_used = number((vibe or {}).get("usage_percentage"))
+    if vibe_used is not None:
+        notes.append(note(f"Vibe {vibe_used:.0f}%", f"Vibe allowance {vibe_used:.1f}% used this month"))
+    return {"windows": windows, "absent": absent, "notes": notes}
+
+
 FETCHERS = {
+    "mistral": fetch_mistral,
     "claude": fetch_claude,
     "anthropic-credits": fetch_anthropic_credits,
     "codex": fetch_codex,

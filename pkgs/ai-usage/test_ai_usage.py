@@ -111,6 +111,30 @@ class Fetch(unittest.TestCase):
         self.assertEqual([w["label"] for w in p["windows"]], ["7d", "month"])
         self.assertEqual(p["notes"][0]["text"], "$58.99 of $70 used")
 
+    def test_mistral_budget_windows(self):
+        api = {
+            "currency": "EUR",
+            "initial_budget": 18,
+            "reset_at": at(300),
+            "usage_percentage": 12.5,
+            "windows": [
+                {"name": "month", "usage_percentage": 12.5, "resets_at": at(300), "used": 2.25, "amount": 18},
+                {"name": "week", "usage_percentage": 40, "resets_at": at(70), "used": 1.6, "amount": 4},
+                {"name": "5h", "usage_percentage": 0, "resets_at": None, "counts_for": "user"},
+            ],
+        }
+        p = self.fetch("mistral", {"api_budget": api, "vibe_budget": {"usage_percentage": "30"}})
+        self.assertEqual([(w["label"], w["usedPct"]) for w in p["windows"]], [("month", 12.5), ("7d", 40.0)])
+        self.assertEqual(p["windows"][0]["detail"], "€2.25 of €18 used")
+        self.assertEqual(p["absent"], {"5h": "idle"})
+        self.assertEqual(p["notes"][0]["text"], "Vibe 30%")
+
+    def test_mistral_month_without_windows(self):
+        # The documented example: strings, no currency and no windows.
+        api = {"initial_budget": "300", "reset_at": at(300), "usage_percentage": "42.5"}
+        p = self.fetch("mistral", {"api_budget": api, "vibe_budget": api})
+        self.assertEqual([(w["label"], w["slot"], w["usedPct"]) for w in p["windows"]], [("month", "30d", 42.5)])
+
 
 class Collect(unittest.TestCase):
     def test_a_failed_part_leaves_its_host_fresh(self):

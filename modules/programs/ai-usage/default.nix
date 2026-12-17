@@ -61,6 +61,13 @@
         windows = ["rolling" "weekly" "monthly"];
       }
       ++ lib.optional hasAgentKeys {
+        id = "mistral";
+        kind = "mistral";
+        name = "Mistral";
+        short = "MI";
+        keyFile = config.age.secrets.mistral-api-key.path;
+      }
+      ++ lib.optional hasAgentKeys {
         id = "codex";
         kind = "codex";
         name = "Codex";
