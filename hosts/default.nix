@@ -125,17 +125,19 @@
   buildHost = dir: let
     c = collect dir;
   in
+    assert lib.assertMsg (c.darwin == []) "${toString dir}: a nixos-class host has no darwin eval — move `darwin` config to `nixos`/`homeManager`/`shared`";
     mkNixos {
       inherit (c) shared;
       nixosModules = c.nixos;
       homeManagerModules = c.homeManager;
     };
 
-  # home-class host: no NixOS eval, so a `nixos` bucket has nowhere to apply (loud error).
+  # home-class host: no NixOS or darwin eval, so those buckets have nowhere to apply (loud error).
   buildHome = dir: let
     c = collect dir;
   in
     assert lib.assertMsg (c.nixos == []) "${toString dir}: a home-class host has no NixOS eval — move `nixos` config to `homeManager`/`shared`";
+    assert lib.assertMsg (c.darwin == []) "${toString dir}: a home-class host has no darwin eval — move `darwin` config to `homeManager`/`shared`";
       mkHome {
         modules = c.shared ++ c.homeManager;
       };
