@@ -10,6 +10,8 @@
       # check, at the same versions.
       inputsFrom = [config.treefmt.build.devShell config.checks.python-types];
       packages = with pkgs; [
+        # First, ahead of the bare python3 that age-secrets brings: ty takes the first one on PATH.
+        config.checks.python-types.python
         # Nix tools
         nix-diff # Compare derivations
         nix-tree # Visualize dependencies
@@ -21,6 +23,9 @@
 
         just
       ];
+      # age-secrets puts its built copy on PYTHONPATH, where ty would find it before the source and
+      # check the tests against a stale build. Its command is wrapped and needs none of it.
+      shellHook = "unset PYTHONPATH";
     };
   };
 }
