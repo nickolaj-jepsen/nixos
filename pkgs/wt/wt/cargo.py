@@ -8,7 +8,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-from typing import Optional
 
 from .git import info, is_within
 
@@ -17,7 +16,7 @@ TAG = "CACHEDIR.TAG"
 NEVER_BUILT = "it does not exist"
 
 
-def reported_build_directory(worktree: str) -> Optional[str]:
+def reported_build_directory(worktree: str) -> str | None:
     """What `cargo metadata` says the build directory is, or None (with a warning when cargo failed)."""
     manifest = os.path.join(worktree, "Cargo.toml")
     if not os.path.isfile(manifest):
@@ -39,7 +38,7 @@ def reported_build_directory(worktree: str) -> Optional[str]:
             raise ValueError(f"cargo exited {result.returncode}")
         answer = json.loads(result.stdout)
         if not isinstance(answer, dict):
-            raise ValueError("its answer is not a JSON object")
+            raise ValueError("its answer is not a JSON object")  # noqa: TRY004 the caller reports ValueErrors
         reported = answer.get("build_directory")
         if not isinstance(reported, str) or not reported:
             raise ValueError("no build_directory in its answer")
@@ -55,7 +54,7 @@ def reported_build_directory(worktree: str) -> Optional[str]:
         return None
 
 
-def remove_build_directory(worktree: str, reported: Optional[str], primary: str) -> None:
+def remove_build_directory(worktree: str, reported: str | None, primary: str) -> None:
     """Delete the reported directory, only when it is cargo's own and outside the worktree.
 
     A directory the primary checkout reports too is shared (a global `CARGO_TARGET_DIR`, a
@@ -86,7 +85,7 @@ def remove_build_directory(worktree: str, reported: Optional[str], primary: str)
         info(f"warning: could not remove the build directory {reported}: {error}")
 
 
-def _problem(worktree: str, reported: str) -> Optional[str]:
+def _problem(worktree: str, reported: str) -> str | None:
     if "\0" in reported:
         return "it contains a NUL byte"
     if not os.path.isabs(reported):
@@ -117,7 +116,7 @@ def _problem(worktree: str, reported: str) -> Optional[str]:
     return None
 
 
-def _git_checkout_holding(path: str) -> Optional[str]:
+def _git_checkout_holding(path: str) -> str | None:
     """The nearest folder at or above `path` that has a `.git`, if any."""
     holder = path
     while True:
@@ -166,7 +165,7 @@ def seed_build_directory(primary: str, worktree: str) -> None:
         info(f"warning: could not seed the build directory from {source}: {error}")
 
 
-def _seed_problem(worktree: str, source: str, target: str) -> Optional[str]:
+def _seed_problem(worktree: str, source: str, target: str) -> str | None:
     if os.path.realpath(source) == os.path.realpath(target):
         return "the primary checkout uses it too"
     if os.path.lexists(target):

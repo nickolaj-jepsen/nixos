@@ -45,7 +45,7 @@ def main():
     try:
         if autologin(user, cmd):
             return
-    except Exception as e:  # never leave the seat without a greeter
+    except Exception as e:  # noqa: BLE001 never leave the seat without a greeter
         print(f"greetd-autologin: {e}", file=sys.stderr)
     os.execvp(greeter[0], greeter)
 

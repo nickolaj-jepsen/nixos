@@ -9,7 +9,7 @@
     pkgs,
     ...
   }: let
-    autologin = pkgs.writers.writePython3Bin "greetd-autologin" {} (builtins.readFile ./autologin.py);
+    autologin = pkgs.writers.writePython3Bin "greetd-autologin" {doCheck = false;} (builtins.readFile ./autologin.py);
     always = config.fireproof.desktop.autologin.enable;
     palette = import ../noctalia/_palette.nix config.fireproof.theme.colors;
     cursor = fpLib.mkCursor pkgs;

@@ -8,8 +8,9 @@ import os
 import shutil
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, NoReturn, Optional
+from typing import NoReturn
 
 from .cargo import remove_build_directory, reported_build_directory, seed_build_directory
 from .gh import has_origin, pr_merged, stack_layers
@@ -216,7 +217,7 @@ def fetch_origin_branch(repo: Repo, branch: str) -> bool:
     return known
 
 
-def _base(repo: Repo, base: Optional[str]) -> str:
+def _base(repo: Repo, base: str | None) -> str:
     """The ref a new branch starts from: `base`, else whichever default branch has the other's commits.
 
     Work lands in the local default branch and is pushed later, so origin's may lack it. When each
@@ -330,7 +331,7 @@ def _commit_wip(path: str, name: str) -> None:
         die(f"could not commit the uncommitted changes in {path}; nothing was removed: {proc.stderr.strip()}")
 
 
-def _submodule_work(repo: Repo, path: str, sub: str) -> Optional[str]:
+def _submodule_work(repo: Repo, path: str, sub: str) -> str | None:
     """What removing the folder would lose from submodule `sub`, whose repository goes with the worktree.
 
     A commit is safe when a remote-tracking ref or the primary checkout's copy has it; the pinned
@@ -374,7 +375,7 @@ def check_closable(repo: Repo, entry: Entry) -> None:
         die(f"'{entry.name}' has unresolved conflicts; resolve them in {path}, then close")
     for sub in submodules(path):
         if _populated(path, sub):
-            work = inspect(context, lambda: _submodule_work(repo, path, sub))
+            work = inspect(context, lambda sub=sub: _submodule_work(repo, path, sub))
             if work:
                 die(f"'{entry.name}' has {work} in submodule {sub}, which closing deletes; save or discard it there first")
     if not entry.branch:
@@ -384,7 +385,7 @@ def check_closable(repo: Repo, entry: Entry) -> None:
             die(f"'{entry.name}' is detached at a commit nothing else points to; put it on a branch first")
 
 
-def finished(repo: Repo, branch: str) -> Optional[str]:
+def finished(repo: Repo, branch: str) -> str | None:
     """Why `branch` can go with nothing lost, or None when it must stay.
 
     Its commits are in the default branch, as they are or rebased or cherry-picked, or its PR
@@ -409,7 +410,7 @@ def finished(repo: Repo, branch: str) -> Optional[str]:
     return None
 
 
-def _checked_out(repo: Repo, branch: str) -> Optional[str]:
+def _checked_out(repo: Repo, branch: str) -> str | None:
     """Where `branch` is checked out, as a reason git would refuse to delete it; None when nowhere."""
     for item in registered_worktrees(repo.common):
         if item["branch"] == branch and os.path.isdir(item["path"]):
@@ -417,7 +418,7 @@ def _checked_out(repo: Repo, branch: str) -> Optional[str]:
     return None
 
 
-def _locked(repo: Repo, branch: str) -> Optional[str]:
+def _locked(repo: Repo, branch: str) -> str | None:
     """Why git would refuse to delete `branch` when a locked registration claims it."""
     for item in stale_worktrees(repo.common):
         if item["branch"] == branch and item["locked"]:
@@ -428,12 +429,12 @@ def _locked(repo: Repo, branch: str) -> Optional[str]:
     return None
 
 
-def undeletable(repo: Repo, branch: str) -> Optional[str]:
+def undeletable(repo: Repo, branch: str) -> str | None:
     """Why git would refuse to delete `branch` as things stand; None when it would not."""
     return _checked_out(repo, branch) or _locked(repo, branch)
 
 
-def free_branch(repo: Repo, branch: str) -> Optional[str]:
+def free_branch(repo: Repo, branch: str) -> str | None:
     """Prune stale registrations still claiming `branch`, which `git branch -d` refuses past.
 
     Only a registration on a branch is pruned: its commit is named by that very ref, so nothing is

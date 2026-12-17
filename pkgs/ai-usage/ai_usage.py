@@ -21,7 +21,7 @@ import sys
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 CACHE_TTL = timedelta(minutes=2)
@@ -64,11 +64,11 @@ class FetchError(Exception):
 
 
 def now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def parse_time(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def month_before(t):
@@ -168,6 +168,7 @@ def claude_credentials(config_dir):
             ["security", "find-generic-password", "-s", service, "-w"],
             capture_output=True,
             text=True,
+            check=False,
         )
         if found.returncode == 0:
             return json.loads(found.stdout)
@@ -335,7 +336,7 @@ def command_code_time(value):
     if numeric is not None:
         if numeric <= 0:
             return None
-        return datetime.fromtimestamp(numeric / 1000 if numeric > 10_000_000_000 else numeric, timezone.utc)
+        return datetime.fromtimestamp(numeric / 1000 if numeric > 10_000_000_000 else numeric, UTC)
     try:
         return parse_time(str(value))
     except (ValueError, AttributeError):
@@ -511,7 +512,7 @@ def fetch_codex(p):
         if used is None or not seconds:
             continue
         resets = (
-            datetime.fromtimestamp(reset, timezone.utc)
+            datetime.fromtimestamp(reset, UTC)
             if reset
             # A relative reset only where the absolute one is missing.
             else t + timedelta(seconds=number(w.get("reset_after_seconds")) or 0)
@@ -524,7 +525,7 @@ def fetch_codex(p):
 
 def fetch_copilot(p):
     token = subprocess.run(
-        [p.get("gh", "gh"), "auth", "token"], capture_output=True, text=True
+        [p.get("gh", "gh"), "auth", "token"], capture_output=True, text=True, check=False
     ).stdout.strip()
     if not token:
         raise FetchError("gh not logged in")
@@ -792,7 +793,7 @@ def resolve(p, refresh):
         return cached
     try:
         entry = {"attemptedAt": t.isoformat(), "fetchedAt": t.isoformat(), "error": None, **FETCHERS[p["kind"]](p)}
-    except Exception as e:  # One provider's failure must not hide the others.
+    except Exception as e:  # noqa: BLE001 One provider's failure must not hide the others.
         msg = str(e) if isinstance(e, FetchError) else f"{type(e).__name__}: {e}"
         last = cached or {"fetchedAt": None, "windows": []}
         entry = {k: v for k, v in last.items() if k not in ("retryAt", "version")}

@@ -63,7 +63,7 @@ def load_bdf(path):
         elif word == "BITMAP":
             rows = []
         elif word == "ENDCHAR":
-            w, h, xo, yo = bbx
+            _, h, xo, yo = bbx
             cell = [0] * FH
             top = ascent - (yo + h)
             for j, v in enumerate(rows):

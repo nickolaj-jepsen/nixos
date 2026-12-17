@@ -288,9 +288,7 @@ class Search(Handler):
     def edit_key(self, key_event: KeyEvent) -> bool:
         before = self.edit.current_input
         k = key_event.matches
-        if self.select_all and (k("backspace") or k("delete")):
-            self.edit.clear()
-        elif k("ctrl+u"):
+        if (self.select_all and (k("backspace") or k("delete"))) or k("ctrl+u"):
             self.edit.clear()
         elif k("ctrl+w") or k("ctrl+backspace") or k("alt+backspace"):
             head, tail = self.edit.split_at_cursor()

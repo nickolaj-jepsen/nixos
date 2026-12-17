@@ -1753,7 +1753,7 @@ class Cargo(Base):
     def test_a_directory_whose_sharing_cannot_be_checked_is_kept(self) -> None:
         self.report(Path(self.root, "cache", "@NAME@"))
         self.tagged(Path(self.root, "cache", "topic"))
-        path = self.new("topic")
+        self.new("topic")
         self.env["FAKE_CARGO_OUT_TOPIC"] = self.env["FAKE_CARGO_OUT"]
         self.env["FAKE_CARGO_OUT"] = "not json"
         result = self.wt("close", "topic")
@@ -1939,9 +1939,12 @@ class Cargo(Base):
 
         environment = {key: self.env[key] for key in ("PATH", "HOME", "FAKE_CARGO_OUT")}
         stderr = io.StringIO()
-        with mock.patch.dict(os.environ, environment), mock.patch.object(cargo.subprocess, "run", recording):
-            with contextlib.redirect_stderr(stderr):
-                cargo.seed_build_directory(self.main, str(path))
+        with (
+            mock.patch.dict(os.environ, environment),
+            mock.patch.object(cargo.subprocess, "run", recording),
+            contextlib.redirect_stderr(stderr),
+        ):
+            cargo.seed_build_directory(self.main, str(path))
         return calls, stderr.getvalue()
 
     def test_new_seeds_from_the_primary_checkouts_build_directory(self) -> None:
@@ -2112,9 +2115,12 @@ class Cargo(Base):
             raise KeyboardInterrupt
 
         stderr = io.StringIO()
-        with mock.patch.object(cargo.subprocess, "run", interrupted), contextlib.redirect_stderr(stderr):
-            with self.assertRaises(KeyboardInterrupt):
-                cargo._copy(str(source), str(target))
+        with (
+            mock.patch.object(cargo.subprocess, "run", interrupted),
+            contextlib.redirect_stderr(stderr),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            cargo._copy(str(source), str(target))
         self.assertIn("not seeded", stderr.getvalue())
         self.assertEqual(sorted(os.listdir(Path(self.root, "cache"))), ["abc", "repo"])
 

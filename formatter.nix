@@ -11,6 +11,15 @@
         just.enable = true;
         oxfmt.enable = true;
         fish_indent.enable = true;
+        # Lint fixes first, so the formatter has the last word on layout.
+        ruff-check = {
+          enable = true;
+          priority = 1;
+        };
+        ruff-format = {
+          enable = true;
+          priority = 2;
+        };
       };
       settings.global.excludes = [
         "result"

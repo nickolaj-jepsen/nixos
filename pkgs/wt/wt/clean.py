@@ -357,8 +357,8 @@ class _Checklist:
             also = f" and its stack layers {', '.join(stacked)}" if stacked else ""
             lines = [[
                 ("class:drop", "Deletes the branch"), *named,
-                ("", f"{also} with {UNKNOWN if count is None else count} {noun} not in {base}; "
-                     "prints how to restore it:"),
+                ("", (f"{also} with {UNKNOWN if count is None else count} {noun} not in {base}; "
+                      "prints how to restore it:")),
             ], *commits]
         elif not branch:
             lines = [[("", "Removes the folder; its HEAD is detached.")]]
@@ -463,7 +463,7 @@ def pick(candidates: list[Candidate], with_repo: bool) -> list[Candidate]:
     for cancel in ("escape", "c-c", "q"):
         keys.add(cancel, eager=True)(lambda e: e.app.exit(result=None))
 
-    def text(get) -> Window:  # noqa: ANN001
+    def text(get) -> Window:
         return Window(FormattedTextControl(get), dont_extend_height=True, always_hide_cursor=True)
 
     rows = Window(

@@ -115,6 +115,7 @@ class Repo:
         result = subprocess.run(
             ["nix", "--extra-experimental-features", "nix-command flakes", "eval", "--json", f"{self.root}#secretsPlan"],
             stdout=subprocess.PIPE,
+            check=False,
         )
         if result.returncode:
             raise Fail("could not evaluate .#secretsPlan (nix's error is above)")
@@ -232,7 +233,7 @@ class Repo:
         if not identities:
             raise Fail(f"nothing to decrypt with: no {self.plan['masters']}/*.identity, and AGE_SECRETS_IDENTITY is not set")
         args = ["age", "--decrypt", *(arg for identity in identities for arg in ("-i", identity)), str(self.root / file)]
-        result = subprocess.run(args, stdout=subprocess.PIPE)
+        result = subprocess.run(args, stdout=subprocess.PIPE, check=False)
         if result.returncode:
             raise Fail(f"could not decrypt {self.label(file)}: is a master identity (the YubiKey) present?")
         return result.stdout
@@ -246,7 +247,7 @@ class Repo:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         args = ["age", "--encrypt", "-o", str(tmp), *(arg for recipient in recipients.values() for arg in ("-r", recipient))]
-        if subprocess.run(args, input=plaintext).returncode:
+        if subprocess.run(args, input=plaintext, check=False).returncode:
             tmp.unlink(missing_ok=True)
             raise Fail(f"could not encrypt {self.label(file)}")
         os.replace(tmp, path)
@@ -393,7 +394,7 @@ def cmd_enrol(repo, args):
             command = ["sudo", *command]
         if args.target:
             command = ["ssh", args.target, "--", shlex.join(command)]
-        if subprocess.run(command, input=identity, text=True).returncode:
+        if subprocess.run(command, input=identity, text=True, check=False).returncode:
             raise Fail(f"could not place {dest}" + (f" on {args.target}" if args.target else ""))
 
         pubs[half].parent.mkdir(parents=True, exist_ok=True)

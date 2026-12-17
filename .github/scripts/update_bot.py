@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from update_packages import UPDATERS  # noqa: E402
+from update_packages import UPDATERS
 
 ROOT = Path(__file__).resolve().parents[2]
 BRANCH = "auto/update"
@@ -47,7 +47,7 @@ CACHE_GATED = {
     "nixpkgs-cuda": ("packages.x86_64-linux.llama-cpp-cuda", "https://cache.nixos-cuda.org"),
 }
 MAX_TRIAGE_PASSES = 3
-META_RE = re.compile(r"<!-- update-bot\n(.*?)\n-->", re.S)
+META_RE = re.compile(r"<!-- update-bot\n(.*?)\n-->", re.DOTALL)
 
 # Not flake.nix/flake.lock: CI runs binaries from the locked inputs, with secrets, before any review.
 FIX_ALLOWED = ("modules/", "pkgs/", "hosts/", "lib/")
@@ -67,7 +67,7 @@ FIX_FORBIDDEN_REMOVED = [r"fireproof\.", r"enable\s*=\s*true"]
 
 
 def run(*cmd: str, cwd: Path = ROOT, check: bool = True, env: dict | None = None) -> str:
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env={**os.environ, **(env or {})})
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env={**os.environ, **(env or {})}, check=False)
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd)} failed ({p.returncode}):\n{p.stderr}")
     return p.stdout
@@ -94,8 +94,7 @@ def owner() -> str:
 def set_output(**kv) -> None:
     if path := os.environ.get("GITHUB_OUTPUT"):
         with open(path, "a") as f:
-            for k, v in kv.items():
-                f.write(f"{k}={v}\n")
+            f.writelines(f"{k}={v}\n" for k, v in kv.items())
 
 
 def embed(meta: dict) -> str:
@@ -429,7 +428,7 @@ def cmd_flake_update(args) -> None:
     """Update all inputs; if that fails, update them one by one. Record the inputs that fail to update
     or that the cache gate holds back as {input: [kind, error]}."""
     failures = {}
-    p = subprocess.run(["nix", "flake", "update"], cwd=ROOT, capture_output=True, text=True)
+    p = subprocess.run(["nix", "flake", "update"], cwd=ROOT, capture_output=True, text=True, check=False)
     if p.returncode != 0:
         print(f"nix flake update failed, retrying input by input:\n{p.stderr}")
         run("git", "checkout", "--", "flake.lock")
@@ -437,7 +436,7 @@ def cmd_flake_update(args) -> None:
         for name, ref in sorted(root_inputs(lock).items()):
             if not isinstance(ref, str) or lock["nodes"][ref].get("locked", {}).get("type") == "path":
                 continue
-            q = subprocess.run(["nix", "flake", "update", name], cwd=ROOT, capture_output=True, text=True)
+            q = subprocess.run(["nix", "flake", "update", name], cwd=ROOT, capture_output=True, text=True, check=False)
             if q.returncode != 0:
                 failures[name] = ["fetch", "\n".join(q.stderr.strip().splitlines()[-20:])]
                 print(f"{name}: FAILED\n{failures[name][1]}")
@@ -590,7 +589,7 @@ def instantiate(tree: Path, attr: str) -> tuple[set[str] | None, str]:
     """Return the drv closure of `attr` evaluated in `tree` (None if eval fails) and nix's stderr."""
     p = subprocess.run(
         ["nix", "eval", "--raw", f".#{attr}.drvPath"], cwd=tree, capture_output=True, text=True
-    )
+    , check=False)
     if p.returncode != 0:
         return None, p.stderr
     return set(run("nix-store", "-qR", p.stdout.strip()).split()), p.stderr
@@ -816,7 +815,7 @@ def apply_fix(unit: str, patch: bytes) -> str | None:
     if not patch.strip():
         return "Claimed a fix but changed nothing."
     bump(unit)
-    p = subprocess.run(["git", "apply", "--index", "-"], cwd=ROOT, input=patch, capture_output=True)
+    p = subprocess.run(["git", "apply", "--index", "-"], cwd=ROOT, input=patch, capture_output=True, check=False)
     if p.returncode != 0:
         return f"Its patch doesn't apply to a fresh bump of `{unit}`:\n\n{fenced(p.stderr.decode(errors='replace'))}"
     # --no-renames: a rename out of .github/ must show its old path too.

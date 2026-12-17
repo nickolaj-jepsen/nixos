@@ -5,7 +5,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from typing import Callable, NoReturn, Optional, TypeVar
+from collections.abc import Callable
+from typing import NoReturn, TypeVar
 
 T = TypeVar("T")
 
@@ -25,11 +26,11 @@ def info(message: str) -> None:
 
 def run(
     args: list[str],
-    cwd: Optional[str] = None,
+    cwd: str | None = None,
     *,
-    input_text: Optional[str] = None,
+    input_text: str | None = None,
     check: bool = True,
-    env: Optional[dict[str, str]] = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
     full_env = os.environ.copy()
     full_env.setdefault("GIT_TERMINAL_PROMPT", "0")
@@ -45,6 +46,7 @@ def run(
         errors="replace",
         capture_output=True,
         env=full_env,
+        check=False,
     )
     if check and proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip()
@@ -52,15 +54,15 @@ def run(
     return proc
 
 
-def git(cwd: Optional[str], *args: str, check: bool = True, input_text: Optional[str] = None) -> str:
+def git(cwd: str | None, *args: str, check: bool = True, input_text: str | None = None) -> str:
     return run(["git", "-C", cwd or ".", *args], input_text=input_text, check=check).stdout
 
 
-def git_ok(cwd: Optional[str], *args: str) -> bool:
+def git_ok(cwd: str | None, *args: str) -> bool:
     return run(["git", "-C", cwd or ".", *args], check=False).returncode == 0
 
 
-def probe(cwd: Optional[str], *args: str) -> str:
+def probe(cwd: str | None, *args: str) -> str:
     """stdout of a git question whose failure means it went unanswered; raises ProbeError instead.
 
     Use this where empty output is a real answer: a failed probe must not read as a clean tree.
@@ -84,7 +86,7 @@ def inspect(context: str, check: Callable[[], T]) -> T:
         die(f"could not inspect {context}, so nothing was removed: {error}")
 
 
-def normpath(path: str, base: Optional[str] = None) -> str:
+def normpath(path: str, base: str | None = None) -> str:
     """Lexically normalise a path that need not exist yet (no symlink resolution)."""
     if not os.path.isabs(path):
         path = os.path.join(base or os.getcwd(), path)

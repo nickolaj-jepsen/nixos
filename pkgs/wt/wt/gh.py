@@ -9,8 +9,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from functools import lru_cache
-from typing import Optional
+from functools import cache
 
 from .git import die, run
 from .repo import Repo
@@ -27,7 +26,8 @@ class GhError(Exception):
 def gh(cwd: str, *args: str) -> str:
     try:
         proc = subprocess.run(
-            ["gh", *args], cwd=cwd, capture_output=True, text=True, env={**os.environ, **_ENV}, timeout=_TIMEOUT
+            ["gh", *args], cwd=cwd, capture_output=True, text=True, env={**os.environ, **_ENV}, timeout=_TIMEOUT,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise GhError(str(error)) from error
@@ -40,8 +40,8 @@ def has_origin(repo: Repo) -> bool:
     return run(["git", "--git-dir", repo.common, "remote", "get-url", "origin"], check=False).returncode == 0
 
 
-@lru_cache(maxsize=None)
-def merged_heads(main: str) -> Optional[frozenset[tuple[str, str]]]:
+@cache
+def merged_heads(main: str) -> frozenset[tuple[str, str]] | None:
     """(branch name, head sha) of the repo's recently merged PRs; None when GitHub can't be asked.
 
     A name alone proves nothing: branch names are reused, so a merge only counts at the same sha.
@@ -60,7 +60,7 @@ def pr_merged(repo: Repo, branch: str, sha: str) -> bool:
     return bool(heads) and (branch, sha) in heads
 
 
-def stack(path: str) -> Optional[dict]:
+def stack(path: str) -> dict | None:
     """`gh stack view --json` for the stack checked out in `path`; None when it holds none."""
     try:
         return json.loads(gh(path, "stack", "view", "--json"))
@@ -73,7 +73,7 @@ def stack_layers(path: str) -> list[str]:
     return [branch["name"] for branch in (found or {}).get("branches", []) if branch.get("name")]
 
 
-def pr_view(path: str, ref: str) -> Optional[dict]:
+def pr_view(path: str, ref: str) -> dict | None:
     """The PR for `ref`; None when there is none. Other failures stop wt."""
     fields = "number,state,isDraft,url,headRefOid,mergeable,statusCheckRollup,baseRefName"
     try:

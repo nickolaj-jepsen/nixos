@@ -19,7 +19,7 @@ import re
 import subprocess
 import sys
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PKGS = ROOT / "pkgs"
 # The npm-sourced bumps automerge, and a broken or hijacked release is usually pulled within days.
 # Pi opts out below so its harness updates land without waiting.
-NPM_COOLDOWN_CUTOFF = datetime.now(timezone.utc) - timedelta(days=3)
+NPM_COOLDOWN_CUTOFF = datetime.now(UTC) - timedelta(days=3)
 # lib.fakeHash: no fixed-output derivation has it, so building against it always reports the real one.
 FAKE_HASH = "sha256-" + "A" * 43 + "="
 
@@ -84,7 +84,7 @@ def prefetch_npm_deps(lockfile: Path) -> str:
 def fod_hash(attr: str) -> str:
     """The SRI hash fixed-output derivation `attr` should carry. It must be pinned to FAKE_HASH: nix
     names the real hash when the build fails on the mismatch."""
-    proc = subprocess.run(["nix", "build", "--no-link", f"{ROOT}#{attr}"], capture_output=True, text=True)
+    proc = subprocess.run(["nix", "build", "--no-link", f"{ROOT}#{attr}"], capture_output=True, text=True, check=False)
     m = re.search(r"^\s*got:\s+(sha256-\S+)\s*$", proc.stderr, flags=re.MULTILINE)
     if not m:
         raise RuntimeError(f"building {attr} reported no hash mismatch:\n{proc.stderr[-2000:]}")
@@ -268,6 +268,7 @@ def update_npm_lock(name: str, *, legacy_peer_deps: bool = False) -> tuple[str, 
         cwd=path.parent,
         capture_output=True,
         text=True,
+        check=False,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"regenerating package-lock.json failed:\n{proc.stderr[-2000:]}")

@@ -9,7 +9,8 @@ import sys
 
 import yaml
 
-# KEY_ORDER is injected from _key-order.nix.
+# Filled from _key-order.nix when Nix builds the script.
+KEY_ORDER: list[str] = []
 KNOWN_KEYS = set(KEY_ORDER) | {"aliases", "cssclasses"}
 AREAS = {"personal", "work"}
 # Folder -> (required keys, {key: allowed values})
@@ -22,7 +23,7 @@ SCHEMA = {
 SKIP_DIRS = {"Templates", "Attachments", "Bases"}
 ROOT_FILES = {"AGENTS.md"}
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
-FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[`~]*[ \t]*$", re.M | re.S)
+FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[`~]*[ \t]*$", re.MULTILINE | re.DOTALL)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 WIKILINK = re.compile(r"!?\[\[([^\]|#^]*)[^\]]*\]\]")
 MDLINK = re.compile(r"!?\[[^\]]*\]\((?:<([^>]*)>|([^)\s]+))[^)]*\)")
@@ -38,7 +39,7 @@ def walk(vault):
 
 
 def split_frontmatter(text):
-    m = re.match(r"---\n(.*?)\n?---\n", text, re.S)
+    m = re.match(r"---\n(.*?)\n?---\n", text, re.DOTALL)
     if not m:
         return None, text
     # BaseLoader keeps scalars as written, so dates stay strings to check.
@@ -98,7 +99,8 @@ def main():
 
     problems, linked = [], set()
     for path in notes:
-        text = open(os.path.join(vault, path), encoding="utf-8").read()
+        with open(os.path.join(vault, path), encoding="utf-8") as f:
+            text = f.read()
         top = path.split(os.sep)[0]
         in_scope = top not in SKIP_DIRS and path not in ROOT_FILES
         try:

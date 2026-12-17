@@ -19,11 +19,21 @@
         ''
       else config.programs.obsidian.package;
 
-    check = pkgs.writers.writePython3Bin "obsidian-vault-check" {
-      libraries = [pkgs.python3Packages.pyyaml];
-      # E402: the injected KEY_ORDER line precedes the imports.
-      flakeIgnore = ["E501" "E402"];
-    } "KEY_ORDER = [${lib.concatMapStringsSep ", " builtins.toJSON (import ./_key-order.nix)}]\n${builtins.readFile ./vault-check.py}";
+    # The source declares KEY_ORDER empty, so ruff and ty can read it; the build fills it in.
+    checkSource = let
+      empty = "KEY_ORDER: list[str] = []";
+      source = builtins.readFile ./vault-check.py;
+    in
+      assert lib.hasInfix empty source;
+        builtins.replaceStrings [empty] ["KEY_ORDER: list[str] = ${builtins.toJSON (import ./_key-order.nix)}"] source;
+
+    # doCheck: ruff lints it through treefmt instead of flake8.
+    check =
+      pkgs.writers.writePython3Bin "obsidian-vault-check" {
+        libraries = [pkgs.python3Packages.pyyaml];
+        doCheck = false;
+      }
+      checkSource;
 
     # Local, never-pushed history: an undo log that keeps agent edits apart from synced ones.
     snapshot = pkgs.writeShellApplication {

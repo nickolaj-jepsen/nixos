@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-from typing import Optional
 
 from .clean import cmd_clean
 from .commands import cmd_cd, cmd_close, cmd_drop, cmd_list, cmd_new
@@ -13,7 +12,7 @@ from .land import cmd_land
 from .promote import cmd_promote
 
 
-def _verb(sub: argparse._SubParsersAction, name: str, help: str, description: str, epilog: Optional[str] = None):
+def _verb(sub: argparse._SubParsersAction, name: str, help: str, description: str, epilog: str | None = None):
     return sub.add_parser(
         name, help=help, description=description, epilog=epilog, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -233,7 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "verb", None):

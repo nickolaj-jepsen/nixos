@@ -10,7 +10,7 @@ import os
 import re
 import sys
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from .commands import close_entry
 from .gh import GhError, checks_state, gh, has_origin, merged_heads, pr_view, requires_checks, stack
@@ -59,7 +59,7 @@ def is_root(repo: Repo, path: str) -> bool:
     return os.path.realpath(path) == os.path.realpath(repo.main)
 
 
-def default_checkout(repo: Repo) -> Optional[str]:
+def default_checkout(repo: Repo) -> str | None:
     """The registered worktree that has the default branch checked out, or None."""
     for item in registered_worktrees(repo.common):
         if item["branch"] == repo.default:
@@ -67,7 +67,7 @@ def default_checkout(repo: Repo) -> Optional[str]:
     return None
 
 
-def _require_checkout_ready(repo: Repo, branch: str, checkout: Optional[str]) -> None:
+def _require_checkout_ready(repo: Repo, branch: str, checkout: str | None) -> None:
     """Refuse when `checkout` holds uncommitted changes the fast-forward would have to overwrite."""
     if checkout is None:
         return
@@ -132,7 +132,7 @@ def rebase(
     abort_on_conflict: bool,
     update_refs: bool = False,
     autostash: bool = False,
-    resume: Optional[str] = None,
+    resume: str | None = None,
 ) -> None:
     """Rebase `entry` onto `onto`, moving stacked branches along with `update_refs`; a conflict exits, paused or aborted.
 
@@ -362,7 +362,7 @@ def _report_behind(repo: Repo) -> None:
              f"git -C {default_checkout(repo) or repo.main} pull --ff-only")
 
 
-def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, lock: RepoLock) -> Optional[dict]:
+def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, lock: RepoLock) -> dict | None:
     """Land through GitHub: `draft` and `pr` open the PR, `green` also merges it once checks pass.
 
     Returns the branch's PR as it stands afterwards, or None when there was none to open, for a

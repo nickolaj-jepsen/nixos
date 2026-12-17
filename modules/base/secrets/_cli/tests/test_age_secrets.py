@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 
 import pytest
-
 from age_secrets import Fail, Repo, cmd_check, cmd_list, cmd_rotate, find_root, fingerprint, read_recipient, render
 
 MASTER = "age1pq1master"

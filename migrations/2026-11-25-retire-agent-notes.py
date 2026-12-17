@@ -70,7 +70,7 @@ def claude_running() -> bool:
                 return True
         return False
     if shutil.which("pgrep"):
-        return subprocess.run(["pgrep", "-x", "claude"], capture_output=True).returncode == 0
+        return subprocess.run(["pgrep", "-x", "claude"], capture_output=True, check=False).returncode == 0
     return False
 
 
@@ -106,6 +106,7 @@ def worktrees(checkout: Path) -> list[Path]:
         ["git", "-C", str(checkout), "-c", "safe.directory=*", "worktree", "list", "--porcelain"],
         capture_output=True,
         text=True,
+        check=False,
     )
     if out.returncode != 0:
         return []

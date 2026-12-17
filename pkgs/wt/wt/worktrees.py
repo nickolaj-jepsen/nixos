@@ -11,9 +11,10 @@ import os
 import shutil
 import subprocess
 import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Iterator, Optional, TypeVar
+from typing import TypeVar
 
 from .git import ProbeError, die, git_ok, is_within, normpath, probe, run
 from .repo import Repo, registered_worktrees
@@ -38,12 +39,12 @@ _OPERATIONS = {
 class Entry:
     name: str
     branch: str
-    path: Optional[str]
+    path: str | None
     locked: bool = False
     # The commit a registration recorded, which is all a closed detached worktree still knows.
-    head: Optional[str] = None
+    head: str | None = None
     # The path git registered, which survives the folder and is what pruning names.
-    registration: Optional[str] = None
+    registration: str | None = None
 
     @property
     def open(self) -> bool:
@@ -60,18 +61,18 @@ class Row:
 
     name: str
     branch: str
-    path: Optional[str]
+    path: str | None
     open: bool
-    ahead: Optional[int] = None
-    behind: Optional[int] = None
-    landed: Optional[bool] = None
-    dirty: Optional[bool] = None
-    wip: Optional[bool] = None
-    idle_seconds: Optional[int] = None
+    ahead: int | None = None
+    behind: int | None = None
+    landed: bool | None = None
+    dirty: bool | None = None
+    wip: bool | None = None
+    idle_seconds: int | None = None
     errors: list[str] = field(default_factory=list)
 
     @property
-    def error(self) -> Optional[str]:
+    def error(self) -> str | None:
         """Why some values are unknown, or None when every probe answered."""
         return "; ".join(self.errors) or None
 
@@ -186,7 +187,7 @@ def resolve(repo: Repo, target: str) -> Entry:
     die(f"no worktree named '{target}'")
 
 
-def operation_in_progress(path: str) -> Optional[str]:
+def operation_in_progress(path: str) -> str | None:
     """The in-progress operation's label, or None; a marker file that is absent is the normal answer.
 
     Raises ProbeError when git cannot name its own state directories, so the absence stays unproven.
@@ -222,7 +223,7 @@ def refs_containing(path: str, ref: str) -> list[str]:
     return [line for line in out.splitlines() if line]
 
 
-def prune_registration(repo: Repo, path: Optional[str]) -> None:
+def prune_registration(repo: Repo, path: str | None) -> None:
     """Remove the registration for `path` alone, leaving every other registration untouched.
 
     `git worktree prune` takes every stale registration at once, and a stale registration whose
@@ -274,7 +275,7 @@ def head_of(repo: Repo, entry: Entry) -> tuple[str, str]:
     raise ProbeError(f"'{entry.name}' is closed with no branch and no recorded commit to read")
 
 
-def ahead(repo: Repo, ref: str, cwd: Optional[str] = None) -> int:
+def ahead(repo: Repo, ref: str, cwd: str | None = None) -> int:
     """Commits `ref` in `cwd` has that the default branch does not; raises ProbeError rather than counting 0."""
     out = probe(cwd or repo.main, "rev-list", "--count", f"{repo.default}..{ref}", "--").strip()
     if not out.isdigit():
@@ -282,7 +283,7 @@ def ahead(repo: Repo, ref: str, cwd: Optional[str] = None) -> int:
     return int(out)
 
 
-def behind(repo: Repo, ref: str, cwd: Optional[str] = None) -> int:
+def behind(repo: Repo, ref: str, cwd: str | None = None) -> int:
     """Commits the default branch has that `ref` in `cwd` does not; raises ProbeError rather than counting 0."""
     out = probe(cwd or repo.main, "rev-list", "--count", f"{ref}..{repo.default}", "--").strip()
     if not out.isdigit():
@@ -290,7 +291,7 @@ def behind(repo: Repo, ref: str, cwd: Optional[str] = None) -> int:
     return int(out)
 
 
-def landed(repo: Repo, ref: str, cwd: Optional[str] = None) -> Optional[bool]:
+def landed(repo: Repo, ref: str, cwd: str | None = None) -> bool | None:
     """Whether every commit of `ref` in `cwd` is in the default branch; None when git cannot tell.
 
     `merge-base --is-ancestor` exits 1 for a normal no, so only any other failure is unknown.
@@ -397,7 +398,7 @@ def inspect_row(repo: Repo, entry: Entry) -> Row:
     """
     row = Row(name=entry.name, branch=entry.branch, path=entry.path, open=entry.open)
 
-    def asked(question: Callable[[], T]) -> Optional[T]:
+    def asked(question: Callable[[], T]) -> T | None:
         try:
             return question()
         except ProbeError as error:

@@ -7,9 +7,9 @@ import fcntl
 import hashlib
 import os
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Optional
 
 from .git import ProbeError, die, normpath, probe, run
 
@@ -48,11 +48,11 @@ class Located:
     """A repository found under the worktree root: its `repo`, or the error that stopped identification."""
 
     name: str
-    repo: Optional[Repo] = None
-    error: Optional[str] = None
+    repo: Repo | None = None
+    error: str | None = None
 
 
-def discover_common(cwd: str) -> Optional[str]:
+def discover_common(cwd: str) -> str | None:
     proc = run(
         ["git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"],
         check=False,
@@ -70,7 +70,7 @@ def default_branch(common: str) -> str:
     )
     if proc.returncode == 0 and proc.stdout.strip():
         ref = proc.stdout.strip()
-        return ref[len("refs/remotes/origin/") :] if ref.startswith("refs/remotes/origin/") else ref
+        return ref.removeprefix("refs/remotes/origin/")
     for branch in ("main", "master"):
         if run(
             ["git", "--git-dir", common, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
@@ -84,7 +84,7 @@ def registered_worktrees(common: str) -> list[dict]:
     """Worktrees git has registered; raises ProbeError when git cannot list them."""
     out = probe(None, "--git-dir", common, "worktree", "list", "--porcelain")
     items: list[dict] = []
-    current: Optional[dict] = None
+    current: dict | None = None
     for line in out.splitlines():
         if line.startswith("worktree "):
             current = {"path": normpath(line[len("worktree ") :]), "branch": "", "head": "", "locked": False}
@@ -96,7 +96,7 @@ def registered_worktrees(common: str) -> list[dict]:
             current["head"] = line[len("HEAD ") :].strip()
         elif line.startswith("branch "):
             ref = line[len("branch ") :]
-            current["branch"] = ref[len("refs/heads/") :] if ref.startswith("refs/heads/") else ref
+            current["branch"] = ref.removeprefix("refs/heads/")
         elif line == "detached":
             current["branch"] = ""
         elif line.startswith("locked"):
@@ -132,7 +132,7 @@ def repo_from_common(common: str, *, create: bool = True) -> Repo:
     )
 
 
-def current_repo(cwd: Optional[str] = None, *, create: bool = True) -> Repo:
+def current_repo(cwd: str | None = None, *, create: bool = True) -> Repo:
     common = discover_common(cwd or os.getcwd())
     if not common:
         die("not inside a git repository")
@@ -142,9 +142,9 @@ def current_repo(cwd: Optional[str] = None, *, create: bool = True) -> Repo:
         die(str(error))
 
 
-def _owner_of_dir(directory: str) -> Optional[str]:
+def _owner_of_dir(directory: str) -> str | None:
     """The repo common dir claiming `directory`, or None when it holds no git worktree."""
-    found: Optional[str] = None
+    found: str | None = None
     try:
         entries = sorted(os.scandir(directory), key=lambda e: e.name)
     except OSError:
@@ -273,7 +273,7 @@ class RepoLock:
     def _take(self, wait: float) -> None:
         path = self.repo.lock_path
         try:
-            self.handle = open(path, "a+")
+            self.handle = open(path, "a+")  # noqa: SIM115 held until _drop releases the lock
         except OSError as error:
             die(f"could not open lock {path}: {error}")
         deadline = time.monotonic() + wait
