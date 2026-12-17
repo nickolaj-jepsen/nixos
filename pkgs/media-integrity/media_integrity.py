@@ -154,7 +154,7 @@ def probe(ffprobe, path, timeout):
     streams = info.get("streams") or []
     try:
         duration = float((info.get("format") or {}).get("duration") or 0.0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         duration = 0.0
     if not any(s.get("codec_type") == "video" for s in streams):
         return ("no_video", "no video stream", duration)
@@ -261,7 +261,7 @@ def load_state(path):
     state = {"files": {}, "deep": {}, "probed_total": 0, "deep_total": 0, "deep_cursor": 0}
     try:
         loaded = json.loads(Path(path).read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return state
     if isinstance(loaded, dict):
         for key, default in state.items():
@@ -279,7 +279,7 @@ def previous_success(metrics_path):
         if line.startswith("homelab_media_integrity_last_success_timestamp_seconds"):
             try:
                 return int(float(line.split()[-1]))
-            except (IndexError, ValueError):
+            except IndexError, ValueError:
                 return 0
     return 0
 

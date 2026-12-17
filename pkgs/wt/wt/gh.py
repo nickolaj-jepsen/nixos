@@ -54,7 +54,7 @@ def merged_heads(main: str) -> frozenset[tuple[str, str]] | None:
     try:
         out = gh(main, "pr", "list", "--state", "merged", "--limit", "200", "--json", "headRefName,headRefOid")
         return frozenset((pr["headRefName"], pr["headRefOid"]) for pr in json.loads(out or "[]"))
-    except (GhError, ValueError, KeyError, TypeError):
+    except GhError, ValueError, KeyError, TypeError:
         return None
 
 
@@ -69,7 +69,7 @@ def stack(path: str) -> dict | None:
     """`gh stack view --json` for the stack checked out in `path`; None when it holds none."""
     try:
         return json.loads(gh(path, "stack", "view", "--json"))
-    except (GhError, ValueError):
+    except GhError, ValueError:
         return None
 
 
@@ -129,12 +129,12 @@ def requires_checks(path: str, branch: str) -> bool:
         rules = json.loads(gh(path, "api", f"repos/{{owner}}/{{repo}}/rules/branches/{branch}") or "[]")
         if any(rule.get("type") == "required_status_checks" for rule in rules):
             return True
-    except (GhError, ValueError, AttributeError):
+    except GhError, ValueError, AttributeError:
         pass
     try:
         protection = json.loads(
             gh(path, "api", f"repos/{{owner}}/{{repo}}/branches/{branch}/protection/required_status_checks")
         )
         return bool(protection.get("contexts") or protection.get("checks"))
-    except (GhError, ValueError, AttributeError):
+    except GhError, ValueError, AttributeError:
         return False

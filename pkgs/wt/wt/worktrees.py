@@ -14,12 +14,9 @@ import time
 from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TypeVar
 
 from .git import ProbeError, die, git_ok, is_within, normpath, probe, run
 from .repo import Repo, registered_worktrees
-
-T = TypeVar("T")
 
 # The trailer that marks the commit `close` makes from uncommitted changes.
 WIP_KEY = "Wt-Wip"
@@ -370,7 +367,7 @@ def rule_out_applied(repo: Repo, branches: list[str]) -> None:
         for branch, commits in own.items():
             if any(ours.get(commit) not in theirs for commit in commits):
                 _NOT_APPLIED.add(_tips(repo, branch))
-    except (OSError, ProbeError):
+    except OSError, ProbeError:
         # Only a shortcut: `applied` still asks git about every branch not ruled out.
         return
 
@@ -407,7 +404,7 @@ def inspect_row(repo: Repo, entry: Entry) -> Row:
     """
     row = Row(name=entry.name, branch=entry.branch, path=entry.path, open=entry.open)
 
-    def asked(question: Callable[[], T]) -> T | None:
+    def asked[T](question: Callable[[], T]) -> T | None:
         try:
             return question()
         except ProbeError as error:

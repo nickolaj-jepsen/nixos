@@ -28,12 +28,16 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      # main's copy of the scripts: the branch's own could be rewritten to pass.
+      # main's copy of the scripts, the action and the lock that picks python3: the branch's own
+      # could be rewritten to pass. A local action loads when its step runs, so this comes first.
+      - name: Take main's scripts
+        run: git checkout origin/main -- .github/scripts .github/actions
+      - uses: ./.github/actions/setup-nix
+        with:
+          python: origin/main
       - name: Hard rules
         id: rules
-        run: |
-          git checkout origin/main -- .github/scripts
-          python3 .github/scripts/update_bot.py fix-rules
+        run: python3 .github/scripts/update_bot.py fix-rules
       - name: Review with Claude
         id: claude
         if: steps.rules.outputs.ok == 'true'

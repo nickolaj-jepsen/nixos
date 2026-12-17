@@ -29,6 +29,8 @@ jobs:
         with:
           token: ${{ secrets.BOT_TOKEN }}
       - uses: ./.github/actions/setup-nix
+        with:
+          python: HEAD
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"

@@ -14,6 +14,12 @@ inputs:
     description: Attic auth token (presence triggers attic configuration)
     required: false
     default: ""
+  python:
+    description: >-
+      A git ref whose flake.lock picks the python3 to put on PATH, the one the hosts run and
+      ruff.toml and ty.toml target. Empty: no python3 beyond the runner's own.
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -38,6 +44,18 @@ runs:
         cache: ${{ inputs.attic-cache }}
         token: ${{ inputs.attic-token }}
         skip-use: "true"
+
+    # The ref's lock, not the working tree's: a job that checked out a branch under test can take main's.
+    - name: Put the flake's python3 on PATH
+      if: inputs.python != ''
+      shell: bash
+      env:
+        REF: ${{ inputs.python }}
+      run: |
+        rev=$(git rev-parse --verify "$REF^{commit}")
+        out=$(nix build --no-link --print-out-paths --inputs-from "git+file://$PWD?rev=$rev" nixpkgs#python3)
+        echo "$out/bin" >> "$GITHUB_PATH"
+        "$out/bin/python3" --version
 
     - name: Show substituters
       shell: bash

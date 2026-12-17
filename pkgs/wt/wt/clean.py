@@ -96,7 +96,7 @@ def sweep(args: argparse.Namespace, dry_run: bool) -> tuple[int, int]:
             with RepoLock(item.repo):
                 more, bad = prune(item.repo, dry_run)
                 would, failed = would + more, failed + bad
-        except (ProbeError, SystemExit):
+        except ProbeError, SystemExit:
             # die() already said why; a repository that refuses must not stop the rest.
             continue
     return would, failed

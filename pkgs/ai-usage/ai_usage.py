@@ -139,7 +139,7 @@ def retry_after(error):
         pass
     try:
         when = email.utils.parsedate_to_datetime(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return max(0.0, (when - now()).total_seconds())
 
@@ -332,7 +332,7 @@ def number(value):
     """A quota amount, some of which a server writes as dollars ("$2.10")."""
     try:
         return float(str(value).lstrip("$").strip())
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -345,7 +345,7 @@ def command_code_time(value):
         return datetime.fromtimestamp(numeric / 1000 if numeric > 10_000_000_000 else numeric, UTC)
     try:
         return parse_time(str(value))
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
 
 
@@ -459,7 +459,7 @@ def codex_account_id(cred):
     try:
         payload = cred["access"].split(".")[1]
         claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (IndexError, ValueError):
+    except IndexError, ValueError:
         return None
     return (claims.get(CODEX_AUTH_CLAIM) or {}).get("chatgpt_account_id")
 
@@ -771,7 +771,7 @@ def cache_dir():
 def read_cache(pid):
     try:
         entry = json.loads((cache_dir() / f"{pid}.json").read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError, json.JSONDecodeError:
         return None
     return entry if entry.get("version") == CACHE_VERSION else None
 

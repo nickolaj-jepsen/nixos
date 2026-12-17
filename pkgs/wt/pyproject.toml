@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "wt"
 version = "0.2.0"
 description = "Throwaway git worktrees, landed into the default branch"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 dependencies = ["prompt-toolkit>=3"]
 
 [project.scripts]

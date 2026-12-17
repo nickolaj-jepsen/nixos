@@ -36,6 +36,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+        with:
+          python: HEAD
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
@@ -116,6 +118,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+        with:
+          python: HEAD
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"

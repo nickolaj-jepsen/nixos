@@ -1,6 +1,7 @@
 # Every Python file in the repo: the packages under pkgs/ and the loose scripts modules embed.
 # treefmt runs `ruff check --fix` then `ruff format`, so `just fmt` and CI apply this.
-target-version = "py311"
+# The python3 the hosts run, and CI through the setup-nix action: one interpreter everywhere.
+target-version = "py314"
 line-length = 120
 
 [lint]

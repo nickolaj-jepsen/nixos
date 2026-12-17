@@ -1,7 +1,7 @@
 # `just lint` and the python-types flake check run ty over every Python file, against the
 # interpreter devshell.nix builds with the third-party packages the scripts import.
 [environment]
-python-version = "3.11"
+python-version = "3.14"
 # Tests import their package's module by name, from the package's own folder.
 root = [
   ".",

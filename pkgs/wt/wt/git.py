@@ -6,9 +6,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable
-from typing import NoReturn, TypeVar
-
-T = TypeVar("T")
+from typing import NoReturn
 
 
 class ProbeError(Exception):
@@ -74,7 +72,7 @@ def probe(cwd: str | None, *args: str) -> str:
     return proc.stdout
 
 
-def inspect(context: str, check: Callable[[], T]) -> T:
+def inspect[T](context: str, check: Callable[[], T]) -> T:
     """Run a safety probe, aborting the verb instead of reading a failed probe as a negative answer.
 
     Only a probe that raised counts as a failure: an empty answer, exit status 1 and absent state
