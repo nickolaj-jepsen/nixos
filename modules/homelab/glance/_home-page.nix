@@ -2,11 +2,8 @@
   cfg,
   fpLib,
   lib,
-  services,
   templates,
 }: let
-  statusPort = (builtins.head services.nginx.virtualHosts."status.localhost".listen).port;
-
   groupOrder = ["home" "media" "downloads" "infra"];
   toSite = m:
     {
@@ -50,7 +47,7 @@ in {
           title-url = "https://fireproof.grafana.net/alerting/list";
           cache = "1m";
           # Written by storage-status.service.
-          url = "http://127.0.0.1:${toString statusPort}/storage.json";
+          url = "${cfg.internalStatus.baseUrl}/storage.json";
           template = templates.storage-status;
         }
       ];

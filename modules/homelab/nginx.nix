@@ -8,6 +8,20 @@
     cfg = config.fireproof.homelab;
     ssoCookie = lib.escapeRegex config.services.oauth2-proxy.cookie.name;
   in {
+    options.fireproof.homelab.internalStatus = {
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 8070;
+        description = "Loopback port for nginx's internal status vhost and its consumers.";
+      };
+      baseUrl = lib.mkOption {
+        type = lib.types.str;
+        readOnly = true;
+        default = "http://127.0.0.1:${toString config.fireproof.homelab.internalStatus.port}";
+        description = "Base URL of the internal status vhost, derived from its port.";
+      };
+    };
+
     config = lib.mkIf config.fireproof.homelab.enable {
       networking.firewall.allowedTCPPorts = [80 443];
       fireproof.homelab.exposure.ports = {
@@ -63,7 +77,7 @@
           listen = [
             {
               addr = "127.0.0.1";
-              port = 8070;
+              port = cfg.internalStatus.port;
             }
           ];
           locations."/metrics" = {

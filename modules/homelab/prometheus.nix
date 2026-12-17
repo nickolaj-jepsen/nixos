@@ -7,6 +7,7 @@
     pkgs,
     ...
   }: let
+    cfg = config.fireproof.homelab;
     hasNvidia = lib.elem "nvidia" config.services.xserver.videoDrivers;
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
@@ -30,7 +31,7 @@
         nginx = {
           enable = true;
           listenAddress = "127.0.0.1";
-          scrapeUri = "http://127.0.0.1:8070/metrics";
+          scrapeUri = "${cfg.internalStatus.baseUrl}/metrics";
         };
         postgres = {
           enable = true;

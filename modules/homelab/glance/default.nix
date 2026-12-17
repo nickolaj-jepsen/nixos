@@ -28,10 +28,7 @@
       storage-status = builtins.readFile ./templates/storage-status.tpl;
     };
 
-    homePage = import ./_home-page.nix {
-      inherit cfg fpLib lib templates;
-      inherit (config) services;
-    };
+    homePage = import ./_home-page.nix {inherit cfg fpLib lib templates;};
     workPage = import ./_work-page.nix {inherit templates;};
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
