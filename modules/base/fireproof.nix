@@ -82,12 +82,6 @@ let
         '';
       };
 
-      agents.checkout = lib.mkOption {
-        type = lib.types.str;
-        default = "$HOME/nixos";
-        description = "Where this flake is checked out. The shell expands it.";
-      };
-
       # Same registry pattern for language servers; each agent leaf maps them to its own schema.
       agents.lspServers = lib.mkOption {
         type = lib.types.attrsOf (lib.types.submodule {
