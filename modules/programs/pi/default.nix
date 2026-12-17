@@ -188,6 +188,8 @@ in {
           "auto/deepseek-v4.1-flash"
           "anthropic/claude-sonnet-5-5"
           "anthropic/claude-opus-5-5"
+          "mistral/mistral-5-flash"
+          "mistral/mistral-5-nano"
         ]
         ++ lib.optional config.fireproof.dev.llm.enable "local/*"
         # `*` holds because no free id has a slash.
@@ -393,6 +395,11 @@ in {
             command-code.apiKey = "!cat ${config.age.secrets.command-code-api-key.path}";
             # API credits; a `/login anthropic` OAuth credential would take precedence.
             anthropic.apiKey = "!cat ${config.age.secrets.anthropic-api-key.path}";
+            # pi's bundled Mistral catalog predates Mistral 5.
+            mistral = {
+              apiKey = "!cat ${config.age.secrets.mistral-api-key.path}";
+              models = import ./_mistral-models.nix;
+            };
             # Built-in provider of classifier models, reached from codemode scripts.
             typesafe.apiKey = "!cat ${config.age.secrets.typesafe-api-key.path}";
             tensorx = {

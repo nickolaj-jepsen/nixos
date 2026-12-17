@@ -48,6 +48,13 @@
           roll = "manual";
           mode = "0600";
         };
+        age.secrets.mistral-api-key = {
+          file = ./mistral-api-key.age;
+          description = "Mistral La Plateforme API key";
+          issuer = "Mistral";
+          roll = "manual";
+          mode = "0600";
+        };
         # The Kimi Code plan's API key: the pi provider and ai-usage both read it.
         age.secrets.kimi-coding-api-key = {
           file = ./kimi-coding-api-key.age;
