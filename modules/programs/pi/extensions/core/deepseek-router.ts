@@ -10,7 +10,8 @@ import { execFile } from "node:child_process";
 import type { ExtensionAPI, ExtensionContext, ModelRoute } from "@earendil-works/pi-coding-agent";
 
 const MODEL_ID = "deepseek-v4.1-flash";
-const WINDOWS = ["5h", "7d", "month"] as const;
+const WINDOWS = ["5h", "7d", "30d"] as const;
+type UsageSlot = (typeof WINDOWS)[number];
 const HEADROOM_FLOOR = 20;
 const COMMAND_CODE_SHARE = 0.8;
 const RATE_LIMIT_ERROR = /\b429\b|rate.?limit|too many requests/i;
@@ -27,7 +28,7 @@ interface RouterState {
 }
 
 interface UsageWindow {
-  label: string;
+  slot: UsageSlot;
   usedPct: number;
 }
 
@@ -45,9 +46,9 @@ interface UsageResult {
 export function remainingHeadroom(provider: UsageProvider | undefined): number {
   // A failed fetch with no last-good windows must not look like an empty plan.
   if (!provider || (provider.error && !provider.stale)) return 0;
-  const windows = new Map(provider.windows.map((w) => [w.label, w.usedPct]));
+  const windows = new Map(provider.windows.map((w) => [w.slot, w.usedPct]));
   // Command Code omits untouched rolling windows (their resetAt is zero).
-  return Math.min(...WINDOWS.map((label) => Math.max(0, 100 - (windows.get(label) ?? 0))));
+  return Math.min(...WINDOWS.map((slot) => Math.max(0, 100 - (windows.get(slot) ?? 0))));
 }
 
 function canTakeTraffic(provider: UsageProvider | undefined): boolean {

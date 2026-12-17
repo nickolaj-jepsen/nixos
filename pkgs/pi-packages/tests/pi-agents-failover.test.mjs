@@ -194,8 +194,18 @@ function setup(t, behavior) {
   const usage = join(dir, "ai-usage");
   // The shebang is this Node: `/bin/sh` is not part of the Nix build sandbox.
   const providers = [
-    { id: "opencode-go", stale: false, error: null, windows: [{ label: "5h", usedPct: 30 }] },
-    { id: "command-code", stale: false, error: null, windows: [{ label: "5h", usedPct: 30 }] },
+    {
+      id: "opencode-go",
+      stale: false,
+      error: null,
+      windows: [{ label: "5h", slot: "5h", usedPct: 30 }],
+    },
+    {
+      id: "command-code",
+      stale: false,
+      error: null,
+      windows: [{ label: "5h", slot: "5h", usedPct: 30 }],
+    },
   ];
   writeFileSync(
     usage,
@@ -213,6 +223,17 @@ function setup(t, behavior) {
   });
   return { wrapper: withVirtualFailover(models, runtime, lazy), calls, routed };
 }
+
+test("headroom uses every canonical slot, not display labels", () => {
+  const provider = {
+    windows: [
+      { label: "monthly", slot: "5h", usedPct: 30 },
+      { label: "weekly", slot: "7d", usedPct: 50 },
+      { label: "annual", slot: "30d", usedPct: 80 },
+    ],
+  };
+  assert.equal(routerModule.remainingHeadroom(provider), 20);
+});
 
 test("a child 429 retry switches providers once and keeps the alternate sticky", async (t) => {
   const { wrapper, calls, routed } = setup(t, (model) =>

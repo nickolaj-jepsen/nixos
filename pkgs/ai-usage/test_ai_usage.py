@@ -107,8 +107,8 @@ class Fetch(unittest.TestCase):
 
         p = self.fetch("command-code", answer)
         self.assertEqual(p["absent"], {"5h": "idle"})
-        # pi's router reads these names, and takes a missing one as untouched.
-        self.assertEqual([w["label"] for w in p["windows"]], ["7d", "month"])
+        # pi's router reads the slot, and takes a missing one as untouched.
+        self.assertEqual([(w["label"], w["slot"]) for w in p["windows"]], [("7d", "7d"), ("month", "30d")])
         self.assertEqual(p["notes"][0]["text"], "$58.99 of $70 used")
 
     def test_mistral_budget_windows(self):

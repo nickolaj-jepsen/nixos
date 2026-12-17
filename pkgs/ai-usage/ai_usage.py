@@ -31,7 +31,8 @@ TIMEOUT = 10
 # Projections from the first few % of a window, or from trivial usage, are noise.
 MIN_ELAPSED_PCT = 5
 MIN_USED_PCT = 10
-# The widget's columns. A window's `label` is its own name ("month"); pi's router reads those.
+# The widget's columns. `label` is display text ("month"); pi's router and the widget
+# read the canonical `slot`.
 SLOTS = ("5h", "7d", "30d")
 CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£"}
 # Codex's own usage endpoint, on the private ChatGPT backend its /status card reads.
