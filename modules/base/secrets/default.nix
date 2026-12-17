@@ -82,15 +82,19 @@ in {
     pkgs,
     system,
     ...
-  }: {
+  }: let
     # Here and not under pkgs/: no host installs it, and its tests read _test/.
-    packages.age-secrets = pkgs.callPackage ./_cli/package.nix {inherit inputs;};
+    cli = pkgs.callPackage ./_cli/package.nix {inherit inputs;};
+  in {
+    packages.age-secrets = cli;
 
     checks = lib.optionalAttrs (system == "x86_64-linux") {
       age-secrets = import ./_test {
         inherit pkgs inputs;
         inherit (config.flake) modules;
       };
+      # The VM exercises the module halves, not the CLI package or its unit tests.
+      age-secrets-cli = cli;
     };
   };
 }
