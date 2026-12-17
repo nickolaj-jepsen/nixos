@@ -5,15 +5,7 @@
     pkgs,
     ...
   }: let
-    app = pkgs.python3Packages.buildPythonApplication {
-      pname = "media-integrity";
-      version = "0.1.0";
-      pyproject = true;
-      src = ./.;
-      build-system = [pkgs.python3Packages.setuptools];
-      nativeCheckInputs = [pkgs.python3Packages.pytestCheckHook];
-      meta.mainProgram = "media-integrity";
-    };
+    app = pkgs.media-integrity;
     state = "/var/lib/media-integrity";
     textfile = "/var/lib/node-exporter-textfile";
     metrics = "${textfile}/media-integrity.prom";
