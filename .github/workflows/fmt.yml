@@ -19,6 +19,8 @@ jobs:
       - uses: ./.github/actions/setup-nix
       - name: Check formatting
         run: nix fmt -- --fail-on-change
+      - name: Test update automation
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
   # What `nix flake check` covers minus the real hosts, which the build jobs
   # evaluate, plus the plan for that matrix: a configuration whose toplevel the
