@@ -145,9 +145,7 @@ def npm_cooled(name: str, current: str) -> str:
     ripe = [
         v
         for v in doc["versions"]
-        if "-" not in v
-        and version_key(v) <= ceiling
-        and datetime.fromisoformat(doc["time"][v]) <= NPM_COOLDOWN_CUTOFF
+        if "-" not in v and version_key(v) <= ceiling and datetime.fromisoformat(doc["time"][v]) <= NPM_COOLDOWN_CUTOFF
     ]
     return max([current, *ripe], key=version_key)
 
@@ -157,9 +155,7 @@ def update_claude_code() -> tuple[str, str]:
     old = json.loads(path.read_text())["version"]
     new = fetch("https://downloads.claude.ai/claude-code-releases/latest").decode().strip()
     if new != old:
-        manifest = json.loads(
-            fetch(f"https://downloads.claude.ai/claude-code-releases/{new}/manifest.zst.json")
-        )
+        manifest = json.loads(fetch(f"https://downloads.claude.ai/claude-code-releases/{new}/manifest.zst.json"))
         if manifest.get("version") != new:
             raise RuntimeError(f"manifest for {new} reports version {manifest.get('version')}")
         path.write_text(json.dumps(manifest, indent=2) + "\n")
@@ -170,9 +166,7 @@ def update_pi_coding_agent() -> tuple[str, str]:
     path = PKGS / "pi-coding-agent" / "release.json"
     pins = json.loads(path.read_text())
     old = pins["version"]
-    new = json.loads(fetch("https://registry.npmjs.org/@earendil-works/pi-coding-agent/latest"))[
-        "version"
-    ]
+    new = json.loads(fetch("https://registry.npmjs.org/@earendil-works/pi-coding-agent/latest"))["version"]
     if new != old:
         src_hash, src = prefetch_unpacked(
             f"https://github.com/earendil-works/pi/archive/refs/tags/v{new}.tar.gz", f"pi-{new}-src"
@@ -184,9 +178,7 @@ def update_pi_coding_agent() -> tuple[str, str]:
                     "srcHash": src_hash,
                     "npmDepsHash": prefetch_npm_deps(src / "package-lock.json"),
                     # The generated model catalog is absent from the source tarball.
-                    "modelDataHash": prefetch(
-                        f"https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-{new}.tgz"
-                    ),
+                    "modelDataHash": prefetch(f"https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-{new}.tgz"),
                 },
                 indent=2,
             )

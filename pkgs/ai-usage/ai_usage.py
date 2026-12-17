@@ -238,7 +238,9 @@ def fetch_claude(p):
         spent = 0 < limit <= used
         notes.append(
             note(
-                f"Extra {money(limit, currency)} spent" if spent else f"{money(used, currency)} of {money(limit, currency)} extra",
+                f"Extra {money(limit, currency)} spent"
+                if spent
+                else f"{money(used, currency)} of {money(limit, currency)} extra",
                 f"{money(used, currency)} of {money(limit, currency)} extra usage this month",
                 warn=spent,
             )
@@ -264,7 +266,9 @@ def fetch_opencode_go(p):
         w = usage.get(key)
         if not w or w.get("percent") is None or not w.get("resetsAt"):
             absent[slot] = "unreported"
-        elif key == "rolling" and not w["percent"] and parse_time(w["resetsAt"]) - now() > length - timedelta(minutes=1):
+        elif (
+            key == "rolling" and not w["percent"] and parse_time(w["resetsAt"]) - now() > length - timedelta(minutes=1)
+        ):
             # Untouched, its reset is always five hours from the request: no window is open.
             absent[slot] = "idle"
         else:
@@ -403,11 +407,15 @@ def fetch_command_code(p):
     else:
         # A money-only balance is still useful when the API omits the grant or period.
         absent["30d"] = "unreported"
-        notes = [note(f"{money(remaining, 'USD')} credits left", f"{money(remaining, 'USD')} monthly credits remaining")]
+        notes = [
+            note(f"{money(remaining, 'USD')} credits left", f"{money(remaining, 'USD')} monthly credits remaining")
+        ]
 
     purchased = number(credits.get("purchasedCredits")) or 0
     if purchased > 0:
-        notes.append(note(f"{money(purchased, 'USD')} on-demand", f"{money(purchased, 'USD')} on-demand credits available"))
+        notes.append(
+            note(f"{money(purchased, 'USD')} on-demand", f"{money(purchased, 'USD')} on-demand credits available")
+        )
     return {"windows": windows, "absent": absent, "notes": notes}
 
 
@@ -636,10 +644,7 @@ def kimi_limits(entries, t):
         if row:
             rows.append(row)
     rows.sort(key=lambda row: row[0])
-    return [
-        window(label, used, resets, length, text)
-        for _, label, used, resets, length, text in rows
-    ]
+    return [window(label, used, resets, length, text) for _, label, used, resets, length, text in rows]
 
 
 def fetch_kimi_coding(p):

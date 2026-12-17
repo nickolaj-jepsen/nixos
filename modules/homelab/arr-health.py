@@ -75,17 +75,14 @@ def collect(app, port, previous, current, now):
     version = "v3" if app in ("sonarr", "radarr") else "v1"
 
     def get(path):
-        return request(
-            port, "GET", f"/api/{version}/{path}", headers={"X-Api-Key": key}
-        )
+        return request(port, "GET", f"/api/{version}/{path}", headers={"X-Api-Key": key})
 
     if app == "prowlarr":
         enabled = {i["id"] for i in get("indexer") if i["enable"]}
         disabled = {
             i["indexerId"]
             for i in get("indexerstatus")
-            if i.get("disabledTill")
-            and datetime.fromisoformat(i["disabledTill"]).timestamp() > now
+            if i.get("disabledTill") and datetime.fromisoformat(i["disabledTill"]).timestamp() > now
         }
         metric("available_indexers", app, len(enabled - disabled))
         metric("unavailable_indexers", app, len(enabled & disabled))

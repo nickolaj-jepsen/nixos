@@ -76,15 +76,7 @@ def statuses(streams):
     for name in WANTED:
         yield (
             name,
-            (
-                "ok"
-                if name in text
-                else "invalid"
-                if name in broken
-                else "image_only"
-                if name in image
-                else "missing"
-            ),
+            ("ok" if name in text else "invalid" if name in broken else "image_only" if name in image else "missing"),
         )
 
 
@@ -99,10 +91,7 @@ def main():
         # A video is an item with a video stream; music, folders and people can
         # carry no subtitle worth counting.
         videos = {
-            item
-            for (item,) in connection.execute(
-                "SELECT DISTINCT ItemId FROM MediaStreamInfos WHERE StreamType = 1"
-            )
+            item for (item,) in connection.execute("SELECT DISTINCT ItemId FROM MediaStreamInfos WHERE StreamType = 1")
         }
         streams = {}
         for item, code, codec, external, path in connection.execute(
@@ -122,9 +111,7 @@ def main():
     # does not lose a language when it becomes fully covered.
     for name in WANTED:
         for status in STATUSES:
-            print(
-                f'{METRIC}{{language="{name}",status="{status}"}} {counts[name, status]}'
-            )
+            print(f'{METRIC}{{language="{name}",status="{status}"}} {counts[name, status]}')
     print(f"homelab_media_subtitle_scan_timestamp_seconds {int(time.time())}")
 
 

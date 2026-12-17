@@ -329,8 +329,12 @@ class _Checklist:
             try:
                 cwd, ref = head_of(candidate.repo, candidate.entry)
                 out = probe(
-                    cwd, "log", f"--max-count={_SHOWN}",
-                    "--format=%h%x1f%s%x1f%cr", f"{candidate.repo.default}..{ref}", "--",
+                    cwd,
+                    "log",
+                    f"--max-count={_SHOWN}",
+                    "--format=%h%x1f%s%x1f%cr",
+                    f"{candidate.repo.default}..{ref}",
+                    "--",
                 )
             except ProbeError:
                 out = ""
@@ -355,20 +359,33 @@ class _Checklist:
         if not candidate.entry.open:
             stacked = [b for b in layers(candidate.repo, candidate.entry.name) if b != branch]
             also = f" and its stack layers {', '.join(stacked)}" if stacked else ""
-            lines = [[
-                ("class:drop", "Deletes the branch"), *named,
-                ("", (f"{also} with {UNKNOWN if count is None else count} {noun} not in {base}; "
-                      "prints how to restore it:")),
-            ], *commits]
+            lines = [
+                [
+                    ("class:drop", "Deletes the branch"),
+                    *named,
+                    (
+                        "",
+                        (
+                            f"{also} with {UNKNOWN if count is None else count} {noun} not in {base}; "
+                            "prints how to restore it:"
+                        ),
+                    ),
+                ],
+                *commits,
+            ]
         elif not branch:
             lines = [[("", "Removes the folder; its HEAD is detached.")]]
         elif candidate.finished:
             lines = [[("", "Removes the folder and the branch"), *named, ("class:dim", f": {candidate.finished}.")]]
         else:
-            lines = [[
-                ("", "Removes the folder; the branch"), *named,
-                ("", f" stays with {UNKNOWN if count is None else count} {noun} not in {base}:"),
-            ], *commits]
+            lines = [
+                [
+                    ("", "Removes the folder; the branch"),
+                    *named,
+                    ("", f" stays with {UNKNOWN if count is None else count} {noun} not in {base}:"),
+                ],
+                *commits,
+            ]
         out: list[tuple[str, str]] = []
         for line in lines:
             out += [("", "\n  "), *_clip(line, width - 2)]
@@ -547,8 +564,10 @@ def cmd_clean(args: argparse.Namespace) -> None:
             return
     else:
         print("\n".join(_table(candidates, with_repo)))
-        info("nothing removed: pass --yes to remove these folders and delete the branches named "
-             "above, or run it in a terminal to pick")
+        info(
+            "nothing removed: pass --yes to remove these folders and delete the branches named "
+            "above, or run it in a terminal to pick"
+        )
         return
     if remove(chosen) or failed:
         raise SystemExit(1)

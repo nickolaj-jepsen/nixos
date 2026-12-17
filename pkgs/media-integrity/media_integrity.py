@@ -217,16 +217,11 @@ def arr_library(path, app, on_disk):
             ).fetchall()
         elif app == "sonarr":
             rows = connection.execute(
-                "select s.Path, f.RelativePath, s.Title from EpisodeFiles f"
-                " join Series s on s.Id = f.SeriesId"
+                "select s.Path, f.RelativePath, s.Title from EpisodeFiles f join Series s on s.Id = f.SeriesId"
             ).fetchall()
         else:
             raise ValueError("unknown Arr database")
-        roots = [
-            os.path.normpath(row[0])
-            for row in connection.execute("select Path from RootFolders")
-            if row[0]
-        ]
+        roots = [os.path.normpath(row[0]) for row in connection.execute("select Path from RootFolders") if row[0]]
         files = {}
         for base, relative, title in rows:
             if not relative:
@@ -381,11 +376,7 @@ def collect(config, state, report, log):
 
     # A cached verdict is still a fact about the file that is on disk now.
     for path, entry in known.items():
-        if (
-            path not in probed_now
-            and len(entry) >= 3
-            and entry[2] in ("corrupt", "no_audio", "no_video")
-        ):
+        if path not in probed_now and len(entry) >= 3 and entry[2] in ("corrupt", "no_audio", "no_video"):
             report.add(entry[2], path, cached=True)
 
     # Deep checks rotate: least recently decoded first, a few per run, never the whole library.
@@ -402,9 +393,7 @@ def collect(config, state, report, log):
         state["deep_cursor"] += 1
         state["deep_total"] += 1
         state["deep"][path] = int(started)
-        verdict, detail = deep_check(
-            config["ffmpeg"], path, offset, limits["deep_seconds"], limits["deep_timeout"]
-        )
+        verdict, detail = deep_check(config["ffmpeg"], path, offset, limits["deep_seconds"], limits["deep_timeout"])
         if verdict == "corrupt":
             known[path][2] = "corrupt"
             report.add("corrupt", path, f"decode at {offset:.0f}s: {detail}")

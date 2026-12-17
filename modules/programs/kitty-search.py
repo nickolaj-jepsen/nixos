@@ -44,9 +44,7 @@ USER_VAR = "kitty_search"
 SGR = re.compile(r"(\x1b\[[0-9;:]*m)")
 # Everything kitty's ANSI dump can contain besides SGR: OSC (hyperlinks, prompt
 # marks), other CSI and DCS sequences.
-NON_SGR = re.compile(
-    r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;:?<>=]*[ -/]*[@-ln-~]|\x1bP[^\x1b]*\x1b\\"
-)
+NON_SGR = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;:?<>=]*[ -/]*[@-ln-~]|\x1bP[^\x1b]*\x1b\\")
 ROW_SEP = re.compile(r"(\r\n|\r|\n)")
 
 
@@ -175,9 +173,7 @@ class Search(Handler):
         # Lets the kitty map hand the start-search key to this overlay instead of
         # opening a second search on top of it.
         self.write(f"\x1b]1337;SetUserVar={USER_VAR}=MQ==\x07")
-        self.write(
-            "\x1b[?7l"
-        )  # no autowrap: a row wider than a resized window must not scroll
+        self.write("\x1b[?7l")  # no autowrap: a row wider than a resized window must not scroll
         self.top = self.initial_top = self.max_top()
         self.research()
         self.draw()
@@ -203,11 +199,7 @@ class Search(Handler):
         # Select the newest match above the bottom of the view, so refining the
         # pattern stays near what is on screen.
         bottom_row = self.top + self.rows
-        bottom = (
-            self.buf.row_starts[bottom_row]
-            if bottom_row < len(self.buf)
-            else len(self.buf.text)
-        )
+        bottom = self.buf.row_starts[bottom_row] if bottom_row < len(self.buf) else len(self.buf.text)
         self.current = max(0, bisect_left(self.starts, bottom) - 1)
         self.reveal()
 
@@ -250,9 +242,7 @@ class Search(Handler):
         self.research()
         self.draw()
 
-    def on_key_event(
-        self, key_event: KeyEvent, in_bracketed_paste: bool = False
-    ) -> None:
+    def on_key_event(self, key_event: KeyEvent, in_bracketed_paste: bool = False) -> None:
         if key_event.type is EventType.RELEASE:
             return
         if key_event.text and not key_event.mods_without_locks & ~SHIFT:
@@ -332,19 +322,9 @@ class Search(Handler):
         if not self.matches:
             return spans
         last = self.top + self.rows
-        lo = (
-            self.buf.row_starts[self.top]
-            if self.top < len(self.buf)
-            else len(self.buf.text)
-        )
-        hi = (
-            self.buf.row_starts[last]
-            if last < len(self.buf)
-            else len(self.buf.text) + 1
-        )
-        i = max(
-            0, bisect_left(self.starts, lo) - 1
-        )  # the one before may wrap into view
+        lo = self.buf.row_starts[self.top] if self.top < len(self.buf) else len(self.buf.text)
+        hi = self.buf.row_starts[last] if last < len(self.buf) else len(self.buf.text) + 1
+        i = max(0, bisect_left(self.starts, lo) - 1)  # the one before may wrap into view
         while i < len(self.matches) and self.starts[i] < hi:
             colour = self.current_sgr if i == self.current else self.match_sgr
             for row, start, end in self.buf.row_spans(*self.matches[i]):
@@ -395,12 +375,7 @@ class Search(Handler):
         else:
             shown = fit(head + tail, field).rstrip(" ")
             highlight = "7;" if self.select_all else ""
-            entry = (
-                sgr(highlight + fg(c["box_fg"]), field_bg)
-                + shown
-                + sgr("27")
-                + " " * (field - wcswidth(shown))
-            )
+            entry = sgr(highlight + fg(c["box_fg"]), field_bg) + shown + sgr("27") + " " * (field - wcswidth(shown))
 
         buttons_x = x + 2 + field + 1 + 7 + 1
         self.buttons = {
@@ -437,9 +412,7 @@ def main(args: list[str]) -> str | None:
 
 
 @result_handler(type_of_input="screen-ansi-history", has_ready_notification=True)
-def handle_result(
-    _args: list[str], answer: str | None, target_window_id: int, boss: Any
-) -> None:
+def handle_result(_args: list[str], answer: str | None, target_window_id: int, boss: Any) -> None:
     w = boss.window_id_map.get(target_window_id)
     if w is None or answer is None or not w.screen.is_main_linebuf():
         return

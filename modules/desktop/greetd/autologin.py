@@ -27,8 +27,7 @@ def autologin(user, cmd):
         resp = call({"type": "create_session", "username": user})
         # Info/error lines need no answer; a real prompt means PAM had no
         # cached LUKS passphrase (or it didn't match), so a human must type.
-        while (resp["type"] == "auth_message"
-               and resp["auth_message_type"] in ("info", "error")):
+        while resp["type"] == "auth_message" and resp["auth_message_type"] in ("info", "error"):
             resp = call({"type": "post_auth_message_response"})
         if resp["type"] == "success":
             start = {"type": "start_session", "cmd": cmd, "env": []}
@@ -41,7 +40,7 @@ def autologin(user, cmd):
 def main():
     args = sys.argv[1:]
     sep = args.index("--")
-    user, cmd, greeter = args[0], args[1:sep], args[sep + 1:]
+    user, cmd, greeter = args[0], args[1:sep], args[sep + 1 :]
     try:
         if autologin(user, cmd):
             return

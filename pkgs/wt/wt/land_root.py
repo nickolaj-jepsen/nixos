@@ -46,7 +46,9 @@ def targets_root(repo: Repo, target: str) -> bool:
     if target == root_branch(repo):
         return True
     if branch_exists(repo, target):
-        die(f"{target} is not checked out anywhere; open it with 'wt new {target}' or check it out in {repo.main}, then land")
+        die(
+            f"{target} is not checked out anywhere; open it with 'wt new {target}' or check it out in {repo.main}, then land"
+        )
     return False
 
 
@@ -107,19 +109,28 @@ def _push_default(repo: Repo, args: argparse.Namespace) -> None:
     unpushed = _count(path, f"{upstream}..{repo.default}")
     behind = _count(path, f"{repo.default}..{upstream}")
     if not unpushed:
-        info(f"{repo.default} has nothing that {upstream} lacks; nothing to push"
-             + (f" (it is {behind} commit(s) behind: git -C {path} pull --ff-only)" if behind else ""))
+        info(
+            f"{repo.default} has nothing that {upstream} lacks; nothing to push"
+            + (f" (it is {behind} commit(s) behind: git -C {path} pull --ff-only)" if behind else "")
+        )
         return
     if behind:
         if not args.rebase:
-            die(f"{upstream} is {behind} commit(s) ahead of local {repo.default}; rerun with --rebase "
-                f"to rebase {repo.default} onto it, then push")
+            die(
+                f"{upstream} is {behind} commit(s) ahead of local {repo.default}; rerun with --rebase "
+                f"to rebase {repo.default} onto it, then push"
+            )
         if args.dry_run:
             info(f"would rebase {repo.default} onto {upstream}, then push {unpushed} commit(s)")
             return
         guard_moves(path, lambda: rebase_moves(path, upstream, upstream), f"rebasing {repo.default} onto {upstream}")
-        rebase(Entry(repo.default, repo.default, path), upstream,
-               abort_on_conflict=args.abort_on_conflict, autostash=True, resume="")
+        rebase(
+            Entry(repo.default, repo.default, path),
+            upstream,
+            abort_on_conflict=args.abort_on_conflict,
+            autostash=True,
+            resume="",
+        )
     elif args.dry_run:
         info(f"would push {unpushed} commit(s) of {repo.default} to {upstream}")
         return
@@ -128,8 +139,10 @@ def _push_default(repo: Repo, args: argparse.Namespace) -> None:
 
 def _push(repo: Repo, upstream: str) -> None:
     count = _count(repo.main, f"{upstream}..{repo.default}")
-    proc = run(["git", "-C", repo.main, "push", "--quiet", "origin", f"refs/heads/{repo.default}:refs/heads/{repo.default}"],
-               check=False)
+    proc = run(
+        ["git", "-C", repo.main, "push", "--quiet", "origin", f"refs/heads/{repo.default}:refs/heads/{repo.default}"],
+        check=False,
+    )
     if proc.returncode:
         die(f"git push of {repo.default} failed: {(proc.stderr or proc.stdout).strip()}")
     info(f"pushed {count} commit(s) of {repo.default} to {upstream}")
@@ -158,8 +171,10 @@ def _carve(repo: Repo, args: argparse.Namespace, lock: RepoLock) -> None:
     if not count:
         die(f"{repo.default} has nothing that {upstream} lacks; no PR to open")
     if args.dry_run:
-        info(f"would move {count} commit(s) from {repo.default} to {name}, reset {repo.default} to {upstream}, "
-             f"and open a {'draft ' if args.mode == 'draft' else ''}PR")
+        info(
+            f"would move {count} commit(s) from {repo.default} to {name}, reset {repo.default} to {upstream}, "
+            f"and open a {'draft ' if args.mode == 'draft' else ''}PR"
+        )
         return
     run(["git", "-C", path, "switch", "--quiet", "-c", name])
     run(["git", "-C", path, "branch", "--quiet", "--force", repo.default, upstream])
@@ -191,11 +206,15 @@ def _land_branch(repo: Repo, branch: str, args: argparse.Namespace, lock: RepoLo
             _switch_to_default(repo, branch, merged=False)
         return
     if args.dry_run:
-        info(f"would rebase {branch} onto {repo.default}, fast-forward {repo.default}, "
-             f"switch {path} to it and delete {branch}")
+        info(
+            f"would rebase {branch} onto {repo.default}, fast-forward {repo.default}, "
+            f"switch {path} to it and delete {branch}"
+        )
         return
     guard_moves(path, lambda: rebase_moves(path, repo.default, repo.default), f"rebasing {branch} onto {repo.default}")
-    rebase(Entry(branch, branch, path), repo.default, abort_on_conflict=args.abort_on_conflict, autostash=True, resume="")
+    rebase(
+        Entry(branch, branch, path), repo.default, abort_on_conflict=args.abort_on_conflict, autostash=True, resume=""
+    )
     _finish_branch(repo, branch)
 
 
@@ -203,8 +222,9 @@ def _finish_branch(repo: Repo, branch: str) -> None:
     """Fast-forward <default> onto the rebased branch, then put the primary checkout on <default>."""
     count = inspect(branch, lambda: ahead(repo, branch))
     # <default> is checked out nowhere, so this moves the ref and no files.
-    proc = run(["git", "-C", repo.main, "fetch", "--quiet", ".", f"refs/heads/{branch}:refs/heads/{repo.default}"],
-               check=False)
+    proc = run(
+        ["git", "-C", repo.main, "fetch", "--quiet", ".", f"refs/heads/{branch}:refs/heads/{repo.default}"], check=False
+    )
     if proc.returncode:
         die(f"could not fast-forward {repo.default} onto {branch}: {proc.stderr.strip()}")
     info(f"landed {branch} ({count} commit(s)) onto {repo.default}")
@@ -227,8 +247,10 @@ def _switch_to_default(repo: Repo, branch: str, *, merged: bool) -> None:
     clash = clashes(path, lambda: changed_paths(path, "HEAD", final))
     if clash:
         steps = f"git switch {repo.default}" + (f" && git merge --ff-only {final}" if final != repo.default else "")
-        die(f"{path} has uncommitted changes to {', '.join(clash)}, which switching to {repo.default} would change; "
-            f"it stays on {branch}. Once they are committed or gone: {steps} && git branch -{'D' if merged else 'd'} {branch}")
+        die(
+            f"{path} has uncommitted changes to {', '.join(clash)}, which switching to {repo.default} would change; "
+            f"it stays on {branch}. Once they are committed or gone: {steps} && git branch -{'D' if merged else 'd'} {branch}"
+        )
     run(["git", "-C", path, "switch", "--quiet", repo.default])
     if final != repo.default:
         run(["git", "-C", path, "merge", "--quiet", "--ff-only", final])
@@ -255,7 +277,9 @@ def _land_branch_pr(repo: Repo, branch: str, args: argparse.Namespace, lock: Rep
     elif pr.get("state") == "MERGED":
         _switch_to_default(repo, branch, merged=True)
     elif args.mode == "green":
-        info(f"{path} stays on {branch} until #{pr['number']} merges; rerun 'wt land --green' then to switch back to {repo.default}")
+        info(
+            f"{path} stays on {branch} until #{pr['number']} merges; rerun 'wt land --green' then to switch back to {repo.default}"
+        )
     else:
         info(f"{path} stays on {branch} while #{pr['number']} is open")
 

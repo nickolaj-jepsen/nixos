@@ -101,9 +101,7 @@ def read_only_git() -> Iterator[None]:
 
 def records(repo: Repo) -> dict[str, str]:
     """Closed-or-open worktree name to the branch it last had checked out."""
-    out = run(
-        ["git", "--git-dir", repo.common, "config", "--get-regexp", r"^wt\..*\.head$"], check=False
-    ).stdout
+    out = run(["git", "--git-dir", repo.common, "config", "--get-regexp", r"^wt\..*\.head$"], check=False).stdout
     found: dict[str, str] = {}
     for line in out.splitlines():
         key, _, value = line.partition(" ")
@@ -328,8 +326,19 @@ def applied(repo: Repo, branch: str) -> bool:
 
 def _patch_ids(repo: Repo, revisions: list[str]) -> dict[str, str]:
     """Commit to patch id for the non-merge commits in `revisions`; a commit that changes nothing has none."""
-    log = ["git", "-C", repo.main, "log", "--stdin", "--patch", "--no-merges", "--no-color", "--no-ext-diff",
-           "--no-textconv", "--format=commit %H"]
+    log = [
+        "git",
+        "-C",
+        repo.main,
+        "log",
+        "--stdin",
+        "--patch",
+        "--no-merges",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--format=commit %H",
+    ]
     # Piped as bytes between the two: patches are large and need not be text.
     patches = subprocess.Popen(log, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     ids = subprocess.Popen(["git", "patch-id", "--stable"], stdin=patches.stdout, stdout=subprocess.PIPE)

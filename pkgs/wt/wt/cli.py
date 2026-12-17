@@ -101,17 +101,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     land.add_argument("target", nargs="?", help="worktree name, path, branch, or . (default) for the current checkout")
     land.add_argument("--dry-run", action="store_true", help="say what would happen")
-    land.add_argument("--abort-on-conflict", action="store_true", help="abort the rebase on conflict instead of pausing")
-    land.add_argument("--continue", dest="continue_rebase", action="store_true", help="finish a paused rebase, then land")
+    land.add_argument(
+        "--abort-on-conflict", action="store_true", help="abort the rebase on conflict instead of pausing"
+    )
+    land.add_argument(
+        "--continue", dest="continue_rebase", action="store_true", help="finish a paused rebase, then land"
+    )
     land.add_argument("--abort", action="store_true", help="abort a paused rebase")
     mode = land.add_mutually_exclusive_group()
     mode.add_argument("--draft", dest="mode", action="store_const", const="draft", help="open a draft PR")
     mode.add_argument("--pr", dest="mode", action="store_const", const="pr", help="open a PR ready for review")
-    mode.add_argument("--green", dest="mode", action="store_const", const="green", help="open a PR and merge it on green")
+    mode.add_argument(
+        "--green", dest="mode", action="store_const", const="green", help="open a PR and merge it on green"
+    )
     land.add_argument("--title", help="PR title")
     land.add_argument("--body-file", help="PR body, from a file")
     land.add_argument("--timeout", default="30m", help="how long --green waits for checks (default 30m)")
-    land.add_argument("--rebase", action="store_true", help="primary checkout on <default>: rebase it onto origin's first")
+    land.add_argument(
+        "--rebase", action="store_true", help="primary checkout on <default>: rebase it onto origin's first"
+    )
     land.add_argument("--branch", help="primary checkout on <default>: the new branch a PR's commits move to")
     land.set_defaults(func=cmd_land)
 
@@ -128,7 +136,9 @@ def build_parser() -> argparse.ArgumentParser:
         "are deleted; `wt clean` sweeps the finished branches of other closed worktrees. With several\n"
         "names, one that refuses does not stop the rest, and the exit is 1.",
     )
-    close.add_argument("targets", nargs="*", metavar="name", help="worktree name, path, or . (default) for the current one")
+    close.add_argument(
+        "targets", nargs="*", metavar="name", help="worktree name, path, or . (default) for the current one"
+    )
     close.set_defaults(func=cmd_close)
 
     promote = _verb(

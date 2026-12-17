@@ -76,7 +76,9 @@ def _require_checkout_ready(repo: Repo, branch: str, checkout: str | None) -> No
         return
     clash = sorted(dirty_paths & inspect(branch, lambda: _incoming_paths(repo, branch)))
     if not clash:
-        info(f"{checkout} has uncommitted changes in {len(dirty_paths)} path(s) this branch does not touch; leaving them")
+        info(
+            f"{checkout} has uncommitted changes in {len(dirty_paths)} path(s) this branch does not touch; leaving them"
+        )
         return
     die(
         f"{checkout} has uncommitted changes to {', '.join(clash)}, which {branch} also changes, "
@@ -153,8 +155,7 @@ def rebase(
     suffix = f" {target}" if target else ""
     die(
         f"rebase paused in {path}; resolve the conflicts, then "
-        f"'wt land --continue{suffix}' or 'wt land --abort{suffix}'"
-        + ("" if target else f" from {path}")
+        f"'wt land --continue{suffix}' or 'wt land --abort{suffix}'" + ("" if target else f" from {path}")
     )
 
 
@@ -184,8 +185,10 @@ def close_after_landing(repo: Repo, entry: Entry) -> None:
         info(f"{entry.name} is closed already")
         return
     if is_within(os.getcwd(), os.path.realpath(entry.path or "")):
-        info(f"{entry.name} stays open while you are in it; from outside, 'wt close {entry.name}' closes it "
-             "and 'wt clean --finished --yes' closes every landed one")
+        info(
+            f"{entry.name} stays open while you are in it; from outside, 'wt close {entry.name}' closes it "
+            "and 'wt clean --finished --yes' closes every landed one"
+        )
         return
     close_entry(repo, entry)
 
@@ -265,10 +268,14 @@ def _publish(repo: Repo, entry: Entry) -> None:
         if not sits_on(path, upstream, repo.default):
             if root:
                 # The primary checkout is shared, so the rebase must not overwrite anyone's uncommitted work.
-                guard_moves(path, lambda: rebase_moves(path, upstream, repo.default), f"rebasing {branch} onto {upstream}")
+                guard_moves(
+                    path, lambda: rebase_moves(path, upstream, repo.default), f"rebasing {branch} onto {upstream}"
+                )
             info(f"rebasing {branch} onto {upstream}")
             extra = ["--autostash"] if root else []
-            if run(["git", "-C", path, "rebase", "--quiet", *extra, "--onto", upstream, repo.default], check=False).returncode:
+            if run(
+                ["git", "-C", path, "rebase", "--quiet", *extra, "--onto", upstream, repo.default], check=False
+            ).returncode:
                 run(["git", "-C", path, "rebase", "--abort"], check=False)
                 retry = "" if root else f" {entry.name}"
                 die(
@@ -358,8 +365,10 @@ def _report_behind(repo: Repo) -> None:
         # A freshness note is not worth failing a merge that already happened.
         return
     if behind:
-        info(f"local {repo.default} is {behind} commit(s) behind origin/{repo.default}; "
-             f"git -C {default_checkout(repo) or repo.main} pull --ff-only")
+        info(
+            f"local {repo.default} is {behind} commit(s) behind origin/{repo.default}; "
+            f"git -C {default_checkout(repo) or repo.main} pull --ff-only"
+        )
 
 
 def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, lock: RepoLock) -> dict | None:
@@ -404,9 +413,7 @@ def land_pr(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, lock:
     return pr
 
 
-def _land_stack(
-    repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, layered: dict, lock: RepoLock
-) -> None:
+def _land_stack(repo: Repo, entry: Entry, args: argparse.Namespace, mode: str, layered: dict, lock: RepoLock) -> None:
     path = entry.path or ""
     names = [branch["name"] for branch in layered.get("branches", [])]
     if args.dry_run:
@@ -421,8 +428,10 @@ def _land_stack(
         if prs:
             _wait_for_checks(repo, lock, prs, _duration(args.timeout))
             if not os.path.isdir(path):
-                die(f"{entry.name} was closed while its checks ran, and gh stack merges from its folder; "
-                    f"'wt new {entry.name}' reopens it, then rerun 'wt land --green'")
+                die(
+                    f"{entry.name} was closed while its checks ran, and gh stack merges from its folder; "
+                    f"'wt new {entry.name}' reopens it, then rerun 'wt land --green'"
+                )
             _gh(path, "stack", "merge", str(prs[-1]), "--yes", "--rebase")
             info(f"merged the stack up to #{prs[-1]} into {repo.default}")
             merged_heads.cache_clear()

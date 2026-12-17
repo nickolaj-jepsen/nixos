@@ -255,8 +255,7 @@ def test_probe_reports_what_is_missing(tmp_path, tools):
     tools["answer"](broken, "corrupt")
 
     verdicts = {
-        path: media_integrity.probe(tools["ffprobe"], str(path), 10)[0]
-        for path in (good, silent, blind, broken)
+        path: media_integrity.probe(tools["ffprobe"], str(path), 10)[0] for path in (good, silent, blind, broken)
     }
 
     assert verdicts == {good: "ok", silent: "no_audio", blind: "no_video", broken: "corrupt"}
@@ -281,12 +280,8 @@ def test_findings_across_disk_arr_and_jellyfin(library, tools):
     }
     assert [Path(item["path"]).name for item in report["details"]["orphaned"]] == ["Orphan (1999).mkv"]
     assert [Path(item["path"]).name for item in report["details"]["missing_file"]] == ["Gone (2010).mkv"]
-    assert [Path(item["path"]).name for item in report["details"]["missing_metadata"]] == [
-        "Nameless (2001) DVD.mkv"
-    ]
-    assert [Path(item["path"]).name for item in report["details"]["jellyfin_untracked"]] == [
-        "Stray (2005).mkv"
-    ]
+    assert [Path(item["path"]).name for item in report["details"]["missing_metadata"]] == ["Nameless (2001) DVD.mkv"]
+    assert [Path(item["path"]).name for item in report["details"]["jellyfin_untracked"]] == ["Stray (2005).mkv"]
     assert report["details"]["duplicate"][0]["path"].startswith(str(library["movie"]))
     # A tracked file with an extension the scan skips is present, not missing.
     assert "Disc (2003).iso" not in json.dumps(report["details"]["missing_file"])

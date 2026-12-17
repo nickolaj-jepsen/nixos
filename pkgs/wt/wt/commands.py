@@ -46,7 +46,6 @@ from .worktrees import (
 STATUS_VERSION = 4
 
 
-
 def _each(targets: list[str], act: Callable[[str], None]) -> None:
     """Run `act` on each target; one that refuses does not stop the rest, and the command then exits 1."""
     failed = False
@@ -110,7 +109,9 @@ def copy_worktreeinclude(repo: Repo, dest: str) -> None:
 def submodules(checkout: str) -> dict[str, str]:
     """Path to name of the submodules `.gitmodules` declares in `checkout`; none without the file."""
     pattern = r"^submodule\..*\.path$"
-    proc = run(["git", "-C", checkout, "config", "--file", ".gitmodules", "--null", "--get-regexp", pattern], check=False)
+    proc = run(
+        ["git", "-C", checkout, "config", "--file", ".gitmodules", "--null", "--get-regexp", pattern], check=False
+    )
     found: dict[str, str] = {}
     for record in proc.stdout.split("\0"):
         key, _, path = record.partition("\n")
@@ -159,8 +160,21 @@ def populate_submodules(repo: Repo, dest: str) -> None:
         source = os.path.join(repo.main, sub)
         target = os.path.join(dest, sub)
         cloned = run(
-            ["git", "-C", dest, "-c", "protocol.file.allow=always", "-c", f"submodule.{name}.url={source}",
-             "submodule", "update", "--quiet", "--init", "--", sub],
+            [
+                "git",
+                "-C",
+                dest,
+                "-c",
+                "protocol.file.allow=always",
+                "-c",
+                f"submodule.{name}.url={source}",
+                "submodule",
+                "update",
+                "--quiet",
+                "--init",
+                "--",
+                sub,
+            ],
             check=False,
         )
         url = git(repo.main, "config", f"submodule.{name}.url", check=False).strip()
@@ -169,7 +183,10 @@ def populate_submodules(repo: Repo, dest: str) -> None:
         if cloned.returncode != 0:
             info(f"{sub} is pinned to a commit the primary checkout lacks; run 'git submodule update --init' in {dest}")
             continue
-        if git(source, "rev-parse", "HEAD", check=False).strip() != git(target, "rev-parse", "HEAD", check=False).strip():
+        if (
+            git(source, "rev-parse", "HEAD", check=False).strip()
+            != git(target, "rev-parse", "HEAD", check=False).strip()
+        ):
             info(f"{sub} is on another commit than in the primary checkout, so its ignored paths were not copied")
             continue
         excludes = _patterns_inside(os.path.join(repo.main, ".worktreeinclude"), sub)
@@ -241,8 +258,10 @@ def _base(repo: Repo, base: str | None) -> str:
     if git_ok(repo.main, "merge-base", "--is-ancestor", remote, local):
         info(f"local {repo.default} has {unpushed} commit(s) not on origin; the new branch includes them")
         return repo.default
-    info(f"local {repo.default} has {unpushed} commit(s) {upstream} lacks, and the other way around; "
-         f"basing on {upstream} (pass {repo.default} as the base for the local one)")
+    info(
+        f"local {repo.default} has {unpushed} commit(s) {upstream} lacks, and the other way around; "
+        f"basing on {upstream} (pass {repo.default} as the base for the local one)"
+    )
     return upstream
 
 
@@ -323,8 +342,20 @@ def _commit_wip(path: str, name: str) -> None:
     run(["git", "-C", path, "add", "--all"])
     # Signing could prompt for a key at session exit, and a wip commit never lands anyway.
     proc = run(
-        ["git", "-C", path, "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
-         "-m", f"wip: {name}", "-m", WIP_TRAILER],
+        [
+            "git",
+            "-C",
+            path,
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "--no-verify",
+            "-m",
+            f"wip: {name}",
+            "-m",
+            WIP_TRAILER,
+        ],
         check=False,
     )
     if proc.returncode != 0:
@@ -377,7 +408,9 @@ def check_closable(repo: Repo, entry: Entry) -> None:
         if _populated(path, sub):
             work = inspect(context, lambda sub=sub: _submodule_work(repo, path, sub))
             if work:
-                die(f"'{entry.name}' has {work} in submodule {sub}, which closing deletes; save or discard it there first")
+                die(
+                    f"'{entry.name}' has {work} in submodule {sub}, which closing deletes; save or discard it there first"
+                )
     if not entry.branch:
         if inspect(context, lambda: dirty(path)):
             die(f"'{entry.name}' is detached with uncommitted changes; put them on a branch first")
@@ -553,8 +586,10 @@ def close_entry(repo: Repo, entry: Entry) -> None:
     settle_branches(repo, entry.name, [*stacked, entry.branch] if entry.branch else stacked)
     if branch_exists(repo, entry.branch):
         try:
-            info(f"{entry.branch} keeps {ahead(repo, entry.branch)} commit(s) not in {repo.default}; "
-                 f"'wt new {entry.name}' reopens it")
+            info(
+                f"{entry.branch} keeps {ahead(repo, entry.branch)} commit(s) not in {repo.default}; "
+                f"'wt new {entry.name}' reopens it"
+            )
         except ProbeError:
             info(f"{entry.branch} is kept; 'wt new {entry.name}' reopens it")
 
@@ -598,7 +633,9 @@ def drop_entry(repo: Repo, entry: Entry) -> None:
     else:
         # Only data that is still somewhere else can be dropped without a recovery point.
         if not entry.branch and entry.head:
-            info(f"'{entry.name}' was detached at {entry.head}; keep it with: git branch recovered/{entry.name} {entry.head}")
+            info(
+                f"'{entry.name}' was detached at {entry.head}; keep it with: git branch recovered/{entry.name} {entry.head}"
+            )
         # A stale registration still claims its branch: pruned, or the branch delete refuses.
         prune_registration(repo, entry.registration)
     clear_record(repo, entry.name)

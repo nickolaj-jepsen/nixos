@@ -32,7 +32,11 @@ def reported_build_directory(worktree: str) -> str | None:
         result = subprocess.run(
             ["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline", "--manifest-path", manifest],
             cwd=os.path.dirname(os.path.normpath(worktree)),
-            stdin=subprocess.DEVNULL, text=True, capture_output=True, check=False, timeout=120,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=120,
         )
         if result.returncode != 0:
             raise ValueError(f"cargo exited {result.returncode}")
@@ -199,7 +203,10 @@ def _copy(source: str, target: str) -> None:
     try:
         result = subprocess.run(
             ["cp", "-a", "--reflink=always", "--", source, copy],
-            stdin=subprocess.DEVNULL, text=True, capture_output=True, check=False,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         if result.returncode != 0:
             reason = (result.stderr.strip().splitlines() or [""])[0]

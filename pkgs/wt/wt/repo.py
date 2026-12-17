@@ -72,10 +72,13 @@ def default_branch(common: str) -> str:
         ref = proc.stdout.strip()
         return ref.removeprefix("refs/remotes/origin/")
     for branch in ("main", "master"):
-        if run(
-            ["git", "--git-dir", common, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
-            check=False,
-        ).returncode == 0:
+        if (
+            run(
+                ["git", "--git-dir", common, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
+                check=False,
+            ).returncode
+            == 0
+        ):
             return branch
     raise RepoError("could not determine default branch (no origin/HEAD, no main, no master)")
 
@@ -287,10 +290,7 @@ class RepoLock:
                     holder = (self.handle.read() or "").strip()
                     self.handle.close()
                     self.handle = None
-                    die(
-                        "another wt is mutating this repository"
-                        + (f" (pid {holder})" if holder else "")
-                    )
+                    die("another wt is mutating this repository" + (f" (pid {holder})" if holder else ""))
                 time.sleep(0.1)
         self.handle.seek(0)
         self.handle.truncate()

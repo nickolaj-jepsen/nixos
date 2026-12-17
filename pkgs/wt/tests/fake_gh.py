@@ -96,7 +96,7 @@ def main(argv: list[str]) -> None:
     elif head == ["stack", "view"]:
         stack = load("stack.json", None)
         if stack is None:
-            fail('✗ current branch is not part of a stack', 2)
+            fail("✗ current branch is not part of a stack", 2)
         print(json.dumps(stack))
     elif head == ["stack", "submit"]:
         stack = load("stack.json", {})

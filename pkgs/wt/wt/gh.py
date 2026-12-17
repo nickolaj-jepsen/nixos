@@ -26,7 +26,12 @@ class GhError(Exception):
 def gh(cwd: str, *args: str) -> str:
     try:
         proc = subprocess.run(
-            ["gh", *args], cwd=cwd, capture_output=True, text=True, env={**os.environ, **_ENV}, timeout=_TIMEOUT,
+            ["gh", *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            env={**os.environ, **_ENV},
+            timeout=_TIMEOUT,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -127,7 +132,9 @@ def requires_checks(path: str, branch: str) -> bool:
     except (GhError, ValueError, AttributeError):
         pass
     try:
-        protection = json.loads(gh(path, "api", f"repos/{{owner}}/{{repo}}/branches/{branch}/protection/required_status_checks"))
+        protection = json.loads(
+            gh(path, "api", f"repos/{{owner}}/{{repo}}/branches/{branch}/protection/required_status_checks")
+        )
         return bool(protection.get("contexts") or protection.get("checks"))
     except (GhError, ValueError, AttributeError):
         return False

@@ -152,16 +152,38 @@ METADATA = json.dumps(
                 "type": "luks2",
                 "key_size": 64,
                 "af": {"type": "luks1", "stripes": 4000, "hash": "sha256"},
-                "area": {"type": "raw", "offset": str(SLOT), "size": "258048",
-                         "encryption": "aes-xts-plain64", "key_size": 64},
+                "area": {
+                    "type": "raw",
+                    "offset": str(SLOT),
+                    "size": "258048",
+                    "encryption": "aes-xts-plain64",
+                    "key_size": 64,
+                },
                 "kdf": {"type": "argon2id", "time": 4, "memory": 1048576, "cpus": 4, "salt": b64()},
             }
         },
         "tokens": {},
-        "segments": {"0": {"type": "crypt", "offset": "16777216", "size": "dynamic", "iv_tweak": "0",
-                           "encryption": "aes-xts-plain64", "sector_size": 512}},
-        "digests": {"0": {"type": "pbkdf2", "keyslots": ["0"], "segments": ["0"], "hash": "sha256",
-                          "iterations": 180224, "salt": b64(), "digest": b64()}},
+        "segments": {
+            "0": {
+                "type": "crypt",
+                "offset": "16777216",
+                "size": "dynamic",
+                "iv_tweak": "0",
+                "encryption": "aes-xts-plain64",
+                "sector_size": 512,
+            }
+        },
+        "digests": {
+            "0": {
+                "type": "pbkdf2",
+                "keyslots": ["0"],
+                "segments": ["0"],
+                "hash": "sha256",
+                "iterations": 180224,
+                "salt": b64(),
+                "digest": b64(),
+            }
+        },
         "config": {"json_size": "12288", "keyslots_size": "16744448"},
     },
     separators=(",", ":"),

@@ -43,10 +43,7 @@ for source in map(Path, sys.argv[1:]):
             old_manifest = root / old / "meta.json"
             if old_manifest.is_file():
                 prior = json.loads(old_manifest.read_bytes())
-                if (
-                    prior.get("guid") == pin["guid"]
-                    and prior.get("status") == "Disabled"
-                ):
+                if prior.get("guid") == pin["guid"] and prior.get("status") == "Disabled":
                     pin["status"] = "Disabled"
     if not meta or meta.get("autoUpdate") is not False:
         manifest.write_text(json.dumps({**pin, **meta, "autoUpdate": False}))

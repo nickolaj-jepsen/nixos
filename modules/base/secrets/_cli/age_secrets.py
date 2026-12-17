@@ -113,7 +113,14 @@ class Repo:
     def plan(self):
         """What the flake says, as ../default.nix lays it out."""
         result = subprocess.run(
-            ["nix", "--extra-experimental-features", "nix-command flakes", "eval", "--json", f"{self.root}#secretsPlan"],
+            [
+                "nix",
+                "--extra-experimental-features",
+                "nix-command flakes",
+                "eval",
+                "--json",
+                f"{self.root}#secretsPlan",
+            ],
             stdout=subprocess.PIPE,
             check=False,
         )
@@ -130,7 +137,11 @@ class Repo:
     @functools.cached_property
     def readers(self):
         """{"<host>/<half>": {"identity": path on the host, "recipient": its .pub here, "secrets": [...]}}"""
-        return {f"{host}/{half}": reader for host, facts in self.plan["hosts"].items() for half, reader in facts["readers"].items()}
+        return {
+            f"{host}/{half}": reader
+            for host, facts in self.plan["hosts"].items()
+            for half, reader in facts["readers"].items()
+        }
 
     @functools.cached_property
     def declared(self):
@@ -146,16 +157,22 @@ class Repo:
             entry = found.setdefault(secret["file"], {**facts, "readers": set()})
             for key, value in facts.items():
                 if entry[key] != value:
-                    raise Fail(f"{secret['file']} is declared twice with a different `{key}`: {entry[key]!r} and {value!r}")
+                    raise Fail(
+                        f"{secret['file']} is declared twice with a different `{key}`: {entry[key]!r} and {value!r}"
+                    )
             if "/" in reader:
                 entry["readers"].add(reader)
         files = {}
         for file, entry in found.items():
             if Path(file).name != f"{entry['name']}.age":
-                raise Fail(f"{entry['name']} is declared with the file {file}: a file is named after its secret, {entry['name']}.age")
+                raise Fail(
+                    f"{entry['name']} is declared with the file {file}: a file is named after its secret, {entry['name']}.age"
+                )
             other = files.setdefault(entry["name"], file)
             if other != file:
-                raise Fail(f"two files are declared as {entry['name']}: {other} and {file}. A name is one secret on every host.")
+                raise Fail(
+                    f"two files are declared as {entry['name']}: {other} and {file}. A name is one secret on every host."
+                )
         return found
 
     @functools.cached_property
@@ -168,7 +185,11 @@ class Repo:
         if arg in self.names:
             return self.names[arg]
         path = Path(arg).resolve()
-        if path.suffix == ".age" and path.is_relative_to(self.root) and (path.exists() or str(path.relative_to(self.root)) in self.declared):
+        if (
+            path.suffix == ".age"
+            and path.is_relative_to(self.root)
+            and (path.exists() or str(path.relative_to(self.root)) in self.declared)
+        ):
             return str(path.relative_to(self.root))
         raise Fail(f"no secret is declared as {arg}, and it is not a path to an .age file here: see `just secret list`")
 
@@ -186,7 +207,9 @@ class Repo:
             text=True,
         )
         files = {file for file in listed.stdout.split("\0") if file and (self.root / file).exists()}
-        return {file for file in files if not any(Path(file).is_relative_to(ignored) for ignored in self.plan["ignore"])}
+        return {
+            file for file in files if not any(Path(file).is_relative_to(ignored) for ignored in self.plan["ignore"])
+        }
 
     def files(self):
         """Every file to look after: the declared ones, and whatever else is on disk."""
@@ -229,10 +252,21 @@ class Repo:
     def decrypt(self, file):
         """The plaintext, read with a master: the stubs beside the masters' .pub, or whatever AGE_SECRETS_IDENTITY names."""
         override = os.environ.get("AGE_SECRETS_IDENTITY")
-        identities = override.split(os.pathsep) if override else sorted(map(str, (self.root / self.plan["masters"]).glob("*.identity")))
+        identities = (
+            override.split(os.pathsep)
+            if override
+            else sorted(map(str, (self.root / self.plan["masters"]).glob("*.identity")))
+        )
         if not identities:
-            raise Fail(f"nothing to decrypt with: no {self.plan['masters']}/*.identity, and AGE_SECRETS_IDENTITY is not set")
-        args = ["age", "--decrypt", *(arg for identity in identities for arg in ("-i", identity)), str(self.root / file)]
+            raise Fail(
+                f"nothing to decrypt with: no {self.plan['masters']}/*.identity, and AGE_SECRETS_IDENTITY is not set"
+            )
+        args = [
+            "age",
+            "--decrypt",
+            *(arg for identity in identities for arg in ("-i", identity)),
+            str(self.root / file),
+        ]
         result = subprocess.run(args, stdout=subprocess.PIPE, check=False)
         if result.returncode:
             raise Fail(f"could not decrypt {self.label(file)}: is a master identity (the YubiKey) present?")
@@ -242,11 +276,19 @@ class Repo:
         recipients = self.recipients(file)
         classic = [reader for reader, recipient in recipients.items() if not recipient.startswith(POST_QUANTUM)]
         if classic:
-            raise Fail(f"not post-quantum, and age will not mix those with keys that are: {', '.join(classic)}. Replace them first.")
+            raise Fail(
+                f"not post-quantum, and age will not mix those with keys that are: {', '.join(classic)}. Replace them first."
+            )
         path = self.root / file
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
-        args = ["age", "--encrypt", "-o", str(tmp), *(arg for recipient in recipients.values() for arg in ("-r", recipient))]
+        args = [
+            "age",
+            "--encrypt",
+            "-o",
+            str(tmp),
+            *(arg for recipient in recipients.values() for arg in ("-r", recipient)),
+        ]
         if subprocess.run(args, input=plaintext, check=False).returncode:
             tmp.unlink(missing_ok=True)
             raise Fail(f"could not encrypt {self.label(file)}")
@@ -258,22 +300,34 @@ class Repo:
         """Write the manifest and stage it with the files it lists: the flake cannot see an untracked file."""
         current = {self.digest(file): file for file in self.files() if (self.root / file).exists()}
         # The name is only a label, for a diff a person can read.
-        kept = {digest: entry | {"name": self.label(current[digest])} for digest, entry in self.manifest.items() if digest in current}
+        kept = {
+            digest: entry | {"name": self.label(current[digest])}
+            for digest, entry in self.manifest.items()
+            if digest in current
+        }
         self.manifest.clear()
         self.manifest.update(kept)
         path = self.root / self.plan["manifest"]
         ordered = dict(sorted(kept.items(), key=lambda item: item[1]["name"]))
         path.write_text(json.dumps(ordered, indent=2) + "\n")
-        subprocess.run(["git", "add", "--", self.plan["manifest"], *(current[digest] for digest in kept)], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "add", "--", self.plan["manifest"], *(current[digest] for digest in kept)],
+            cwd=self.root,
+            check=True,
+        )
         if unenrolled := self.unenrolled():
-            note(f"Left out, not enrolled yet: {', '.join(unenrolled)}. `just secret enrol <host>`, then `just secret rekey`.")
+            note(
+                f"Left out, not enrolled yet: {', '.join(unenrolled)}. `just secret enrol <host>`, then `just secret rekey`."
+            )
 
 
 def cmd_set(repo, args):
     file = repo.resolve(args.secret)
     name = repo.label(file)
     if (repo.root / file).exists() and not args.force:
-        raise Fail(f"{name} exists and this would replace it: `just secret edit {name}` edits in place, --force overwrites")
+        raise Fail(
+            f"{name} exists and this would replace it: `just secret edit {name}` edits in place, --force overwrites"
+        )
     if sys.stdin.isatty():
         # Hidden, and with no newline after it.
         plaintext = getpass.getpass(f"{name}: ").encode()
@@ -343,7 +397,16 @@ def cmd_list(repo, _args):
     for file, state in repo.states().items():
         facts = repo.declared.get(file, {})
         roll = ", ".join(filter(None, [facts.get("roll"), *facts.get("flags", ())]))
-        rows.append((state, repo.label(file), facts.get("description") or "-", facts.get("issuer") or "-", roll or "-", hosts_of(facts.get("readers", ()))))
+        rows.append(
+            (
+                state,
+                repo.label(file),
+                facts.get("description") or "-",
+                facts.get("issuer") or "-",
+                roll or "-",
+                hosts_of(facts.get("readers", ())),
+            )
+        )
     widths = [max(map(len, column)) for column in zip(*rows)]
     for row in rows:
         print("  ".join(f"{cell:<{width}}" for cell, width in zip(row, widths)).rstrip())
@@ -362,7 +425,10 @@ def cmd_check(repo, _args):
     """Silent unless something is wrong: every file ok, and every declaring host enrolled."""
     problems = [f"{repo.label(file)}: {REMEDIES[state]}" for file, state in repo.states().items() if state != "ok"]
     # A file is ok without its unenrolled readers, but their host cannot build.
-    problems += [f"{reader}: not enrolled: `just secret enrol {reader.split('/')[0]}`, then `just secret rekey`" for reader in repo.unenrolled()]
+    problems += [
+        f"{reader}: not enrolled: `just secret enrol {reader.split('/')[0]}`, then `just secret rekey`"
+        for reader in repo.unenrolled()
+    ]
     if problems:
         raise Fail("\n  ".join(["these need attention:", *problems]))
 
@@ -376,10 +442,14 @@ def cmd_enrol(repo, args):
     host = hosts[name]
     pubs = {half: repo.root / reader["recipient"] for half, reader in host["readers"].items()}
     if any(pub.exists() for pub in pubs.values()) and not (args.rotate or args.into):
-        raise Fail(f"{name} is already enrolled; --rotate gives it new identities (the old ones keep decrypting until the rekey and switch that follow)")
+        raise Fail(
+            f"{name} is already enrolled; --rotate gives it new identities (the old ones keep decrypting until the rekey and switch that follow)"
+        )
 
     for half, reader in host["readers"].items():
-        keygen = subprocess.run(["age-keygen", "-pq"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, text=True)
+        keygen = subprocess.run(
+            ["age-keygen", "-pq"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, text=True
+        )
         identity = keygen.stdout
         recipient = next(line.split(": ", 1)[1] for line in identity.splitlines() if line.startswith("# public key: "))
 
@@ -422,7 +492,10 @@ def main():
     parser.add_argument("--root", help="the repository; the nearest flake.nix from here upwards when omitted")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("list", help="every secret: its state (ok, stale, missing, undeclared), what it is, how it rolls and the hosts that read it")
+    commands.add_parser(
+        "list",
+        help="every secret: its state (ok, stale, missing, undeclared), what it is, how it rolls and the hosts that read it",
+    )
     commands.add_parser("check", help="exit 1 unless every secret is ok and every declaring host is enrolled")
     commands.add_parser("show", help="print a secret").add_argument("secret")
     commands.add_parser("edit", help="edit a secret in $EDITOR").add_argument("secret")
@@ -431,7 +504,9 @@ def main():
     write.add_argument("secret")
     write.add_argument("--force", action="store_true", help="overwrite an existing secret")
 
-    commands.add_parser("rotate", help="give secrets that declare `generate` a new value, or their first").add_argument("secrets", nargs="+")
+    commands.add_parser("rotate", help="give secrets that declare `generate` a new value, or their first").add_argument(
+        "secrets", nargs="+"
+    )
     commands.add_parser("rekey", help="re-encrypt the files whose readers changed")
 
     enrol = commands.add_parser("enrol", help="give a host fresh age identities")

@@ -1398,7 +1398,9 @@ class GitHub(Base):
         self.git("reset", "-q", "--hard", "HEAD~")
         path = self.new("feat/gone")
         self.assertEqual(self.subject(cwd=str(path)), "base")
-        self.assertNotEqual(self.git("rev-parse", "--abbrev-ref", "@{u}", cwd=str(path), check=False).strip(), "origin/feat/gone")
+        self.assertNotEqual(
+            self.git("rev-parse", "--abbrev-ref", "@{u}", cwd=str(path), check=False).strip(), "origin/feat/gone"
+        )
 
     def test_new_starts_from_local_main_when_it_has_unpushed_commits(self) -> None:
         self.write("c.txt", "landed\n")
@@ -1495,8 +1497,12 @@ class GitHub(Base):
         if land:
             self.new(*land)
         landing = subprocess.Popen(
-            [*WT_CMD, "land", "--green", *land], cwd=self.main, env=self.env, text=True,
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            [*WT_CMD, "land", "--green", *land],
+            cwd=self.main,
+            env=self.env,
+            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
         )
         self.addCleanup(landing.kill)
         assert landing.stderr
@@ -1865,9 +1871,7 @@ class Cargo(Base):
         self.assert_kept(inner / "artifact")
 
     def test_a_nul_byte_in_the_path_only_warns(self) -> None:
-        self.env["FAKE_CARGO_OUT"] = json.dumps(
-            {"build_directory": f"{self.cache}\0b", "workspace_root": "@WS@"}
-        )
+        self.env["FAKE_CARGO_OUT"] = json.dumps({"build_directory": f"{self.cache}\0b", "workspace_root": "@WS@"})
         path = self.new("topic")
         result = self.wt("close", "topic")
         self.assertFalse(path.exists())

@@ -35,18 +35,8 @@ def verify(source, path):
         if db.execute("PRAGMA integrity_check(1)").fetchone() != ("ok",):
             raise ValueError("SQLite integrity check failed")
         # A newly created SQLite database also passes integrity_check.
-        minimum = (
-            1
-            if source.name
-            in {"playback_reporting.db", "introskipper-v2.db", "sabnzbd.sql"}
-            else 5
-        )
-        if (
-            db.execute(
-                "SELECT count(*) FROM sqlite_schema WHERE type='table'"
-            ).fetchone()[0]
-            < minimum
-        ):
+        minimum = 1 if source.name in {"playback_reporting.db", "introskipper-v2.db", "sabnzbd.sql"} else 5
+        if db.execute("SELECT count(*) FROM sqlite_schema WHERE type='table'").fetchone()[0] < minimum:
             raise ValueError("Incomplete schema")
     finally:
         db.close()

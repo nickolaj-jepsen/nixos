@@ -23,7 +23,15 @@ def recipient(reader):
 
 def secret(file, generate=None, description="A token"):
     """A declaration as the plan lists it: the name is the file's, as the attribute's would be."""
-    return {"name": Path(file).stem, "file": file, "generate": generate, "description": description, "issuer": None, "roll": "manual", "flags": ["shared"]}
+    return {
+        "name": Path(file).stem,
+        "file": file,
+        "generate": generate,
+        "description": description,
+        "issuer": None,
+        "roll": "manual",
+        "flags": ["shared"],
+    }
 
 
 def digest(content=CIPHERTEXT):
@@ -61,7 +69,11 @@ def make_repo(tmp_path):
                 host: {
                     "username": "user",
                     "readers": {
-                        half: {"identity": "/etc/age/x.identity", "recipient": f"keys/{host}/{half}.pub", "secrets": secrets}
+                        half: {
+                            "identity": "/etc/age/x.identity",
+                            "recipient": f"keys/{host}/{half}.pub",
+                            "secrets": secrets,
+                        }
                         for half, secrets in halves.items()
                     },
                 }
@@ -69,7 +81,9 @@ def make_repo(tmp_path):
             },
         }
         # What git would list.
-        repo.on_disk = lambda: {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*.age") if "fixtures" not in p.parts}
+        repo.on_disk = lambda: {
+            str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*.age") if "fixtures" not in p.parts
+        }
         return repo
 
     return make
@@ -77,7 +91,11 @@ def make_repo(tmp_path):
 
 def recorded(*readers, name="token"):
     """The manifest entry of a file encrypted to the master and these readers."""
-    return {"name": name, "readers": {"master/yubikey": fingerprint(MASTER)} | {reader: fingerprint(recipient(reader)) for reader in readers}}
+    return {
+        "name": name,
+        "readers": {"master/yubikey": fingerprint(MASTER)}
+        | {reader: fingerprint(recipient(reader)) for reader in readers},
+    }
 
 
 def test_find_root_is_the_nearest_flake_upwards(tmp_path, monkeypatch):
@@ -91,7 +109,9 @@ def test_find_root_is_the_nearest_flake_upwards(tmp_path, monkeypatch):
 
 
 def test_resolve_takes_a_name_or_a_path(make_repo, monkeypatch):
-    repo = make_repo({"box": {"user": [secret("app/token.age"), secret("app/unwritten.age")]}}, files=["app/token.age", "stray.age"])
+    repo = make_repo(
+        {"box": {"user": [secret("app/token.age"), secret("app/unwritten.age")]}}, files=["app/token.age", "stray.age"]
+    )
     monkeypatch.chdir(repo.root / "app")
     assert repo.resolve("token") == "app/token.age"
     assert repo.resolve("token.age") == "app/token.age"
@@ -135,7 +155,9 @@ def test_declared_refuses_two_templates_for_one_file(make_repo):
 
 
 def test_declared_refuses_two_names_for_one_file(make_repo):
-    repo = make_repo({"box": {"user": [secret("token.age")]}, "pad": {"user": [secret("token.age") | {"name": "other"}]}})
+    repo = make_repo(
+        {"box": {"user": [secret("token.age")]}, "pad": {"user": [secret("token.age") | {"name": "other"}]}}
+    )
     with pytest.raises(Fail, match="different `name`"):
         _ = repo.declared
 
@@ -165,7 +187,9 @@ def test_recipients_are_the_masters_and_the_enrolled_hosts_that_declare_the_file
 
 
 def test_recipients_of_a_tool_secret_are_the_masters_only(make_repo):
-    repo = make_repo({"box": {"user": [secret("token.age")]}}, enrolled=["box/user"], tools=[secret("luks-password.age")])
+    repo = make_repo(
+        {"box": {"user": [secret("token.age")]}}, enrolled=["box/user"], tools=[secret("luks-password.age")]
+    )
     assert repo.recipients("luks-password.age") == {"master/yubikey": MASTER}
     assert repo.declared["luks-password.age"]["readers"] == set()
 
@@ -214,7 +238,10 @@ def test_state_is_undeclared_for_a_file_nothing_declares(make_repo):
         None,  # never recorded
         recorded(),  # written before box declared it
         recorded("box/user", "pad/user"),  # pad no longer declares it
-        recorded("box/user") | {"readers": {"master/yubikey": fingerprint("age1pq1old"), "box/user": fingerprint(recipient("box/user"))}},  # the master was replaced
+        recorded("box/user")
+        | {
+            "readers": {"master/yubikey": fingerprint("age1pq1old"), "box/user": fingerprint(recipient("box/user"))}
+        },  # the master was replaced
     ],
 )
 def test_state_is_stale_when_the_manifest_differs_from_the_recipients(make_repo, readers):
@@ -268,7 +295,9 @@ def test_check_passes_when_every_file_is_ok_and_every_reader_enrolled(make_repo,
 
 def test_list_is_the_catalogue(make_repo, capsys):
     plan = {"box": {"user": [secret("token.age")]}}
-    repo = make_repo(plan, enrolled=["box/user"], files=["token.age", "stray.age"], manifest={digest(): recorded("box/user")})
+    repo = make_repo(
+        plan, enrolled=["box/user"], files=["token.age", "stray.age"], manifest={digest(): recorded("box/user")}
+    )
     cmd_list(repo, argparse.Namespace())
     assert capsys.readouterr().out.splitlines() == [
         "STATE       NAME       WHAT     ISSUER  ROLL            HOSTS",
@@ -278,7 +307,9 @@ def test_list_is_the_catalogue(make_repo, capsys):
 
 
 def test_declared_refuses_two_descriptions_for_one_file(make_repo):
-    repo = make_repo({"box": {"user": [secret("token.age")]}, "pad": {"user": [secret("token.age", description="Another")]}})
+    repo = make_repo(
+        {"box": {"user": [secret("token.age")]}, "pad": {"user": [secret("token.age", description="Another")]}}
+    )
     with pytest.raises(Fail, match="different `description`"):
         _ = repo.declared
 
