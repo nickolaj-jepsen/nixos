@@ -19,11 +19,7 @@
         enable = true;
         # Pass package explicitly to avoid upstream's `pkgs.system` warning
         # (its default uses the deprecated alias). TODO: fix upstream and drop.
-        # Until umbriel-improvements targets Umbriel 1.0: named workspaces
-        # have a home_output in TOML and no output selector in IPC.
-        package = inputs.niri-dynamic-workspaces.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (prev: {
-          patches = (prev.patches or []) ++ [./umbriel/ndw-1.0.patch];
-        });
+        package = inputs.niri-dynamic-workspaces.packages.${pkgs.stdenv.hostPlatform.system}.default;
         settings = {
           general.hide_empty_static = true;
 
@@ -31,7 +27,14 @@
             # Pinned to the fixed workspaces, under the keys umbriel/settings.nix binds them to.
             lib.listToAttrs (map (w: lib.nameValuePair w.key ({static = w.id;} // lib.optionalAttrs (w ? name) {inherit (w) name;}))
               workspaces.static)
-            // lib.mapAttrs (_: w: {template = w.name;}) workspaces.projects;
+            // lib.mapAttrs (_: w: {template = w.name;}) workspaces.projects
+            # The scratchpad Mod+T toggles (umbriel/settings.nix).
+            // lib.optionalAttrs config.fireproof.dev.enable {
+              t = {
+                scratchpad = "sublime-merge";
+                name = "merge";
+              };
+            };
 
           template =
             {

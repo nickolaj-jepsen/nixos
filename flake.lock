@@ -610,11 +610,11 @@
         "umbriel": []
       },
       "locked": {
-        "lastModified": 1796042426,
-        "narHash": "sha256-rynU5kRbfC4Unc2n0MrjV0Ww0bilx42+zZwhDMrVhMo=",
+        "lastModified": 1797610113,
+        "narHash": "sha256-nnhnpjJeevidJgLwHAEfWJNsEmbxTlLZh+ZAhLro+zA=",
         "owner": "nickolaj-jepsen",
         "repo": "niri-dynamic-workspaces",
-        "rev": "319f965fc10a843854e4f62acaa161264637156d",
+        "rev": "5b0022df23efcdf799903593cd0bfdbdfd8888b0",
         "type": "github"
       },
       "original": {
