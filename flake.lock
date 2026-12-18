@@ -11,11 +11,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797445408,
-        "narHash": "sha256-VbeHRnlv3B4p4XOZVsSQataoEFLkB2u3qsILuhy1d4U=",
+        "lastModified": 1797614657,
+        "narHash": "sha256-KM7zHxtAatcVr546K1UJFIvfZbG2n2wEo2SlRqCGuyw=",
         "owner": "nickolaj-jepsen",
         "repo": "agents",
-        "rev": "be26d3301dc48d7d8f27766b82e22c9e99b9c31e",
+        "rev": "e499b6f55d7c7a61791205c9cc73226a5d9ecf80",
         "type": "github"
       },
       "original": {
@@ -727,11 +727,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796675355,
-        "narHash": "sha256-hQLYk20f5DCxNKY/UcTf0xbtV4kXMWh7v/ukTVwIQK4=",
+        "lastModified": 1797608485,
+        "narHash": "sha256-95JD6PrVk9i9JTyS5B64dw3dOohSVrzmCT9a17V7rQA=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "8d740a483ee1487223ef4091b00eeca26fad77b9",
+        "rev": "c07e0e3f01bc17f8be24dc6bb4a783472827aa70",
         "type": "github"
       },
       "original": {
