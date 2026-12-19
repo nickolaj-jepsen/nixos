@@ -57,6 +57,7 @@ let
         bambu-studio.enable = lib.mkEnableOption "Bambu Studio 3D printing slicer";
         jellyfin-media-player.enable = lib.mkEnableOption "Jellyfin Media Player desktop client";
         mullvad.enable = lib.mkEnableOption "Mullvad VPN client (daemon + CLI + desktop UI)";
+        vodka.enable = lib.mkEnableOption "VODKA, the Xbox Series compatibility layer (needs an RTX or RX 6000+ GPU)";
       };
 
       herdr-core.enable = cascade config.fireproof.desktop.enable "herdr-core and its `hc` CLI, so agents run in terminals that outlive the client and Herdr can reach this host as a machine";
