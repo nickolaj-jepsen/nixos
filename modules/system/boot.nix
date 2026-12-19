@@ -7,8 +7,8 @@
   }: let
     limine = config.boot.loader.limine;
   in {
-    # WSL is booted by the Windows host and has no bootloader of its own.
-    config = lib.mkIf (!config.fireproof.wsl.enable) {
+    # WSL and pocketnix are booted by their host/hypervisor and have no bootloader of their own.
+    config = lib.mkIf (!config.fireproof.wsl.enable && !config.fireproof.pocketnix.enable) {
       boot.loader.systemd-boot.enable = lib.mkDefault true;
       boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
       # The menu editor lets anyone at the keyboard add init=/bin/sh, a root shell on any

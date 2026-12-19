@@ -1,6 +1,5 @@
 # Registers language servers into the fireproof.agents.lspServers registry, so
 # agents get real go-to-definition/find-references/diagnostics instead of grep.
-# Gated on neovim's full tier, which already carries most of these servers.
 {
   flake.modules.homeManager.agent-lsp = {
     config,
@@ -8,7 +7,7 @@
     pkgs,
     ...
   }: {
-    config = lib.mkIf config.fireproof.neovim.full.enable {
+    config = lib.mkIf config.fireproof.dev.enable {
       fireproof.agents.lspServers = {
         nix = {
           command = lib.getExe pkgs.nil;

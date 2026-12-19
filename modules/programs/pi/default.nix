@@ -37,13 +37,7 @@
     };
 in {
   # Used by `just dev-setup` for the editor's node_modules.
-  perSystem = {system, ...}: let
-    # flake-parts' pkgs has no overlay stack, so import one that does.
-    pkgs = import inputs.nixpkgs {
-      inherit system;
-      overlays = [inputs.self.overlays.default];
-    };
-  in {
+  perSystem = {pkgs, ...}: {
     packages.pi-extensions = mkExtensions pkgs pkgs.pi-coding-agent;
   };
 

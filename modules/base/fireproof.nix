@@ -115,9 +115,9 @@ let
 
       dev = {
         enable = lib.mkEnableOption "development tools and applications";
-        phoenix.enable = cascade (config.fireproof.dev.enable && config.fireproof.trusted && builtins.elem config.fireproof.hostname ["desktop" "desktop-wsl" "homelab" "laptop" "macbook" "minilab" "work"]) "Send Claude Code and Pi traces from personal and work profiles to the homelab Phoenix server when its client key is enrolled";
+        phoenix.enable = cascade (config.fireproof.dev.enable && config.fireproof.trusted) "Send Claude Code and Pi traces from personal and work profiles to the homelab Phoenix server when its client key is enrolled";
         intellij.enable = cascade config.fireproof.dev.enable "Enable IntelliJ-based IDEs";
-        clickhouse.enable = cascade config.fireproof.dev.enable "Enable Clickhouse";
+        clickhouse.enable = lib.mkEnableOption "ClickHouse client and envsubst";
         k8s.enable = cascade (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable kubectl and the AO kube configs";
         scaleway.enable = cascade (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable the Scaleway CLI (scw) and its b2c-devenv/b2c-production profiles";
         mcp = {

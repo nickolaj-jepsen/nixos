@@ -57,6 +57,7 @@ in {
       overlays = overlayList;
     };
   in {
+    _module.args.pkgs = pkgs;
     packages = lib.filterAttrs (_: lib.meta.availableOn pkgs.stdenv.hostPlatform) (lib.genAttrs names (name: pkgs.${name}));
   };
 }

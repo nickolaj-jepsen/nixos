@@ -63,10 +63,7 @@
           roll = "manual";
           mode = "0600";
         };
-      })
-
-      # typesafe's classifier models, which only pi's codemode can call.
-      (lib.mkIf config.fireproof.dev.pi.enable {
+        # typesafe's classifier models, which only pi's codemode can call.
         age.secrets.typesafe-api-key = {
           file = ./typesafe-api-key.age;
           description = "typesafe key";

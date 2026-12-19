@@ -15,6 +15,19 @@
         port = 32400;
         websockets = true;
       };
+      fireproof.homelab.exposure.publicVhosts."${domain}" = "Plex clients authenticate with plex.tv tokens and cannot use the SSO browser flow";
+      fireproof.homelab.exposure.ports = {
+        "tcp/3005" = "Plex Companion";
+        "tcp/8324" = "Plex for Roku";
+        "tcp/32400" = "Plex Media Server";
+        "tcp/32469" = "Plex DLNA server";
+        "udp/1900" = "Plex DLNA/SSDP discovery";
+        "udp/5353" = "Plex Bonjour/Avahi discovery";
+        "udp/32410" = "Plex GDM network discovery";
+        "udp/32412" = "Plex GDM network discovery";
+        "udp/32413" = "Plex GDM network discovery";
+        "udp/32414" = "Plex GDM network discovery";
+      };
 
       fireproof.homelab.dashboard.monitors.plex = {
         title = "Plex";

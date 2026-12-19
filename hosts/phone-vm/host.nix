@@ -17,8 +17,8 @@
     fireproof.pocketnix.enable = true;
 
     fireproof.dev.enable = true;
+    fireproof.dev.phoenix.enable = false;
     fireproof.dev.intellij.enable = false;
-    fireproof.dev.clickhouse.enable = false;
     # Disk is scarce on the phone (~500 MiB together) and these have no use there.
     fireproof.docker.enable = false;
     fireproof.dev.tilt.enable = false;

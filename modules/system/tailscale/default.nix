@@ -44,9 +44,14 @@
   };
 
   # macOS counterpart: the GUI client as a Homebrew cask (the standalone build,
-  # not the sandboxed Mac App Store one). Ungated — the Mac logs in by hand, so
-  # there is no auth-key hook to gate on.
-  flake.modules.darwin.tailscale = _: {
-    homebrew.casks = ["tailscale-app"];
+  # not the sandboxed Mac App Store one). The Mac logs in by hand.
+  flake.modules.darwin.tailscale = {
+    config,
+    lib,
+    ...
+  }: {
+    config = lib.mkIf config.fireproof.tailscale.enable {
+      homebrew.casks = ["tailscale-app"];
+    };
   };
 }

@@ -122,20 +122,20 @@
         ++ modules;
     };
 
-  buildHost = dir: let
-    c = collect dir;
-  in
+  buildHost = dir: c:
     assert lib.assertMsg (c.darwin == []) "${toString dir}: a nixos-class host has no darwin eval — move `darwin` config to `nixos`/`homeManager`/`shared`";
       mkNixos {
         inherit (c) shared;
-        nixosModules = c.nixos;
+        nixosModules =
+          c.nixos
+          ++ lib.optional (builtins.pathExists (dir + "/facter.json")) {
+            hardware.facter.reportPath = dir + "/facter.json";
+          };
         homeManagerModules = c.homeManager;
       };
 
   # home-class host: no NixOS or darwin eval, so those buckets have nowhere to apply (loud error).
-  buildHome = dir: let
-    c = collect dir;
-  in
+  buildHome = dir: c:
     assert lib.assertMsg (c.nixos == []) "${toString dir}: a home-class host has no NixOS eval — move `nixos` config to `homeManager`/`shared`";
     assert lib.assertMsg (c.darwin == []) "${toString dir}: a home-class host has no darwin eval — move `darwin` config to `homeManager`/`shared`";
       mkHome {
@@ -143,9 +143,7 @@
       };
 
   # darwin-class host: nix-darwin eval only, so a `nixos` bucket has nowhere to apply (loud error).
-  buildDarwin = dir: let
-    c = collect dir;
-  in
+  buildDarwin = dir: c:
     assert lib.assertMsg (c.nixos == []) "${toString dir}: a darwin-class host has no NixOS eval — move `nixos` config to `darwin`/`homeManager`/`shared`";
       mkDarwin {
         inherit (c) shared;
@@ -157,15 +155,16 @@
   hostDir = name: ./. + "/${name}";
   isHost = name: type: type == "directory" && builtins.pathExists (hostDir name + "/host.nix");
   discovered = lib.attrNames (lib.filterAttrs isHost (builtins.readDir ./.));
+  collected = lib.genAttrs discovered (name: collect (hostDir name));
 
-  hostClassOf = name: (collect (hostDir name)).class;
+  hostClassOf = name: collected.${name}.class;
   nixosHosts = lib.filter (n: hostClassOf n == "nixos") discovered;
   homeHosts = lib.filter (n: hostClassOf n == "home") discovered;
   darwinHosts = lib.filter (n: hostClassOf n == "darwin") discovered;
 
   # Machine hostnames (`hostname -s`) that name a host other than its dir, so a bare `just build` finds it.
   hostAliases = let
-    pairs = lib.concatMap (name: map (alias: {inherit alias name;}) (collect (hostDir name)).aliases) discovered;
+    pairs = lib.concatMap (name: map (alias: {inherit alias name;}) collected.${name}.aliases) discovered;
     check = acc: p:
       if lib.elem p.alias discovered
       then throw "hosts/${p.name}: alias \"${p.alias}\" is already a host name"
@@ -185,7 +184,7 @@
       {
         nixos = "nixos-rebuild";
         darwin = "darwin-rebuild";
-        home = "nix run .#home-manager --";
+        home = "nix --experimental-features 'nix-command flakes' run .#home-manager --";
       }
       .${
         class
@@ -228,23 +227,25 @@ in {
     aliases = hostAliases;
   };
   # From the raw cards: every host's authorized_keys needs this list, so no single host's eval can supply it.
-  config.flake.trustedHosts = lib.filter (name: lib.any (shared: shared.fireproof.trusted or false) (collect (hostDir name)).shared) discovered;
+  config.flake.trustedHosts = lib.filter (name: lib.any (shared: shared.fireproof.trusted or false) collected.${name}.shared) discovered;
   # Exported so checks.disko-templates can hold the templates to the same card shape.
   config.flake.hostCardKeys = cardKeys;
 
   # The pinned home-manager CLI (the rev homeConfigurations build with), so a
   # home-class `just switch` can never mix versions.
-  config.flake.apps.x86_64-linux.home-manager = {
-    type = "app";
-    program = "${inputs.home-manager.packages.x86_64-linux.home-manager}/bin/home-manager";
+  perSystem = {system, ...}: {
+    apps.home-manager = {
+      type = "app";
+      program = "${inputs.home-manager.packages.${system}.home-manager}/bin/home-manager";
+    };
   };
 
   config.flake.nixosConfigurations =
-    lib.genAttrs nixosHosts (name: checkHostname (hostDir name) (buildHost (hostDir name)));
+    lib.genAttrs nixosHosts (name: checkHostname (hostDir name) (buildHost (hostDir name) collected.${name}));
 
   config.flake.homeConfigurations =
-    lib.genAttrs homeHosts (name: checkHostname (hostDir name) (buildHome (hostDir name)));
+    lib.genAttrs homeHosts (name: checkHostname (hostDir name) (buildHome (hostDir name) collected.${name}));
 
   config.flake.darwinConfigurations =
-    lib.genAttrs darwinHosts (name: checkHostname (hostDir name) (buildDarwin (hostDir name)));
+    lib.genAttrs darwinHosts (name: checkHostname (hostDir name) (buildDarwin (hostDir name) collected.${name}));
 }

@@ -76,6 +76,8 @@ in {
     cores = lib.min 4 threads;
   in {
     nixpkgs.config.allowUnfree = true;
+    # The NixOS manual is ~5% of the eval's thunks (~1 s per rebuild).
+    documentation.nixos.enable = lib.mkDefault false;
     # Without determinate-nixd; that daemon would take over GC from gc.nix.
     nix.package = inputs.determinate-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
     # Defaults run threads² compilers; keep max-jobs × cores ≈ threads.

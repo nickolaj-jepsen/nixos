@@ -21,9 +21,6 @@
 
     # chromium: Linux-only here; the Mac browser-extra is google-chrome's cask.
     fireproof.desktop.chromium.enable = false;
-
-    # clickhouse: heavy/flaky on darwin and unused locally.
-    fireproof.dev.clickhouse.enable = false;
   };
 
   darwin.system.stateVersion = 7;
