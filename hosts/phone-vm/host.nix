@@ -27,6 +27,7 @@
     # agent-browser's Chromium and mdfried are ~3 GiB of it.
     fireproof.dev.rust.enable = false;
     fireproof.dev.codex.enable = false;
+    fireproof.dev.antigravity.enable = false;
     fireproof.dev.pi.agent-browser.enable = false;
     fireproof.dev.mdfried.enable = false;
   };

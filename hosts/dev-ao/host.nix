@@ -16,6 +16,7 @@
     fireproof.dev.enable = true;
     fireproof.dev.clickhouse.enable = false; # headless server: no need for the clickhouse client
     fireproof.dev.copilot.enable = false;
+    fireproof.dev.antigravity.enable = false; # a personal Google plan, and this box is work only
     fireproof.dev.ai-usage.enable = false;
     fireproof.neovim.full.enable = false;
     fireproof.work.enable = true;

@@ -129,6 +129,7 @@ let
         };
         copilot.enable = cascade config.fireproof.dev.enable "Enable the GitHub Copilot CLI";
         codex.enable = cascade config.fireproof.dev.enable "Enable the Codex CLI";
+        antigravity.enable = cascade config.fireproof.dev.enable "Enable Google Antigravity: the agy CLI, and the app on a desktop";
         rust = {
           enable = cascade config.fireproof.dev.enable "Rust tooling: rust-analyzer for the agents, and cargo behind wt's build-directory cleanup (rustc and LLVM come with it)";
           kache.enable = cascade config.fireproof.dev.rust.enable "Cache every cargo build's compiler output in kache, shared across projects and worktrees";
