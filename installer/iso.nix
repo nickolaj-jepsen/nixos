@@ -43,6 +43,7 @@ in {
       sudo mount-desktop   # asks for the disk passphrase, mounts it on /mnt
       sudo nixos-enter     # a root shell in it, with its own sbctl keys
 
+    `desktop` starts a graphical session with Firefox, GParted and a file manager.
     `claude` is here too; it needs a login and a network (nmtui for WiFi).
 
     This image installs no host of its own. Either drive `nixos-anywhere` from a
@@ -122,6 +123,11 @@ in {
     sbctl
     efibootmgr
     smartmontools
+    ddrescue
+    testdisk
+    nvme-cli
+    tmux
+    rsync
     claude-code
   ];
 

@@ -17,11 +17,15 @@
     specialArgs = {inherit inputs;};
     modules = [
       {nixpkgs.hostPlatform = "x86_64-linux";}
-      {fireproof.username = "nixos";}
+      {
+        fireproof.username = "nixos";
+        fireproof.hostname = "nixos";
+      }
       config.flake.nixosModules.overlays
       config.flake.modules.nixos.fireproof-options
       config.flake.modules.nixos.nix
       ./iso.nix
+      ./desktop.nix
     ];
   };
 }
