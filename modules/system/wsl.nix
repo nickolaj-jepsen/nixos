@@ -17,8 +17,9 @@
       # The VHD grows on every write and never shrinks; keep /tmp churn in RAM.
       boot.tmp.useTmpfs = true;
 
-      # wsl.usbip.enable ships the tooling but never loads the driver
-      boot.kernelModules = ["vhci-hcd"];
+      # wsl.usbip.enable ships the tooling but never loads the driver. Not boot.kernelModules:
+      # NixOS-WSL turns boot.kernel.enable off, and with it the file that option writes.
+      environment.etc."modules-load.d/wsl.conf".text = "vhci-hcd\n";
     };
   };
 }
