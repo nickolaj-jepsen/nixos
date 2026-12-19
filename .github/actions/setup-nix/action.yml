@@ -53,7 +53,8 @@ runs:
         REF: ${{ inputs.python }}
       run: |
         rev=$(git rev-parse --verify "$REF^{commit}")
-        out=$(nix build --no-link --print-out-paths --inputs-from "git+file://$PWD?rev=$rev" nixpkgs#python3)
+        # actions/checkout is shallow by default, which Nix refuses without shallow=1.
+        out=$(nix build --no-link --print-out-paths --inputs-from "git+file://$PWD?rev=$rev&shallow=1" nixpkgs#python3)
         echo "$out/bin" >> "$GITHUB_PATH"
         "$out/bin/python3" --version
 
