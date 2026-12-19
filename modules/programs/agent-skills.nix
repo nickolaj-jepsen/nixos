@@ -46,7 +46,8 @@
     envBase = {
       AGENTS_BASELINE = "${updates.baselineFile}";
       AGENTS_CHECKOUT = cfg.devCheckout;
-      AGENTS_NIXPKGS = "${pkgs.path}";
+      # Not pkgs.path: interpolating a path copies nixpkgs into the store a second time.
+      AGENTS_NIXPKGS = "${inputs.nixpkgs}";
       AGENTS_CLAUDE = "${config.programs.claude-code.package}";
       AGENTS_SYSTEM = pkgs.stdenv.hostPlatform.system;
       XDG_CONFIG_HOME = config.xdg.configHome;
