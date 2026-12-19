@@ -233,7 +233,7 @@ in {
 
   # The pinned home-manager CLI (the rev homeConfigurations build with), so a
   # home-class `just switch` can never mix versions.
-  perSystem = {system, ...}: {
+  config.perSystem = {system, ...}: {
     apps.home-manager = {
       type = "app";
       program = "${inputs.home-manager.packages.${system}.home-manager}/bin/home-manager";

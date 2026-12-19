@@ -83,9 +83,9 @@ class UpdateHardeningTest(unittest.TestCase):
                 patch.object(pkg_updater, "PKGS", pkgs),
                 patch.object(pkg_updater, "npm_cooled", return_value="1.1.0"),
                 patch.object(pkg_updater.subprocess, "run", side_effect=fake_run),
+                self.assertRaisesRegex(RuntimeError, "npm boom"),
             ):
-                with self.assertRaisesRegex(RuntimeError, "npm boom"):
-                    pkg_updater.update_npm_lock("demo")
+                pkg_updater.update_npm_lock("demo")
 
             self.assertEqual(pkg_json.read_text(), before_pkg)
             self.assertEqual(lock_json.read_text(), before_lock)
@@ -99,7 +99,10 @@ class UpdateHardeningTest(unittest.TestCase):
         ):
             bot.cmd_fix_rules(Namespace())
         run.assert_called_once_with("git", "rev-list", "--reverse", "origin/main..HEAD")
-        self.assertEqual(json.loads(buf.getvalue()), {"ok": False, "reasons": ["expected 1-2 commits (optional bump + fix), found 0"]})
+        self.assertEqual(
+            json.loads(buf.getvalue()),
+            {"ok": False, "reasons": ["expected 1-2 commits (optional bump + fix), found 0"]},
+        )
         set_output.assert_called_once()
 
     def test_fix_rules_rejects_binary_files(self):

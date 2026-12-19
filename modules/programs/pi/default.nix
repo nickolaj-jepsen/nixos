@@ -1,6 +1,5 @@
 {
   fpLib,
-  inputs,
   ...
 }: let
   mkExtensions = pkgs: pi:
