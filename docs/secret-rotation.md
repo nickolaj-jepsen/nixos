@@ -75,7 +75,7 @@ flowchart TD
   bk["Backup master<br/>private half in Bitwarden"]
   sysid["Host system identity<br/>/etc/age/system.identity"]
   usrid["Host user identity<br/>/etc/age/user.identity or ~/.config/age/identity"]
-  files["NAME.age beside its module<br/>modules/base/modules/base/secrets/manifest.json"]
+  files["NAME.age beside its module<br/>modules/base/secrets/manifest.json"]
   sys["/run/secrets/NAME<br/>system services"]
   usr["~/.config/age/secrets/NAME<br/>home-manager programs"]
   issuer["Issuer<br/>service, console, or random"]
@@ -634,7 +634,8 @@ the admin and device passwords.
 ### 5.4 AI and API keys (home-manager)
 
 Same steps for `anthropic-api-key`, `exa-api-key`, `opencode-go-api-key`,
-`command-code-api-key`, `kimi-coding-api-key`, `tensorx-api-key`, `typesafe-api-key`:
+`command-code-api-key`, `kimi-coding-api-key`, `mistral-api-key`, `tensorx-api-key`,
+`typesafe-api-key`:
 
 1. Create a second key in the provider's dashboard.
 2. `wl-paste -n | just secret set <name> --force`

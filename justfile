@@ -64,10 +64,10 @@ build hostname='' *ARGS="":
     meta=$(just _meta '{{ hostname }}')
     read -r _ _ _ _ activation _ <<<"$meta"
     if ! command -v nom >/dev/null; then
-        exec nix build ".#$activation" {{ ARGS }}
+        exec {{ nixcmd }} build ".#$activation" {{ ARGS }}
     fi
     # Determinate Nix logs 5-digit activity types (e.g. 10113) that nom can't parse; drop them before nom reads the log.
-    { nix build ".#$activation" --log-format internal-json -v {{ ARGS }} 2>&1 1>&3 \
+    { {{ nixcmd }} build ".#$activation" --log-format internal-json -v {{ ARGS }} 2>&1 1>&3 \
         | grep --line-buffered -vE '"type":1[0-9]{4}[,}]' | nom --json; } 3>&1
 
 [doc('Print one config value of a host as JSON without building it; an hm. prefix reads its home-manager config')]
@@ -160,7 +160,11 @@ _failed-units:
 [script]
 diff hostname='': (build hostname)
     meta=$(just _meta '{{ hostname }}')
-    read -r _ _ class _ <<<"$meta"
+    read -r name this class _ <<<"$meta"
+    if [ "$name" != "$this" ]; then
+        echo "'just diff $name' compares against this machine ($this); run it on $name instead." >&2
+        exit 1
+    fi
     current=/run/current-system
     if [ "$class" = home ]; then
         current="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"

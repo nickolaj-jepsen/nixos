@@ -49,6 +49,30 @@ let
       magentaAlt = mkColorOption "A02F6F" "Dark magenta";
     };
 
+    options.fireproof.theme.ansi = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      readOnly = true;
+      default = with config.fireproof.theme.colors; [
+        black
+        redAlt
+        greenAlt
+        yellowAlt
+        blueAlt
+        magentaAlt
+        cyanAlt
+        fg
+        muted
+        red
+        green
+        yellow
+        blue
+        magenta
+        cyan
+        whiteAlt
+      ];
+      description = "The 16 ANSI terminal palette colors (0..15) without leading '#'.";
+    };
+
     options.fireproof.theme.font = {
       package = lib.mkOption {
         type = lib.types.package;

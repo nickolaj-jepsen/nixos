@@ -33,27 +33,12 @@
             zellij.command = "zellij attach --create main";
           };
           # The same palette as the desktop terminal's fireproof theme.
-          theme.colors = lib.mapAttrs (_: v: "#${v}") {
-            background = c.bg;
-            foreground = c.fg;
-            cursor = c.fg;
-            color0 = c.black;
-            color1 = c.redAlt;
-            color2 = c.greenAlt;
-            color3 = c.yellowAlt;
-            color4 = c.blueAlt;
-            color5 = c.magentaAlt;
-            color6 = c.cyanAlt;
-            color7 = c.fg;
-            color8 = c.muted;
-            color9 = c.red;
-            color10 = c.green;
-            color11 = c.yellow;
-            color12 = c.blue;
-            color13 = c.magenta;
-            color14 = c.cyan;
-            color15 = c.whiteAlt;
-          };
+          theme.colors = lib.mapAttrs (_: v: "#${v}") ({
+              background = c.bg;
+              foreground = c.fg;
+              cursor = c.fg;
+            }
+            // lib.listToAttrs (lib.imap0 (i: color: lib.nameValuePair "color${toString i}" color) config.fireproof.theme.ansi));
           theme.fontFamily = {
             inherit (font) package;
             family = font.monoFamily;

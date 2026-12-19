@@ -16,8 +16,7 @@
     ...
   }: let
     c = config.fireproof.theme.colors;
-    # Mirrors themes.fireproof in the ghostty leaf; keep the two in sync.
-    palette = with c; [black redAlt greenAlt yellowAlt blueAlt magentaAlt cyanAlt fg muted red green yellow blue magenta cyan whiteAlt];
+    palette = config.fireproof.theme.ansi;
     # Ghostty-style search overlay; a selection prefills it.
     search = lib.concatStringsSep " " [
       "kitten ${./kitty-search.py}"

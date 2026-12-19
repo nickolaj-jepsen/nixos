@@ -10,9 +10,9 @@
     fireproof.hardware.laptop = true;
   };
 
-  homeManager = {lib, ...}: {
+  homeManager = {
     programs.ssh.settings."bastion.ao" = {
-      ProxyJump = lib.mkForce "homelab";
+      ProxyJump = "homelab";
     };
   };
 }

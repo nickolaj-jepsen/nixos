@@ -174,25 +174,7 @@
       foreground = "#${c.fg}";
       selection = "#${c.uiAlt}";
       cursor = "#${c.fg}";
-      # Match Ghostty's normal and bright ANSI palettes.
-      ansi = map (color: "#${color}") [
-        c.black
-        c.redAlt
-        c.greenAlt
-        c.yellowAlt
-        c.blueAlt
-        c.magentaAlt
-        c.cyanAlt
-        c.fg
-        c.muted
-        c.red
-        c.green
-        c.yellow
-        c.blue
-        c.magenta
-        c.cyan
-        c.whiteAlt
-      ];
+      ansi = map (color: "#${color}") config.fireproof.theme.ansi;
       colors = {
         # One Kitty-colored surface for panels, bars and terminals. The main
         # layout already has 8px gutters; only their canvas is lighter.

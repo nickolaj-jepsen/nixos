@@ -1,5 +1,5 @@
-secrets/yubikey-identity.txt
 result
+result-*
 .direnv/
 
 # Avoid leaking ssh keys

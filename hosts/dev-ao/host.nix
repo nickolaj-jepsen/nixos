@@ -1,8 +1,8 @@
 # dev-ao — the work dev server (dev.ao / dev-01), a headless home-manager-only
 # host and the standalone-HM portability guard (checks.dev-ao-home builds it).
 # A shared Debian box where colleagues have sudo: only work material ships, and
-# its Nix is a multi-user install that closures are pushed to (`just switch
-# dev-ao nij@dev.ao`), never built on. No root half exists to hand over an age
+# its Nix is a multi-user install switched directly on dev-01 (`just switch`).
+# No root half exists to hand over an age
 # identity, so it sits in the home.
 {
   class = "home";

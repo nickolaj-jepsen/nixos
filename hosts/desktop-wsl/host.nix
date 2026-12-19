@@ -19,10 +19,4 @@
     # tailscaled inside WSL would enrol the same host twice.
     fireproof.tailscale.enable = false;
   };
-
-  homeManager = {lib, ...}: {
-    programs.ssh.settings."bastion.ao" = {
-      ProxyJump = lib.mkForce null;
-    };
-  };
 }

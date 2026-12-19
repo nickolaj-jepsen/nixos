@@ -18,9 +18,10 @@ report=$(mktemp)
 trap 'rm -f "$report"' EXIT
 
 if [ -z "$target" ]; then
-    sudo sh -c "$facter" > "$report"
+    sudo nix --experimental-features 'nix-command flakes' run --inputs-from . nixpkgs#nixos-facter > "$report"
 else
     ssh "$target" "sudo sh -c \"$facter\"" > "$report"
 fi
 
 install -m644 "$report" "hosts/$host/facter.json"
+git add -- "hosts/$host/facter.json"

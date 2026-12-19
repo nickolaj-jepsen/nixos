@@ -32,31 +32,7 @@
   hunspellLanguages = ["en_US" "da_DK"];
 
   # Byte (0-255) of a 6-digit hex string at nibble offset i (0=R, 2=G, 4=B).
-  hexByteAt = hex: i: let
-    digit = c:
-      {
-        "0" = 0;
-        "1" = 1;
-        "2" = 2;
-        "3" = 3;
-        "4" = 4;
-        "5" = 5;
-        "6" = 6;
-        "7" = 7;
-        "8" = 8;
-        "9" = 9;
-        "a" = 10;
-        "b" = 11;
-        "c" = 12;
-        "d" = 13;
-        "e" = 14;
-        "f" = 15;
-      }
-      .${
-        lib.toLower c
-      };
-  in
-    digit (builtins.substring i 1 hex) * 16 + digit (builtins.substring (i + 1) 1 hex);
+  hexByteAt = hex: i: lib.fromHexString (builtins.substring i 2 hex);
 in {
   inherit outputName primaryMonitor primaryMonitorName secondaryMonitors hunspellLanguages;
 

@@ -6,6 +6,15 @@
 host=$1
 user=$2
 
+if ! [[ "$host" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+    echo "Error: Invalid hostname '$host'." >&2
+    exit 1
+fi
+if ! [[ "$user" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+    echo "Error: Invalid username '$user'." >&2
+    exit 1
+fi
+
 cd "$(dirname "$0")/.."
 
 if [ -d "hosts/$host" ]; then

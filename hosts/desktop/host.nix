@@ -18,10 +18,4 @@
     fireproof.hardware.nvidia.enable = true;
     fireproof.claude-code.work.enable = true;
   };
-
-  homeManager = {lib, ...}: {
-    programs.ssh.settings."bastion.ao" = {
-      ProxyJump = lib.mkForce null;
-    };
-  };
 }
