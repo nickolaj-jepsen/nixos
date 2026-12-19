@@ -22,4 +22,22 @@
       environment.etc."modules-load.d/wsl.conf".text = "vhci-hcd\n";
     };
   };
+
+  flake.modules.homeManager.wsl = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: {
+    config = lib.mkIf config.fireproof.wsl.enable {
+      # gh, the agents and other CLIs look for xdg-open to show a login page or a report.
+      home.packages = [
+        (pkgs.writeShellApplication {
+          name = "xdg-open";
+          runtimeInputs = [pkgs.coreutils];
+          text = builtins.readFile ./wsl-xdg-open.bash;
+        })
+      ];
+    };
+  };
 }
