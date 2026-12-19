@@ -46,22 +46,40 @@ install)
         exit 1
     fi
 
+    : >"$dir/.links.new"
     while IFS='|' read -r name file path mode _ _; do
         if ! decrypt "$name" "$file" "$mode"; then
             log "could not decrypt $name"
             failed=1
         fi
-        if [ "$path" != - ] && ! link "$dir/$name" "$path"; then
-            log "could not link $path to $name"
-            failed=1
+        if [ "$path" != - ]; then
+            printf '%s\n' "$path" >>"$dir/.links.new"
+            if ! link "$dir/$name" "$path"; then
+                log "could not link $path to $name"
+                failed=1
+            fi
         fi
     done <"$table"
 
-    # A secret the configuration no longer declares goes.
+    # A secret the configuration no longer declares goes, along with any custom symlink to it.
     names=$(cut -d'|' -f1 "$table")
     for old in "$dir"/*; do
         grep -qxF -- "$(basename "$old")" <<<"$names" || rm -f "$old"
     done
+    if [ -f "$dir/.links" ]; then
+        while IFS= read -r old_link; do
+            [ -n "$old_link" ] || continue
+            if ! grep -qxF -- "$old_link" "$dir/.links.new"; then
+                if [ -L "$old_link" ]; then
+                    target=$(readlink "$old_link")
+                    case "$target" in
+                    "$dir"/*) rm -f "$old_link" ;;
+                    esac
+                fi
+            fi
+        done <"$dir/.links"
+    fi
+    mv -f "$dir/.links.new" "$dir/.links"
     ;;
 chown)
     while IFS='|' read -r name _ _ _ owner group; do

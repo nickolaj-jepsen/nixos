@@ -620,9 +620,7 @@ just secret rotate obsidian-livesync-<device>
    Or change the password in the plugin's settings.
 4. Phone: `just secret show obsidian-livesync-phone`, enter it in the plugin.
 
-The device cannot sync between steps 1 and 3. `obsidian-livesync-minilab.age` has no device-side
-reader (minilab has no desktop): **Confirm** it is still wanted; otherwise
-delete the file and its `_users` document.
+The device cannot sync between steps 1 and 3.
 
 **`obsidian-livesync-passphrase.age`** encrypts vault content end to end. Rolling it
 means re-encrypting the remote: set the new passphrase on one device and

@@ -124,8 +124,9 @@
   # fails, and secretsPlan must stay readable exactly then, to fix it.
   table = pkgs: reader: cfg: let
     pub = cfg.recipientFile;
-    # Same as fingerprint() in _cli/age_secrets.py.
-    fingerprint = builtins.substring 0 16 (builtins.hashString "sha256" (lib.trim (builtins.readFile pub)));
+    # Same as read_recipient() + fingerprint() in _cli/age_secrets.py.
+    recipient = lib.findFirst (l: l != "" && !(lib.hasPrefix "#" l)) (throw "${toString pub} holds no recipient") (map lib.trim (lib.splitString "\n" (builtins.readFile pub)));
+    fingerprint = builtins.substring 0 16 (builtins.hashString "sha256" recipient);
     manifest = lib.optionalAttrs (builtins.pathExists cfg.manifestFile) (lib.importJSON cfg.manifestFile);
 
     missing = lib.filterAttrs (_: secret: !builtins.pathExists secret.file) cfg.secrets;

@@ -405,8 +405,11 @@ def cmd_edit(repo: Repo, args: argparse.Namespace) -> None:
     file = repo.resolve(args.secret)
     before = repo.decrypt(file) if (repo.root / file).exists() else b""
     editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
-    # The plaintext only ever touches a tmpfs.
-    with tempfile.TemporaryDirectory(prefix="age-secrets-", dir=os.environ.get("XDG_RUNTIME_DIR")) as scratch:
+    # The plaintext stays on tmpfs on Linux, or the per-user temp dir on macOS.
+    scratch_base = os.environ.get("XDG_RUNTIME_DIR") or (
+        os.confstr("CS_DARWIN_USER_TEMP_DIR") if hasattr(os, "confstr") and sys.platform == "darwin" else None
+    )
+    with tempfile.TemporaryDirectory(prefix="age-secrets-", dir=scratch_base) as scratch:
         draft = Path(scratch) / Path(file).name.removesuffix(".age")
         draft.write_bytes(before)
         subprocess.run([*editor, str(draft)], check=True)
@@ -442,14 +445,17 @@ def cmd_rotate(repo: Repo, args: argparse.Namespace) -> None:
 
 def cmd_rekey(repo: Repo, _args: argparse.Namespace) -> None:
     states = repo.states()
+    rekeyed = False
     try:
         for file, state in states.items():
             if state == "stale":
                 repo.encrypt(file, repo.decrypt(file))
+                rekeyed = True
     finally:
         # A run that stops halfway keeps what it did; the next one picks up the rest.
-        repo.save()
-    if "stale" not in states.values():
+        if rekeyed:
+            repo.save()
+    if not rekeyed:
         note("Nothing to rekey.")
     if "missing" in states.values():
         raise Fail("some declared secrets were never written: see `just secret list`")

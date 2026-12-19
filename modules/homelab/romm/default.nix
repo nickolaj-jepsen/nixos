@@ -26,6 +26,7 @@
         issuer = "in-house and the metadata providers";
         roll = "manual";
         owner = "postgres";
+        restartServices = ["postgresql-setup" "docker-romm"];
       };
       # Listed after romm-env, so its OIDC_CLIENT_* win over the old ones there.
       age.secrets.romm-oidc = {
@@ -69,7 +70,9 @@
         set -a
         . ${envFile}
         set +a
-        psql -tAc "ALTER ROLE ${db} WITH PASSWORD '$DB_PASSWD'"
+        psql -v ON_ERROR_STOP=1 -v pw="$DB_PASSWD" <<'SQL'
+        SELECT format('ALTER ROLE ${db} WITH PASSWORD %L', :'pw') \gexec
+        SQL
       '';
 
       virtualisation.oci-containers.containers.romm = {

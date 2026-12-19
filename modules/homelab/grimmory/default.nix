@@ -47,9 +47,9 @@
         scopeMaps.homelab-users = ["openid" "email" "profile" "groups" "offline_access"];
       };
 
-      # Single secret line: DATABASE_PASSWORD=<alphanumeric> — read by the container
-      # (docker --env-file) and sourced by the MariaDB hook below, so keep it free of
-      # shell/SQL metacharacters. owner=mysql lets that hook read it; root (dockerd)
+      # Single secret line: DATABASE_PASSWORD=<password> — read by the container
+      # (docker --env-file) and sourced by the MariaDB hook below, which escapes
+      # SQL quotes/backslashes. owner=mysql lets that hook read it; root (dockerd)
       # reads it regardless.
       age.secrets.grimmory-env = {
         file = ./grimmory-env.age;
@@ -57,6 +57,7 @@
         issuer = "in-house";
         roll = "auto";
         owner = "mysql";
+        restartServices = ["mysql" "docker-grimmory"];
       };
 
       # The container depends on the daemon at boot; docker.nix defaults this off.
@@ -78,9 +79,11 @@
         set -a
         . ${envFile}
         set +a
+        esc=''${DATABASE_PASSWORD//\\/\\\\}
+        esc=''${esc//\'/\'\'}
         ${config.services.mysql.package}/bin/mysql -N -e \
-          "CREATE USER IF NOT EXISTS '${db}'@'%' IDENTIFIED BY '$DATABASE_PASSWORD';
-           ALTER USER '${db}'@'%' IDENTIFIED BY '$DATABASE_PASSWORD';
+          "CREATE USER IF NOT EXISTS '${db}'@'%' IDENTIFIED BY '$esc';
+           ALTER USER '${db}'@'%' IDENTIFIED BY '$esc';
            GRANT ALL PRIVILEGES ON ${db}.* TO '${db}'@'%';"
       '';
 

@@ -17,6 +17,7 @@ from age_secrets import (
     Repo,
     cmd_check,
     cmd_list,
+    cmd_rekey,
     cmd_rotate,
     find_root,
     fingerprint,
@@ -375,3 +376,17 @@ def test_manifest_is_the_one_the_nix_module_accepts():
     for entry in manifest.values():
         for reader, value in entry["readers"].items():
             assert value == fingerprint(read_recipient(FIXTURES / "hosts" / f"{reader}.pub")), entry["name"]
+
+
+def test_rekey_noop_does_not_save(make_repo, monkeypatch, capsys):
+    plan = {"box": {"user": [secret("token.age")]}}
+    repo = make_repo(plan, enrolled=["box/user"], files=["token.age"], manifest={digest(): recorded("box/user")})
+    monkeypatch.setattr(repo, "save", lambda: pytest.fail("save() should not run when nothing is stale"))
+    cmd_rekey(repo, argparse.Namespace())
+    assert "Nothing to rekey." in capsys.readouterr().err
+
+
+def test_read_recipient_strips_comments(tmp_path):
+    pub = tmp_path / "key.pub"
+    pub.write_text("# comment\n\n  age1pq1example  \n# trailing\n")
+    assert read_recipient(pub) == "age1pq1example"
