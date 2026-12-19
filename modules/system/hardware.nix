@@ -16,7 +16,7 @@
       fwupd-refresh.timerConfig.Persistent = false;
     };
 
-    # Periodic TRIM for SSDs (weekly). Harmless without an SSD; on WSL it lets a sparse VHD shrink.
+    # Periodic TRIM for SSDs (weekly). Harmless without an SSD. systemd skips it on WSL, which mounts its VHD with discard.
     services.fstrim.enable = true;
   };
 }
