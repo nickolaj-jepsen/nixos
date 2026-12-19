@@ -6,6 +6,9 @@
   }: let
     # Matched whole against /proc/<pid>/comm, which is cut to 15 characters.
     names = list: "^(${lib.concatMapStringsSep "|" lib.escapeRegex list})$";
+    # The victim is a build or test worker, never the session or an agent itself.
+    workers = ["cc1" "cc1plus" "rustc" "clang" "ld" "ld.lld" "mold" "tsc" "tsgo" "MainThread"];
+    agents = ["claude" ".claude-wrapped" "claude.exe" "pi" "codex"];
   in {
     config = lib.mkMerge [
       # Kill the worst cgroup under system.slice on sustained pressure. zram otherwise keeps the
@@ -39,31 +42,36 @@
           extraArgs = [
             # Run at nice -20, so it still gets CPU while the machine thrashes.
             "-p"
-            # The victim is a build or test worker, never the session or an agent itself.
             "--prefer"
-            (names ["cc1" "cc1plus" "rustc" "clang" "ld" "ld.lld" "mold" "tsc" "tsgo" "MainThread"])
+            (names workers)
             "--avoid"
-            (names [
-              # umbriel's binary is wrapped; comm is cut at 15 characters.
-              ".umbriel-wrappe"
-              "start-umbriel"
-              # noctalia is wrapped too; comm keeps 15 characters of .noctalia-wrapped.
-              ".noctalia-wrapp"
-              "Xwayland"
-              "pipewire"
-              "pipewire-pulse"
-              "wireplumber"
-              "keyd"
-              ".zed-editor-wra"
-              ".firefox-wrappe"
-              "kitty"
-              "claude"
-              ".claude-wrapped"
-              "claude.exe"
-              "pi"
-              "codex"
-            ])
+            (names ([
+                # umbriel's binary is wrapped; comm is cut at 15 characters.
+                ".umbriel-wrappe"
+                "start-umbriel"
+                # noctalia is wrapped too; comm keeps 15 characters of .noctalia-wrapped.
+                ".noctalia-wrapp"
+                "Xwayland"
+                "pipewire"
+                "pipewire-pulse"
+                "wireplumber"
+                "keyd"
+                ".zed-editor-wra"
+                ".firefox-wrappe"
+                "kitty"
+              ]
+              ++ agents))
           ];
+        };
+      })
+      (lib.mkIf config.fireproof.wsl.enable {
+        # WSL swaps to a file on the Windows disk, not zram, so it thrashes long before swap is
+        # full: act at 10% available with half the swap gone, SIGKILL at half of each.
+        services.earlyoom = {
+          enable = true;
+          freeMemThreshold = 10;
+          freeSwapThreshold = 50;
+          extraArgs = ["-p" "--prefer" (names workers) "--avoid" (names agents)];
         };
       })
     ];
