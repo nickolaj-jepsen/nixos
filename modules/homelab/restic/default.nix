@@ -35,6 +35,8 @@
         paths = ["${config.users.users.${config.fireproof.username}.home}/archive"];
         passwordFile = "${config.age.secrets.restic-password.path}";
         environmentFile = "${config.age.secrets.restic-env.path}";
+        # Same trap for the parent snapshot: a new path in `paths` would otherwise re-read all 224 GiB.
+        extraBackupArgs = ["--group-by host"];
         pruneOpts = [
           # The default host+paths grouping freezes a group whenever `paths` changes: its snapshots never age out.
           "--group-by host"
