@@ -20,7 +20,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Snapshot the held-back bump once so `fix` and `publish` operate on the exact
+  # same lock/files even if upstream pushes again during the agent run.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      bump_patch: ${{ steps.bump.outputs.bump_patch }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          python: HEAD
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Snapshot the held-back update
+        id: bump
+        run: |
+          base=$(git rev-parse HEAD)
+          python3 .github/scripts/update_bot.py prepare-fix --unit "$UNIT"
+          bump_patch=$(git diff --binary --no-renames "$base" HEAD | base64 -w0)
+          [ "${#bump_patch}" -le 100000 ] || bump_patch=too-large
+          echo "bump_patch=$bump_patch" >>"$GITHUB_OUTPUT"
+        env:
+          UNIT: ${{ inputs.unit }}
+          GH_TOKEN: ${{ github.token }}
+
   fix:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -44,9 +77,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Apply the held-back update
         id: prepare
-        run: python3 .github/scripts/update_bot.py prepare-fix --unit "$UNIT"
+        run: python3 .github/scripts/update_bot.py apply-bump --unit "$UNIT"
         env:
           UNIT: ${{ inputs.unit }}
+          BUMP_PATCH: ${{ needs.prepare.outputs.bump_patch }}
           GH_TOKEN: ${{ github.token }}
       - name: Run Claude
         id: claude
@@ -106,8 +140,8 @@ jobs:
           BUMPED: ${{ steps.prepare.outputs.head }}
 
   publish:
-    needs: fix
-    if: always() && needs.fix.result != 'cancelled'
+    needs: [prepare, fix]
+    if: always() && needs.prepare.result == 'success' && needs.fix.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -124,8 +158,16 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      # No BOT_TOKEN here: even a `too-large` fallback that runs nix/formatters stays unprivileged.
+      - name: Re-apply the held-back update
+        if: needs.prepare.outputs.bump_patch != ''
+        run: python3 .github/scripts/update_bot.py apply-bump --unit "$UNIT"
+        env:
+          UNIT: ${{ inputs.unit }}
+          BUMP_PATCH: ${{ needs.prepare.outputs.bump_patch }}
+          GH_TOKEN: ${{ github.token }}
       - name: Act on the verdict
-        run: python3 .github/scripts/update_bot.py finish-fix --issue "$ISSUE" --unit "$UNIT"
+        run: python3 .github/scripts/update_bot.py finish-fix --issue "$ISSUE" --unit "$UNIT" --no-bump
         env:
           ISSUE: ${{ inputs.issue }}
           UNIT: ${{ inputs.unit }}

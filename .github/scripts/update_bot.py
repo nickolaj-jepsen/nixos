@@ -74,6 +74,22 @@ def run(*cmd: str, cwd: Path = ROOT, check: bool = True, env: dict | None = None
     return p.stdout
 
 
+def git_push(*args: str, token: str | None = None) -> str:
+    """Push with the PAT in an extraheader env var instead of argv or a remote URL."""
+    tok = token or os.environ["BOT_TOKEN"]
+    basic = base64.b64encode(f"x-access-token:{tok}".encode()).decode()
+    return run(
+        "git",
+        "push",
+        *args,
+        env={
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+            "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+        },
+    )
+
+
 def gh(*args: str, bot: bool = False, check: bool = True) -> str:
     """Run gh as github-actions (default; notifies the owner) or the owner's PAT (bot=True; triggers CI)."""
     token = os.environ.get("BOT_TOKEN" if bot else "GITHUB_TOKEN") or os.environ["GITHUB_TOKEN"]
@@ -214,13 +230,15 @@ def changed_units(base_ref: str, tree: Path = ROOT, package_versions: dict | Non
 
 
 def revert_units(tree: Path, units: list[str], base_ref: str) -> None:
-    base, cand = read_lock(base_ref, tree), read_lock(None, tree)
+    lock_units = [unit for unit in units if not is_package(unit)]
     for unit in units:
         if is_package(unit):
             run("git", "checkout", base_ref, "--", unit, cwd=tree)
-        else:
+    if lock_units:
+        base, cand = read_lock(base_ref, tree), read_lock(None, tree)
+        for unit in lock_units:
             cand = graft_input(cand, base, unit)
-    write_lock(cand, tree)
+        write_lock(cand, tree)
 
 
 # --- state (pinned status issue) ---------------------------------------------
@@ -475,7 +493,7 @@ def cmd_nightly(args: argparse.Namespace) -> None:
     run("git", "checkout", "-B", BRANCH)
     run("git", "add", "flake.lock", "pkgs")
     subprocess.run(["git", "commit", "-q", "-F", "-"], cwd=ROOT, input=render_commit(meta), text=True, check=True)
-    run("git", "push", "--force", "origin", BRANCH)
+    git_push("--force", "origin", BRANCH)
 
     body = render_pr_body(meta, state)
     if pr:
@@ -561,8 +579,11 @@ def parse_job_log(job: str, attrs: list[str], lines: list[str]) -> list[Failure]
 def job_attrs(job: str) -> list[str] | None:
     if m := re.fullmatch(r"build \((.+)\)", job):
         return [f"nixosConfigurations.{m[1]}.config.system.build.toplevel"]
+    if m := re.fullmatch(r"darwin \((.+)\)", job):
+        return [f"darwinConfigurations.{m[1]}.system"]
     if job == "darwin":
-        return ["darwinConfigurations.macbook.system"]
+        names = json.loads(run("nix", "eval", "--json", ".#darwinConfigurations", "--apply", "builtins.attrNames"))
+        return [f"darwinConfigurations.{n}.system" for n in names]
     if job == "plan":
         names = json.loads(run("nix", "eval", "--json", ".#checks.x86_64-linux", "--apply", "builtins.attrNames"))
         return [f"checks.x86_64-linux.{n}" for n in names]
@@ -571,8 +592,14 @@ def job_attrs(job: str) -> list[str] | None:
 
 def instantiate(tree: Path, attr: str) -> tuple[set[str] | None, str]:
     """Return the drv closure of `attr` evaluated in `tree` (None if eval fails) and nix's stderr."""
+    env = {k: v for k, v in os.environ.items() if k != "BOT_TOKEN"}
     p = subprocess.run(
-        ["nix", "eval", "--raw", f".#{attr}.drvPath"], cwd=tree, capture_output=True, text=True, check=False
+        ["nix", "eval", "--raw", f".#{attr}.drvPath"],
+        cwd=tree,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
     if p.returncode != 0:
         return None, p.stderr
@@ -697,7 +724,7 @@ def cmd_triage(args: argparse.Namespace) -> None:
             text=True,
             check=True,
         )
-        run("git", "push", f"--force-with-lease={BRANCH}:{run_info['headSha']}", "origin", f"HEAD:{BRANCH}")
+        git_push(f"--force-with-lease={BRANCH}:{run_info['headSha']}", "origin", f"HEAD:{BRANCH}")
         gh("pr", "edit", str(pr["number"]), "--body", render_pr_body(meta, state), bot=True)
     elif unattributed or unknown:
         save_state(number, state)
@@ -758,17 +785,18 @@ def bump(unit: str) -> None:
     """Commit `unit`'s held-back update as `chore(update): bump <unit>`; nothing if its updater fails."""
     if is_package(unit):
         name = unit.removeprefix("pkgs/")
-        out = Path(tempfile.mkstemp(suffix=".json")[1])
-        run(
-            sys.executable,
-            str(Path(__file__).with_name("update_packages.py")),
-            "--only",
-            name,
-            "--json",
-            str(out),
-        )
-        if json.loads(out.read_text())[name]["status"] == "failed":
-            return  # the updater itself is what needs fixing
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out.json"
+            run(
+                sys.executable,
+                str(Path(__file__).with_name("update_packages.py")),
+                "--only",
+                name,
+                "--json",
+                str(out),
+            )
+            if json.loads(out.read_text())[name]["status"] == "failed":
+                return  # the updater itself is what needs fixing
     else:
         run("nix", "flake", "update", unit)
     if run("git", "status", "--porcelain").strip():
@@ -782,20 +810,35 @@ def cmd_prepare_fix(args: argparse.Namespace) -> None:
     set_output(head=run("git", "rev-parse", "HEAD").strip())
 
 
+def cmd_apply_bump(args: argparse.Namespace) -> None:
+    """Commit the bump snapshot from `prepare` (env BUMP_PATCH), falling back to live `bump` only if too large."""
+    raw = os.environ.get("BUMP_PATCH") or ""
+    if raw == "too-large":
+        bump(args.unit)
+    elif raw:
+        patch = base64.b64decode(raw, validate=True)
+        if patch.strip():
+            subprocess.run(["git", "apply", "--index", "-"], cwd=ROOT, input=patch, check=True)
+            run("git", "commit", "-q", "-m", f"chore(update): bump {args.unit}")
+    set_output(head=run("git", "rev-parse", "HEAD").strip())
+
+
 def fenced(text: str, lang: str = "") -> str:
     """`text` in a code fence longer than any backtick run in it, so untrusted text can't close it."""
     fence = "`" * max(3, 1 + max(map(len, re.findall(r"`+", text)), default=0))
     return f"{fence}{lang}\n{text}\n{fence}"
 
 
-def apply_fix(unit: str, patch: bytes) -> str | None:
-    """Stage the agent's `patch` on a fresh bump of `unit`; return why it can't be pushed, else None.
+def apply_fix(unit: str, patch: bytes, *, do_bump: bool = True) -> str | None:
+    """Stage the agent's `patch` on the bump of `unit`; return why it can't be pushed, else None.
 
-    The bump runs first because nothing from the patched tree may run here (this job holds BOT_TOKEN).
+    In `update-fix.yml`, `publish` runs the bump in a separate step without BOT_TOKEN and
+    passes `--no-bump` here so nothing from the patched tree runs with push credentials.
     """
     if not patch.strip():
         return "Claimed a fix but changed nothing."
-    bump(unit)
+    if do_bump:
+        bump(unit)
     p = subprocess.run(["git", "apply", "--index", "-"], cwd=ROOT, input=patch, capture_output=True, check=False)
     if p.returncode != 0:
         return f"Its patch doesn't apply to a fresh bump of `{unit}`:\n\n{fenced(p.stderr.decode(errors='replace'))}"
@@ -830,7 +873,7 @@ def cmd_finish_fix(args: argparse.Namespace) -> None:
         except ValueError:
             patch, reason = b"", f"Its patch couldn't be handed over ({raw[:40]!r}, e.g. over the size cap)."
         else:
-            reason = apply_fix(args.unit, patch)
+            reason = apply_fix(args.unit, patch, do_bump=not args.no_bump)
         if reason:
             decision = "needs-human"
             summary = f"{reason}\n\n{summary}"
@@ -864,14 +907,7 @@ def cmd_finish_fix(args: argparse.Namespace) -> None:
         text=True,
         check=True,
     )
-    repo = os.environ["GITHUB_REPOSITORY"]
-    run(
-        "git",
-        "push",
-        "--force",
-        f"https://x-access-token:{os.environ['BOT_TOKEN']}@github.com/{repo}.git",
-        f"HEAD:refs/heads/{branch}",
-    )
+    git_push("--force", "origin", f"HEAD:refs/heads/{branch}")
     body = (
         f"{summary}\n\nRefs #{issue}. Held-back unit: `{args.unit}`.\n\n"
         "Automerges only if the hard rules and the review agent both approve."
@@ -903,9 +939,14 @@ def cmd_fix_rules(args: argparse.Namespace) -> None:
     """Print {"ok", "reasons"} for the commits on HEAD that aren't on origin/main."""
     reasons = []
     commits = run("git", "rev-list", "--reverse", "origin/main..HEAD").split()
-    if not 1 <= len(commits) <= 2:
+    if not commits:
+        reasons.append("expected 1-2 commits (optional bump + fix), found 0")
+        print(json.dumps({"ok": False, "reasons": reasons}))
+        set_output(ok="false", reasons=json.dumps(reasons))
+        return
+    if len(commits) > 2:
         reasons.append(f"expected 1-2 commits (optional bump + fix), found {len(commits)}")
-    fix = commits[-1] if commits else "HEAD"
+    fix = commits[-1]
     if len(commits) == 2:
         subject = run("git", "log", "-1", "--format=%s", commits[0]).strip()
         files = run("git", "diff", "--no-renames", "--name-only", f"{commits[0]}^", commits[0]).split()
@@ -920,6 +961,8 @@ def cmd_fix_rules(args: argparse.Namespace) -> None:
     if len(files) > FIX_MAX_FILES:
         reasons.append(f"touches {len(files)} files (max {FIX_MAX_FILES})")
     numstat = [line.split("\t") for line in run("git", "diff", "--numstat", f"{fix}^", fix).splitlines()]
+    if any(a == "-" for a, _, _ in numstat):
+        reasons.append("touches binary files")
     changed = sum(int(a) + int(d) for a, d, _ in numstat if a != "-")
     if changed > FIX_MAX_LINES:
         reasons.append(f"changes {changed} lines (max {FIX_MAX_LINES})")
@@ -958,10 +1001,15 @@ def main() -> None:
     )
     s.add_argument("--unit", required=True)
     s = sub.add_parser(
+        "apply-bump", help="apply a base64 bump snapshot (env BUMP_PATCH) or fall back to bumping if too-large"
+    )
+    s.add_argument("--unit", required=True)
+    s = sub.add_parser(
         "finish-fix", help="act on the fix agent's verdict and patch (env VERDICT, PATCH); trusted job only"
     )
     s.add_argument("--issue", type=int, required=True)
     s.add_argument("--unit", required=True)
+    s.add_argument("--no-bump", action="store_true", help="assume the bump commit is already on HEAD")
     sub.add_parser("fix-rules", help="check the hard automerge rules for an auto/fix-* branch")
     sub.add_parser("ensure-labels", help="create or update the bot's GitHub labels")
     sub.add_parser("cache-gate", help="hold CACHE_GATED inputs at HEAD's lock until their build is cached")
@@ -972,6 +1020,7 @@ def main() -> None:
         "triage": cmd_triage,
         "landed": cmd_landed,
         "prepare-fix": cmd_prepare_fix,
+        "apply-bump": cmd_apply_bump,
         "finish-fix": cmd_finish_fix,
         "fix-rules": cmd_fix_rules,
         "ensure-labels": lambda _a: ensure_labels(),

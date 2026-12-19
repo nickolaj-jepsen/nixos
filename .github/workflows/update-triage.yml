@@ -29,7 +29,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
-          token: ${{ secrets.BOT_TOKEN }}
+          persist-credentials: false
       # main's interpreter: the update under triage may be what broke.
       - uses: ./.github/actions/setup-nix
         with:

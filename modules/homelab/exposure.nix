@@ -53,7 +53,10 @@
 
     containers = config.virtualisation.oci-containers.containers;
     publishes = o: lib.hasPrefix "-p" o || lib.hasPrefix "--publish" o;
-    publicContainers = lib.attrNames (lib.filterAttrs (_: c: lib.any (p: !lib.hasPrefix "127.0.0.1:" p) c.ports || lib.any publishes c.extraOptions) containers);
+    hasHostNetwork = opts:
+      lib.any (o: o == "--network=host" || o == "--net=host") opts
+      || lib.any (i: lib.elem (builtins.elemAt opts i) ["--network" "--net"] && builtins.elemAt opts (i + 1) == "host") (lib.range 0 (lib.length opts - 2));
+    publicContainers = lib.attrNames (lib.filterAttrs (_: c: lib.any (p: !lib.hasPrefix "127.0.0.1:" p) c.ports || lib.any publishes c.extraOptions || hasHostNetwork c.extraOptions) containers);
 
     acceptsByHand = lib.any (s: lib.hasInfix "ACCEPT" s || lib.hasInfix "nixos-fw-accept" s || lib.hasInfix " accept" s) [fw.extraCommands (fw.extraInputRules or "")];
   in {

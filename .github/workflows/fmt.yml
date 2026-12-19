@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -43,13 +46,15 @@ jobs:
           attic-token: ${{ secrets.ATTIC_TOKEN }}
       - name: Build checks
         run: .github/scripts/ci-build.sh ".#checks.x86_64-linux"
+      - name: Check secrets
+        run: nix run .#age-secrets -- check
       # shell: bash for pipefail; --no-eval-cache: parallel evals otherwise stall on its SQLite lock.
       - name: Evaluate the installer image, packages and dev shells
         shell: bash
         run: |
           nix eval --json .#nixosConfigurations --apply builtins.attrNames \
             | jq -r '.[] | select(startswith("bootstrap"))' \
-            | xargs -P 4 -I{} nix eval --no-eval-cache ".#nixosConfigurations.{}.config.system.build.toplevel.drvPath"
+            | xargs -P 4 -I{} nix eval --no-eval-cache ".#nixosConfigurations.{}.config.system.build.isoImage.drvPath"
           nix eval --json .#packages.x86_64-linux --apply 'builtins.mapAttrs (_: p: p.drvPath)'
           nix eval --json .#devShells.x86_64-linux --apply 'builtins.mapAttrs (_: p: p.drvPath)'
       - id: plan
@@ -82,13 +87,17 @@ jobs:
       - name: Build ${{ matrix.host }}
         run: .github/scripts/ci-build.sh --single ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel"
 
-  # The darwin host can't build on Linux (aarch64-darwin), so it gets its own
-  # macOS runner instead of a matrix slot.
+  # Darwin hosts can't build on Linux (aarch64-darwin), so each gets a macOS runner.
   darwin:
+    name: darwin (${{ matrix.host }})
     needs: [plan]
-    if: needs.plan.outputs.darwin == 'true'
+    if: needs.plan.outputs.darwin != '' && needs.plan.outputs.darwin != '[]'
     runs-on: macos-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJson(needs.plan.outputs.darwin) }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: ./.github/actions/setup-nix
@@ -96,8 +105,8 @@ jobs:
           attic-endpoint: https://attic.${{ secrets.HOMELAB_DOMAIN }}/
           attic-cache: nixos
           attic-token: ${{ secrets.ATTIC_TOKEN }}
-      - name: Build macbook
-        run: .github/scripts/ci-build.sh --single ".#darwinConfigurations.macbook.system"
+      - name: Build ${{ matrix.host }}
+        run: .github/scripts/ci-build.sh --single ".#darwinConfigurations.${{ matrix.host }}.system"
 
   # The required check on `main`: a stable name, unlike the matrix jobs. A job the
   # plan skipped is fine; a job that failed, was cancelled, or never ran is not.

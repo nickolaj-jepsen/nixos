@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          token: ${{ secrets.BOT_TOKEN }}
+          persist-credentials: false
       - uses: ./.github/actions/setup-nix
         with:
           python: HEAD

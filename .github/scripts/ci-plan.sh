@@ -6,7 +6,7 @@
 # is left. Fails open — anything that can't be evaluated or checked gets built.
 #
 # ATTIC is the cache URL (e.g. https://attic.example.com/nixos). Outputs:
-# `linux` (JSON array of {host, runner}) and `darwin` (true/false).
+# `linux` (JSON array of {host, runner}) and `darwin` (JSON array of hostnames).
 set -uo pipefail
 
 : "${ATTIC:?ATTIC must be the cache URL, e.g. https://attic.example.com/nixos}"
@@ -55,13 +55,28 @@ for host in "${hosts[@]}"; do
   fi
 done
 
-darwin=false
-mac=$(nix eval --no-eval-cache --raw .#darwinConfigurations.macbook.system.outPath 2>/dev/null)
-if [ -n "$mac" ] && nix path-info --store "$ATTIC" "$mac" >/dev/null 2>&1; then
-  rows+=("| macbook | no | already in the cache |")
+darwin_build=()
+mapfile -t darwin_hosts < <(nix eval --json .#darwinConfigurations --apply builtins.attrNames | jq -r '.[]')
+for host in "${darwin_hosts[@]}"; do
+  mac=$(nix eval --no-eval-cache --raw ".#darwinConfigurations.$host.system.outPath" 2>/dev/null)
+  reason="evaluating it failed"
+  if [ -n "$mac" ] && nix path-info --store "$ATTIC" "$mac" >/dev/null 2>&1; then
+    reason="already in the cache"
+  elif [ -n "$mac" ]; then
+    reason="not in the cache"
+  fi
+  if [ "$reason" = "already in the cache" ]; then
+    rows+=("| $host | no | $reason |")
+  else
+    darwin_build+=("$host")
+    rows+=("| $host | yes | $reason |")
+  fi
+done
+
+if [ "${#darwin_build[@]}" -eq 0 ]; then
+  darwin='[]'
 else
-  darwin=true
-  rows+=("| macbook | yes | not in the cache |")
+  darwin=$(printf '%s\n' "${darwin_build[@]}" | jq -Rsc 'split("\n")[:-1]')
 fi
 
 if [ "${#build[@]}" -eq 0 ]; then

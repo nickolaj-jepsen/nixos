@@ -15,6 +15,7 @@ fi
 attr=$1
 limit=${BUILD_TIMEOUT:-100m}
 log=$(mktemp)
+trap 'rm -f "$log"' EXIT
 
 tools=(nixpkgs#coreutils)
 if [ -n "$fast_build" ]; then
@@ -33,9 +34,11 @@ status=${PIPESTATUS[0]}
 if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
   echo "::error::Build exceeded $limit; listing unfinished derivations for triage."
   grep -oE "building '/nix/store/[^']+\.drv'" "$log" | cut -d"'" -f2 | sort -u | while read -r drv; do
-    # shellcheck disable=SC2046
-    nix-store --check-validity $(nix-store -q --outputs "$drv") 2>/dev/null ||
+    outputs=$(nix-store -q --outputs "$drv" 2>/dev/null)
+    # shellcheck disable=SC2086
+    if [ -z "$outputs" ] || ! nix-store --check-validity $outputs 2>/dev/null; then
       echo "update-triage: timeout-inflight $drv"
+    fi
   done
 fi
 exit "$status"

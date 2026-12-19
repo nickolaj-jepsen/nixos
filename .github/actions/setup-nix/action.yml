@@ -33,8 +33,8 @@ runs:
         # IFD breaks cross-platform eval (darwin from Linux).
         extra-conf: |
           allow-import-from-derivation = false
-          extra-substituters = ${{ inputs.attic-token != '' && format('{0}{1}', inputs.attic-endpoint, inputs.attic-cache) || '' }} https://nix-community.cachix.org https://cache.nixos-cuda.org?priority=40
-          extra-trusted-public-keys = nixos:yGPW0JSJw+piW/f/7XwmwMdnzz2mUEA8b4Zcco80wkI= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=
+          extra-substituters = ${{ inputs.attic-token != '' && format('{0}{1}', inputs.attic-endpoint, inputs.attic-cache) || '' }} https://nix-community.cachix.org https://agents.cachix.org https://install.determinate.systems https://cache.nixos-cuda.org?priority=40
+          extra-trusted-public-keys = nixos:yGPW0JSJw+piW/f/7XwmwMdnzz2mUEA8b4Zcco80wkI= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= agents.cachix.org-1:k9+CaEjlEzDvRfdzFNIBtDxvBjgq0tmNYTrH/CHMlvU= cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM= cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=
 
     - name: Configure attic
       if: inputs.attic-token != ''

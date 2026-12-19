@@ -132,8 +132,8 @@
             "github.copilot.chat.copilotMemory.enabled" = true;
             "chat.viewSessions.orientation" = "vertical";
             "chat.agent.maxRequests" = 100;
+            # Keep interpreters/runners gated like Claude Code's ask/deny rules.
             "chat.tools.terminal.autoApprove" = {
-              "nix" = true;
               "cat" = true;
               "ls" = true;
               "head" = true;
@@ -152,19 +152,6 @@
               "git diff" = true;
               "git branch" = true;
               "git show" = true;
-              "uv" = true;
-              "python" = true;
-              "pip" = true;
-              "npm" = true;
-              "npx" = true;
-              "pnpm" = true;
-              "yarn" = true;
-              "node" = true;
-              "cargo" = true;
-              "rustc" = true;
-              "go" = true;
-              "just" = true;
-              "make" = true;
               "uniq" = true;
             };
 
