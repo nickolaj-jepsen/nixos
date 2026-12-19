@@ -1062,11 +1062,11 @@
         "zig-overlay": "zig-overlay"
       },
       "locked": {
-        "lastModified": 1797285245,
-        "narHash": "sha256-6z5svHhD/kXCCICb2XrDrcrZQo+JTzifSjvPxR8R/Ek=",
+        "lastModified": 1797674882,
+        "narHash": "sha256-1Hcc1rPW4lhrtob9/v3Vkb+WIoI9tR1V3ORd/59iqk0=",
         "owner": "nickolaj-jepsen",
         "repo": "pocketnix",
-        "rev": "fbb2c8985ee5ad007d816e34fc83e4f8fb9c5e02",
+        "rev": "aa0cb6e3adfcad5e1e7a4d3173d749af69b51753",
         "type": "github"
       },
       "original": {
