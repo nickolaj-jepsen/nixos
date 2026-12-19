@@ -37,6 +37,9 @@
         text = ''
           [cache]
           local_only = true
+          # Defaults are 30 days and never: a busy Proofread checkout grew 10 GiB of incremental state in two days.
+          auto_clean_unused_units_days = 1
+          auto_clean_superseded_executables = 2
         '';
       };
 
