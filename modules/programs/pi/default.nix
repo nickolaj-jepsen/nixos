@@ -144,7 +144,7 @@ in {
         PI_SPELLFIX_DICTS = lib.concatStringsSep "," fpLib.hunspellLanguages;
         PI_SPELLFIX_PERSONAL = fpLib.hunspellPersonalDictionary config;
       }
-      // lib.optionalAttrs config.fireproof.desktop.enable {
+      // lib.optionalAttrs config.fireproof.herdr-core.enable {
         PI_HERDR_HC = lib.getExe' pkgs.herdr-core "hc";
       }
       // lib.optionalAttrs config.fireproof.dev.ai-usage.enable {
@@ -546,6 +546,10 @@ in {
         "app.session.resume" = "alt+shift+r";
         "app.session.tree" = "alt+shift+t";
         "app.session.fork" = "alt+shift+f";
+      };
+
+      fireproof.agents.updates.extraSkills = lib.mkIf browser {
+        agent-browser = agentBrowserSkill;
       };
 
       # The pinned registry, read-only, so `npx skills add` fails instead of slipping skills

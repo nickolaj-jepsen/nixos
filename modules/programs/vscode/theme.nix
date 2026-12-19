@@ -2,6 +2,7 @@
   flake.modules.homeManager.vscode-theme = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     c = config.fireproof.theme.colors;
@@ -11,7 +12,7 @@
         # Keep Darcula for syntax highlighting
         "workbench.colorTheme" = "Darcula Theme from IntelliJ";
         "window.titleBarStyle" = "custom";
-        "window.controlsStyle" = "hidden"; # umbriel manages the window
+        "window.controlsStyle" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux "hidden"; # umbriel manages the window
 
         # Font
         "editor.fontFamily" = "'${config.fireproof.theme.font.family}', 'monospace', monospace";

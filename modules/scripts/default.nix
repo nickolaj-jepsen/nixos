@@ -65,11 +65,11 @@
     # name outside this list is refused by editor-open-bridge, since the editor would ssh to
     # whatever it was told with this machine's keys.
     bridgeHosts =
-      lib.optionals config.fireproof.trusted ["homelab" "minilab" "desktop" "macbook"]
+      lib.optionals config.fireproof.trusted ["homelab" "minilab" "desktop" "macbook" "phone-vm"]
       ++ lib.optionals config.fireproof.work.enable ["dev.ao"];
-    # Nothing forwards to a host that runs the socket itself: this machine's editor is right
-    # there, and sshd on the far end could not bind the port under it.
-    forwardHosts = lib.remove config.fireproof.hostname bridgeHosts;
+    # Nothing forwards to a host that runs the socket itself: sshd on the far end
+    # could not bind the port under its local editor-open-bridge.socket.
+    forwardHosts = lib.subtractLists [config.fireproof.hostname "desktop" "laptop" "work"] bridgeHosts;
   in {
     xdg.configFile."agents/open.json" = lib.mkIf config.fireproof.dev.enable {
       text = builtins.toJSON {apps = openApps;};

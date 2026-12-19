@@ -74,9 +74,10 @@ let
       # Registry: leaves register skills next to the feature they document; third-party
       # skills are referenced from their upstream source.
       agents.skills = lib.mkOption {
-        type = lib.types.attrsOf lib.types.path;
+        type = lib.types.attrsOf (lib.types.nullOr lib.types.path);
+        apply = lib.filterAttrs (_: v: v != null);
         default = {};
-        description = "Agent skill directories by skill name, installed for every coding agent.";
+        description = "Agent skill directories by skill name, installed for every coding agent. Set a skill to `lib.mkForce null` to disable it on a host.";
       };
 
       agents.workMcpServers = lib.mkOption {

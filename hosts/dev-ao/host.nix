@@ -50,7 +50,7 @@
     # Plain `claude` is the work profile here, so the personal account never logs in.
     home.sessionVariables.CLAUDE_CONFIG_DIR = "${config.home.homeDirectory}/.claude-work";
     programs.fish.shellAliases.claude = "claude-work";
-    home.file."${config.home.homeDirectory}/.claude/skills/pricerunner".enable = false;
+    fireproof.agents.skills.pricerunner = lib.mkForce null;
 
     home.packages = [pkgs.terraform pkgs.tftui];
 

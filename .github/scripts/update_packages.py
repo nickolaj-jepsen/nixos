@@ -232,38 +232,49 @@ def update_npm_tarball(name: str) -> tuple[str, str]:
 def update_npm_lock(name: str, *, legacy_peer_deps: bool = False) -> tuple[str, str]:
     """Bump every cooled pin in a package manifest and regenerate its npm lock."""
     path = PKGS / name / "package.json"
-    package = json.loads(path.read_text())
+    before = path.read_text()
+    lock_path = path.with_name("package-lock.json")
+    before_lock = lock_path.read_text() if lock_path.exists() else None
+    package = json.loads(before)
     deps = package["dependencies"]
     cooled = {name: npm_cooled(name, deps[name]) for name in deps}
     changed = {name: (deps[name], cooled[name]) for name in deps if deps[name] != cooled[name]}
     if not changed:
         return "", ""
-    path.write_text(json.dumps({**package, "dependencies": cooled}, indent=2) + "\n")
-    # importNpmLock hashes this lock at eval, so regenerating it is the whole
-    # bump. The build's nodejs writes it, not the runner's; --before holds new
-    # transitive deps to the same cooldown.
-    proc = subprocess.run(
-        [
-            "nix",
-            "shell",
-            "--inputs-from",
-            str(ROOT),
-            "nixpkgs#nodejs",
-            "--command",
-            "npm",
-            "install",
-            "--package-lock-only",
-            "--ignore-scripts",
-            *(["--legacy-peer-deps"] if legacy_peer_deps else []),
-            f"--before={NPM_COOLDOWN_CUTOFF.isoformat()}",
-        ],
-        cwd=path.parent,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"regenerating package-lock.json failed:\n{proc.stderr[-2000:]}")
+    try:
+        path.write_text(json.dumps({**package, "dependencies": cooled}, indent=2) + "\n")
+        # importNpmLock hashes this lock at eval, so regenerating it is the whole
+        # bump. The build's nodejs writes it, not the runner's; --before holds new
+        # transitive deps to the same cooldown.
+        proc = subprocess.run(
+            [
+                "nix",
+                "shell",
+                "--inputs-from",
+                str(ROOT),
+                "nixpkgs#nodejs",
+                "--command",
+                "npm",
+                "install",
+                "--package-lock-only",
+                "--ignore-scripts",
+                *(["--legacy-peer-deps"] if legacy_peer_deps else []),
+                f"--before={NPM_COOLDOWN_CUTOFF.isoformat()}",
+            ],
+            cwd=path.parent,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"regenerating package-lock.json failed:\n{proc.stderr[-2000:]}")
+    except BaseException:
+        path.write_text(before)
+        if before_lock is not None:
+            lock_path.write_text(before_lock)
+        else:
+            lock_path.unlink(missing_ok=True)
+        raise
     return (
         ", ".join(f"{n}@{old}" for n, (old, _) in changed.items()),
         ", ".join(f"{n}@{new}" for n, (_, new) in changed.items()),

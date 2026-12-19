@@ -19,11 +19,15 @@
       system.activationScripts.hosts-private = {
         deps = ["etc" "ageSecrets"];
         text = ''
+          if [ ! -r "${config.age.secrets.hosts-private.path}" ]; then
+            echo "hosts-private: secret unreadable, keeping existing /etc/hosts" >&2
+            exit 0
+          fi
           tmp=$(mktemp /etc/hosts.XXXXXX)
           ${pkgs.gnused}/bin/sed '/^# BEGIN hosts-private$/,/^# END hosts-private$/d' /etc/hosts > "$tmp"
           {
             echo '# BEGIN hosts-private'
-            cat "${config.age.secrets.hosts-private.path}"
+            ${pkgs.gawk}/bin/awk '1' "${config.age.secrets.hosts-private.path}"
             echo '# END hosts-private'
           } >> "$tmp"
           chmod 644 "$tmp"

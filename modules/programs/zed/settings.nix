@@ -51,7 +51,7 @@
 
           title_bar = {
             # umbriel manages the window, like VSCode's hidden controlsStyle.
-            button_layout = "";
+            button_layout = lib.mkIf pkgs.stdenv.hostPlatform.isLinux "";
             show_menus = false;
             show_branch_status_icon = false;
           };

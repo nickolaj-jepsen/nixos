@@ -115,7 +115,11 @@
 
             # Remote
             "remote.SSH.useLocalServer" = false;
-            "remote.SSH.remotePlatform" = lib.mapAttrs (_name: _value: "linux") config.programs.ssh.settings;
+            "remote.SSH.remotePlatform" =
+              lib.mapAttrs (name: _:
+                if lib.elem name ["macbook" "mac.ao"]
+                then "macOS"
+                else "linux") (builtins.removeAttrs config.programs.ssh.settings ["*"]);
 
             # AI
             "github.copilot.enable" = {

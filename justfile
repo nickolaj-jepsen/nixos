@@ -188,12 +188,14 @@ why-depends package hostname='':
     read -r name _ _ _ activation _ <<<"$meta"
     {{ nixcmd }} why-depends --all ".#$activation" ".#nixosConfigurations.$name.pkgs.{{ package }}"
 
+[arg('hostname', pattern='[a-zA-Z0-9._-]+')]
 [arg('username', pattern='[a-z_][a-z0-9_-]*')]
 [doc('Create the host card for a new host; deploy-remote or `secret enrol` gives it keys')]
 [group('install')]
 new-host hostname username:
     scripts/new-host.sh {{ hostname }} {{ username }}
 
+[arg('hostname', pattern='[a-zA-Z0-9._-]+')]
 [arg('target', pattern='[a-zA-Z0-9._@:+-]+')]
 [confirm("Deploy " + hostname + " to " + target + "? This will FORMAT disks on the target.")]
 [doc('Install a host over ssh with nixos-anywhere (formats the target disks)')]
