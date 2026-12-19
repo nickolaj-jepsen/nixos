@@ -93,7 +93,7 @@ for _, slot in M.slots do
   slotTitle[slot.id] = slot.title
 end
 
--- Why a column is empty, as ai-usage's `absent` says it, after "Codex, 5 hours".
+-- Why a column is empty, as ai-usage's `absent` says it, after "Claude, 5 hours".
 local absentText = { none = "No limit", idle = "Unused, starts on first use", unreported = "Not reported" }
 
 -- Neutral while on pace, like the bar's other monitors; color only flags trouble.

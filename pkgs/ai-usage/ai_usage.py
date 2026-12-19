@@ -10,7 +10,6 @@ are only ever read, never refreshed or written.
 """
 
 import argparse
-import base64
 import calendar
 import email.utils
 import hashlib
@@ -37,12 +36,12 @@ MIN_USED_PCT = 10
 # read the canonical `slot`.
 SLOTS = ("5h", "7d", "30d")
 CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£"}
-# Codex's own usage endpoint, on the private ChatGPT backend its /status card reads.
-CODEX_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
-# Lists banked resets. Read only: `/consume` below it spends one.
-CODEX_RESETS_URL = "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits"
-# Where the access token names the ChatGPT account the endpoint scopes its answer to.
-CODEX_AUTH_CLAIM = "https://api.openai.com/auth"
+# The AI Ultra plan's allowance for third-party apps.
+GOOGLE_PLAN_USAGE_URL = "https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota"
+# agy starts up and asks Google, so it gets longer than a plain request.
+AGY_TIMEOUT = 30
+# `agy usage` bucket windows: (label, length).
+ANTIGRAVITY_WINDOWS = {"5h": ("5h", timedelta(hours=5)), "weekly": ("7d", timedelta(days=7))}
 # Base monthly grants, used only when the credits response omits its grant total.
 # Promotional model allowances draw from these pools; they do not increase the grant.
 COMMAND_CODE_MONTHLY_GRANTS = {
@@ -512,9 +511,8 @@ def fetch_command_code(p: Provider) -> Fetched:
     return {"windows": windows, "absent": absent, "notes": notes}
 
 
-def codex_credentials(p: Provider) -> Json:
-    """The ChatGPT OAuth credential pi stored: `openai` (Sign in with ChatGPT) first,
-    then the older `openai-codex` provider's.
+def pi_credentials(p: Provider, provider: str) -> Json:
+    """An OAuth credential pi stored with `/login`.
 
     Reading only, like fetch_claude: pi refreshes the token itself, and refreshing
     here would rotate the refresh token out from under it.
@@ -522,106 +520,100 @@ def codex_credentials(p: Provider) -> Json:
     try:
         auth = json.loads(Path(p["authFile"]).read_text())
     except FileNotFoundError:
-        raise FetchError("not logged in (run /login openai in pi)") from None
+        auth = {}
     except json.JSONDecodeError:
         raise FetchError("auth.json is not JSON") from None
-    expired = False
-    for pid in ("openai", "openai-codex"):
-        cred = auth.get(pid) or {}
-        if cred.get("type") != "oauth" or not cred.get("access"):
-            continue
-        if cred.get("expires", 0) / 1000 < now().timestamp():
-            expired = True
-            continue
-        return cred
-    if expired:
+    cred = auth.get(provider) or {}
+    if cred.get("type") != "oauth" or not cred.get("access"):
+        raise FetchError(f"not logged in (run /login {provider} in pi)")
+    if cred.get("expires", 0) / 1000 < now().timestamp():
         raise FetchError("token expired; run pi to refresh it")
-    raise FetchError("no ChatGPT login in pi's auth.json")
+    return cred
 
 
-def codex_account_id(cred: Json) -> str | None:
-    """The ChatGPT account the token belongs to, which scopes the usage answer.
+def fetch_google_ai_ultra(p: Provider) -> Fetched:
+    """The AI Ultra plan's monthly allowance for third-party apps, which pi spends.
 
-    `openai-codex` stores it beside the tokens; `openai` only carries it as a
-    claim inside the access token, the same one pi reads to send it.
+    Separate from Antigravity's quota, and shared with any other app on the plan.
+    Google documents no endpoint; this is the one its eligible apps read.
     """
-    if cred.get("accountId"):
-        return cred["accountId"]
+    cred = pi_credentials(p, "google-ai-ultra")
     try:
-        payload = cred["access"].split(".")[1]
-        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except IndexError, ValueError:
-        return None
-    return (claims.get(CODEX_AUTH_CLAIM) or {}).get("chatgpt_account_id")
+        data = http_json(GOOGLE_PLAN_USAGE_URL, {"Authorization": f"Bearer {cred['access']}", "User-Agent": "ai-usage"})
+    except FetchError as e:
+        if str(e) == "HTTP 401":
+            raise FetchError("login rejected; run /login google-ai-ultra in pi") from e
+        raise
+    if not data.get("resetTime"):
+        raise FetchError("no allowance in the answer")
+    # The server leaves out zeros, so a missing percentage is an empty allowance.
+    remaining = number(data.get("remainingPercentage", 0))
+    if remaining is None:
+        raise FetchError("unreadable allowance in the answer")
+    shares = [(number(m.get("usedPercentage")) or 0, m.get("modelId")) for m in data.get("modelUsages") or []]
+    # Each model's share of what was used, not of the allowance.
+    detail = ", ".join(f"{model} {share:.0f}%" for share, model in sorted(shares, reverse=True) if share and model)
+    used = window("month", 100 - remaining, data["resetTime"], "month", f"of it {detail}" if detail else None)
+    return {"windows": [used]}
 
 
-def codex_label(seconds: float) -> str:
-    """A window's name from its own length, as Codex names them: the plan, not the
-    position, decides which windows exist (a Pro account reports only a weekly one)."""
-    if seconds <= 86400:
-        return f"{seconds / 3600:g}h"
-    return f"{seconds / 86400:g}d" if seconds < 30 * 86400 else "month"
-
-
-def codex_resets(data: Json, headers: dict[str, str]) -> list[Note]:
-    """A note on banked resets, which the user was given and can spend when they like.
-
-    The usage answer has only their number; the list says when they expire.
-    """
-    count = int(number((data.get("rate_limit_reset_credits") or {}).get("available_count")) or 0)
-    if count < 1:
-        return []
+def agy_usage(p: Provider) -> Json:
+    """What `agy usage --json` prints: agy reads its own login, which its terms keep other programs from using."""
     try:
-        credits = http_json(CODEX_RESETS_URL, headers).get("credits") or []
-    except FetchError:
-        credits = []  # The number is still right.
-    ends = [c["expires_at"] for c in credits if c.get("status") == "available" and c.get("expires_at")]
-    text = f"{count} free reset{'s' if count > 1 else ''}"
-    by = ""
-    if ends:
-        first = min(map(parse_time, ends)).astimezone()
-        by = f", {'first expires' if count > 1 else 'expires'} {first:%-d %b}"
-    return [note(text, f"{text}{by} (/usage in Codex)")]
-
-
-def fetch_codex(p: Provider) -> Fetched:
-    """The ChatGPT plan's rate-limit windows from the usage endpoint Codex's own
-    `/status` reads, gated on a ChatGPT login rather than an API key: the two are
-    different quotas. `credits` is left out: it is a paid top-up balance, not part
-    of the plan, and most accounts report none.
-    """
-    cred = codex_credentials(p)
-    account = codex_account_id(cred)
-    headers = {
-        "Authorization": f"Bearer {cred['access']}",
-        "Accept": "application/json",
-        "User-Agent": "ai-usage",
-    }
-    if account:
-        headers["ChatGPT-Account-Id"] = account
-    data = http_json(CODEX_USAGE_URL, headers)
-    limits = data.get("rate_limit") or {}
-    t = now()
-    windows: list[Window] = []
-    for key in ("primary_window", "secondary_window"):
-        w = limits.get(key)
-        if not keeps(p, key) or not isinstance(w, dict):
-            continue
-        used = number(w.get("used_percent"))
-        seconds = number(w.get("limit_window_seconds"))
-        reset = number(w.get("reset_at"))
-        if used is None or not seconds:
-            continue
-        resets = (
-            datetime.fromtimestamp(reset, UTC)
-            if reset
-            # A relative reset only where the absolute one is missing.
-            else t + timedelta(seconds=number(w.get("reset_after_seconds")) or 0)
+        run = subprocess.run(
+            [p.get("agy", "agy"), "--log-file", os.devnull, "usage", "--json"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=AGY_TIMEOUT,
+            env={**os.environ, "AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
         )
-        windows.append(window(codex_label(seconds), used, resets, timedelta(seconds=seconds)))
-    if not windows:
+    except FileNotFoundError as e:
+        raise FetchError("agy is not installed") from e
+    except subprocess.TimeoutExpired as e:
+        raise FetchError(f"agy usage took over {AGY_TIMEOUT}s") from e
+    if "sign in" in run.stderr.lower():
+        raise FetchError("not logged in (run agy)")
+    if run.returncode:
+        raise FetchError(f"agy usage failed (exit {run.returncode})")
+    try:
+        return json.loads(run.stdout)
+    except json.JSONDecodeError as e:
+        raise FetchError("agy usage did not print JSON") from e
+
+
+def fetch_antigravity(p: Provider) -> Fetched:
+    """Antigravity's 5-hour and weekly limits, kept per group of models.
+
+    The Gemini group is the plan's own; the others (Claude) are limits on those models.
+    """
+    groups = ((agy_usage(p).get("command") or {}).get("data") or {}).get("groups")
+    if not isinstance(groups, list):
+        raise FetchError("no quota groups in the answer")
+    windows: list[Window] = []
+    absent: dict[str, str] = {}
+    for group in groups:
+        for bucket in group.get("buckets") or []:
+            known = ANTIGRAVITY_WINDOWS.get(bucket.get("window"))
+            if not known or bucket.get("disabled"):
+                continue
+            label, length = known
+            scope = (
+                None if bucket.get("id") in ("gemini-5h", "gemini-weekly") else group["name"].removesuffix(" models")
+            )
+            left = number(bucket.get("remaining_fraction"))
+            resets = bucket.get("reset_time")
+            # Untouched, its reset is absent or always a whole window from the request: none is open.
+            idle = left == 1 and (not resets or parse_time(resets) - now() > length - timedelta(minutes=1))
+            if left is not None and resets and not idle:
+                name = f"{label} {scope}" if scope else label
+                windows.append(window(name, (1 - left) * 100, resets, length, scope=scope))
+            elif not scope:
+                absent[label] = "idle" if idle else "unreported"
+    if not windows and not absent:
         raise FetchError("no quota windows in the answer")
-    return {"windows": windows, "notes": codex_resets(data, headers)}
+    return {"windows": windows, "absent": absent}
 
 
 def fetch_copilot(p: Provider) -> Fetched:
@@ -859,7 +851,8 @@ FETCHERS: dict[str, Callable[[Provider], Fetched]] = {
     "mistral": fetch_mistral,
     "claude": fetch_claude,
     "anthropic-credits": fetch_anthropic_credits,
-    "codex": fetch_codex,
+    "antigravity": fetch_antigravity,
+    "google-ai-ultra": fetch_google_ai_ultra,
     "opencode-go": fetch_opencode_go,
     "command-code": fetch_command_code,
     "kimi-coding": fetch_kimi_coding,

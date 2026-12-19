@@ -24,6 +24,7 @@
       icons=$out/ai-usage/icons
       sed 's/<svg /<svg fill="#fff" /' ${simpleIcon "claude" "sha256-LW/aeesY3czKNbeZ7rPOzg36vCJSDOOxCr0lZo35+pM="} > $icons/claude.svg
       sed 's/<svg /<svg fill="#fff" /' ${simpleIcon "githubcopilot" "sha256-xyweABjoSzEoxaGsQ+wr4TWsbsTrnA6hjtdkFtI/KvM="} > $icons/copilot.svg
+      sed 's/<svg /<svg fill="#fff" /' ${simpleIcon "googlegemini" "sha256-piKNiEYEBAHpQaOe0XRZeF6DJNu3uHDOhCM8mz6YY6A="} > $icons/gemini.svg
       sed -i 's/"#fff"/"#${c.fgAlt}"/g' $icons/*.svg
     '';
   in {

@@ -67,14 +67,25 @@
         short = "MI";
         keyFile = config.age.secrets.mistral-api-key.path;
       }
+      ++ lib.optional fp.dev.antigravity.enable {
+        id = "antigravity";
+        kind = "antigravity";
+        name = "Antigravity";
+        short = "AG";
+        icon = "gemini";
+        # Not the `agy` wrapper, which would open a systemd scope for every poll.
+        agy = lib.getExe pkgs.unstable.antigravity-cli;
+      }
+      # The AI Ultra allowance for other apps, apart from Antigravity's. A pilot that Google
+      # ends on 2027-01-09.
       ++ lib.optional hasAgentKeys {
-        id = "codex";
-        kind = "codex";
-        name = "Codex";
-        short = "CX";
-        icon = "openai";
-        # pi's ChatGPT OAuth credential, which a `/login openai` writes and pi
-        # refreshes; read here, never refreshed.
+        id = "google-ai-ultra";
+        kind = "google-ai-ultra";
+        name = "Gemini (pi)";
+        short = "GP";
+        icon = "gemini";
+        badge = "P";
+        # What `/login google-ai-ultra` in pi writes and pi refreshes; only read here.
         authFile = "${home}/.pi/agent/auth.json";
       };
   in {

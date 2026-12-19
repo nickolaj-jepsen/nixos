@@ -24,7 +24,8 @@ class Fetch(unittest.TestCase):
             with (
                 mock.patch.object(ai_usage, "http_json", answers),
                 mock.patch.object(ai_usage, "claude_credentials", lambda _: oauth),
-                mock.patch.object(ai_usage, "codex_credentials", lambda _: {"access": "t", "accountId": "a"}),
+                mock.patch.object(ai_usage, "pi_credentials", lambda *_: {"access": "t"}),
+                mock.patch.object(ai_usage, "agy_usage", lambda _: answer),
                 mock.patch.object(ai_usage, "now", lambda: T),
             ):
                 data = ai_usage.FETCHERS[kind]({"id": kind, "configDir": d, "keyFile": key})
@@ -63,27 +64,52 @@ class Fetch(unittest.TestCase):
         self.assertEqual((p["notes"][0]["text"], p["notes"][0]["warn"]), ("€12.50 of €70 extra", False))
         self.assertFalse(p["extraSpent"])
 
-    def test_codex_banked_reset(self):
-        def answer(listing):
-            def get(url, *_):
-                if url == ai_usage.CODEX_RESETS_URL:
-                    return listing()
-                week = {"used_percent": 0, "limit_window_seconds": 604800, "reset_at": T.timestamp() + 9000}
-                return {"rate_limit": {"primary_window": week}, "rate_limit_reset_credits": {"available_count": 1}}
+    def test_antigravity(self):
+        def bucket(name, span, left, hours=None):
+            b = {"id": name, "window": span, "remaining_fraction": left}
+            return b if hours is None else {**b, "reset_time": at(hours)}
 
-            return get
+        def groups(gemini, claude):
+            found = [
+                {"name": "Gemini Models", "buckets": gemini},
+                {"name": "Claude and GPT models", "buckets": claude},
+            ]
+            return {"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": found}}}
 
-        def listed():
-            spent = {"status": "redeemed", "expires_at": at(24)}
-            return {"credits": [spent, {"status": "available", "expires_at": at(252)}]}
+        # What a fresh account answers: a reset a whole window away, or none at all.
+        p = self.fetch(
+            "antigravity",
+            groups(
+                [bucket("gemini-weekly", "weekly", 1, 168), bucket("gemini-5h", "5h", 1, 5)],
+                [bucket("3p-weekly", "weekly", 1), bucket("3p-5h", "5h", 1)],
+            ),
+        )
+        self.assertEqual((p["windows"], p["absent"]), ([], {"5h": "idle", "7d": "idle", "30d": "none"}))
+        # Claude's limit leaves the plan's own columns alone.
+        p = self.fetch(
+            "antigravity",
+            groups([bucket("gemini-weekly", "weekly", 0.75, 70)], [bucket("3p-weekly", "weekly", 0.5, 60)]),
+        )
+        self.assertEqual(
+            [(w["label"], w["slot"], w["scope"], w["usedPct"]) for w in p["windows"]],
+            [("7d", "7d", None, 25.0), ("7d Claude and GPT", "7d", "Claude and GPT", 50.0)],
+        )
 
-        def failed():
-            raise ai_usage.FetchError("HTTP 500")
-
-        (n,) = self.fetch("codex", answer(listed))["notes"]
-        self.assertEqual((n["text"], n["detail"]), ("1 free reset", "1 free reset, expires 26 Dec (/usage in Codex)"))
-        (n,) = self.fetch("codex", answer(failed))["notes"]
-        self.assertEqual(n["detail"], "1 free reset (/usage in Codex)")
+    def test_google_ai_ultra(self):
+        answer = {
+            "remainingPercentage": 62.5,
+            "resetTime": at(300),
+            "modelUsages": [
+                {"modelId": "gemini-helium", "usedPercentage": 20},
+                {"modelId": "gemini-4-neon", "usedPercentage": 80},
+            ],
+        }
+        (w,) = self.fetch("google-ai-ultra", answer)["windows"]
+        self.assertEqual((w["slot"], w["usedPct"]), ("30d", 37.5))
+        self.assertEqual(w["detail"], "of it gemini-4-neon 80%, gemini-helium 20%")
+        # An exhausted allowance comes without its zero.
+        (w,) = self.fetch("google-ai-ultra", {"resetTime": at(300)})["windows"]
+        self.assertEqual((w["usedPct"], w["pace"]), (100.0, "exhausted"))
 
     def test_opencode_rolling_window_is_idle_until_used(self):
         def usage(percent, hours):
