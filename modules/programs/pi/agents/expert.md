@@ -1,7 +1,7 @@
 ---
 name: expert
-description: Astra specialist for a problem a cheaper agent failed at, a decision that is expensive to reverse, or a high-risk change that needs independent judgment. May implement only with explicit exclusive ownership; otherwise read-only.
-model: openai-codex/gpt-6.3-astra
+description: Gemini Neon specialist for a problem a cheaper agent failed at, a decision that is expensive to reverse, or a high-risk change that needs independent judgment. May implement only with explicit exclusive ownership; otherwise read-only.
+model: google-ai-ultra/gemini-4-neon
 thinking: xhigh
 tools: [read, bash, edit, write, grep, find, ls, codemode]
 spawn: false

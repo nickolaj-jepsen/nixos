@@ -5,9 +5,9 @@ Keep small tasks and planning with the main agent. Delegate only when independen
 focused research/context preservation, or verification earns the coordination overhead.
 A single focused researcher is useful even when there is nothing to parallelize.
 
-Use explicit profiles: researcher, worker, reviewer, verifier are DeepSeek; expert is Astra 6.3.
+Use explicit profiles: researcher, worker, reviewer, verifier are DeepSeek; expert is Gemini Neon.
 Never spawn an unprofiled agent or override a routine profile to inherit the main model.
-The one model override: a worker on openai-codex/gpt-6.2-sol after a DeepSeek repair has failed.
+The one model override: a worker on google-ai-ultra/gemini-helium after a DeepSeek repair has failed.
 The main model is the user's choice; it is not part of the subagent allowance.
 
 Use an expert when one of these holds, and say which before spawning:

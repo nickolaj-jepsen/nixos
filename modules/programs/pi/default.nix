@@ -102,7 +102,7 @@ in {
         names.add(profile.name);
         if (!profile.tools?.length || profile.tools.some(tool => !tools.has(tool)))
           throw new Error(file + ': unsupported built-in tool');
-        const expected = profile.name === 'expert' ? 'openai-codex/gpt-6.3-astra' : 'auto/deepseek-v4.1-flash';
+        const expected = profile.name === 'expert' ? 'google-ai-ultra/gemini-4-neon' : 'auto/deepseek-v4.1-flash';
         if (profile.model !== expected || profile.spawn !== false)
           throw new Error(file + ': model must be explicit and nested delegation disabled');
       }
@@ -161,13 +161,13 @@ in {
         }
         // updates.env);
     settings = {
-      defaultProvider = "openai-codex";
-      defaultModel = "gpt-6.3-astra";
+      defaultProvider = "google-ai-ultra";
+      defaultModel = "gemini-4-neon";
       defaultThinkingLevel = "medium";
       # Keyed provider/id; pi applies it on startup and on every model switch.
       modelThinkingLevels =
         {
-          "openai-codex/gpt-6.3-astra" = "high";
+          "google-ai-ultra/gemini-4-neon" = "high";
           "auto/deepseek-v4.1-flash" = "high";
           "anthropic/claude-sonnet-5-5" = "high";
           # No medium, which is the default.
@@ -184,9 +184,10 @@ in {
       # A default outside the list starts on the first entry, so the default leads.
       enabledModels =
         [
-          # The default, on the ChatGPT plan.
-          "openai-codex/gpt-6.3-astra"
-          "openai-codex/gpt-6.2-sol"
+          # The default, on the Google AI Ultra plan. `/login google-ai-ultra` lasts 7 days,
+          # and the plan's use in pi is a pilot that Google ends on 2027-01-09.
+          "google-ai-ultra/gemini-4-neon"
+          "google-ai-ultra/gemini-helium"
           # DeepSeek on whichever subscription has more headroom.
           "auto/deepseek-v4.1-flash"
           "anthropic/claude-sonnet-5-5"
@@ -355,6 +356,32 @@ in {
                 }
               ];
             };
+            # pi 1.10.0's bundled catalog predates Helium; drop this once a release has it.
+            google-ai-ultra.models = [
+              {
+                id = "gemini-helium";
+                name = "Gemini Helium";
+                reasoning = true;
+                input = ["text" "image"];
+                contextWindow = 1048576;
+                maxTokens = 65536;
+                cost = {
+                  input = 0;
+                  output = 0;
+                  cacheRead = 0;
+                  cacheWrite = 0;
+                };
+                thinkingLevelMap = {
+                  off = null;
+                  minimal = "minimal";
+                  low = "low";
+                  medium = "medium";
+                  high = "high";
+                  xhigh = "xhigh";
+                  max = null;
+                };
+              }
+            ];
             # pi's bundled `kimi-for-coding` is K2.8 Preview, not this model.
             kimi-coding = {
               apiKey = "!cat ${config.age.secrets.kimi-coding-api-key.path}";
