@@ -25,6 +25,7 @@
       config.flake.modules.nixos.fireproof-options
       config.flake.modules.nixos.nix
       ./iso.nix
+      ./shell.nix
       ./desktop.nix
     ];
   };

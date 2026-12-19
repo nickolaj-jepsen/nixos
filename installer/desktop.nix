@@ -20,7 +20,7 @@
       rm $out/bin/gparted $out/share/applications/gparted.desktop
       cat > $out/bin/gparted <<'EOF'
       #!${pkgs.runtimeShell}
-      exec sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR ${pkgs.gparted}/bin/gparted "$@"
+      exec sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR GTK_THEME=Adwaita:dark ${pkgs.gparted}/bin/gparted "$@"
       EOF
       chmod +x $out/bin/gparted
       substitute ${pkgs.gparted}/share/applications/gparted.desktop $out/share/applications/gparted.desktop \
@@ -29,8 +29,6 @@
   };
 in {
   imports = [
-    inputs.home-manager.nixosModules.home-manager
-    modules.nixos.theme
     modules.nixos.fonts
     modules.nixos.firefox-settings
     modules.nixos.umbriel
@@ -62,34 +60,31 @@ in {
   # 350 MB of voices.
   services.speechd.enable = lib.mkForce false;
 
-  home-manager = {
-    useUserPackages = true;
-    useGlobalPkgs = true;
-    users.${username} = {
-      imports = with modules.homeManager; [
-        fireproof-options
-        theme
-        gtk
-        kitty
-        firefox-settings
-        umbriel-settings
-        # umbriel-settings' terminal bind runs it.
-        niri-dynamic-workspaces
-        noctalia
-        noctalia-bar
-        noctalia-theme
-      ];
-      fireproof = {
-        inherit username;
-        inherit (config.fireproof) hostname;
-        desktop.enable = true;
-      };
-      programs.noctalia.settings = {
-        # The live user has no password to unlock with.
-        idle.behavior.lock.enabled = lib.mkForce false;
-        weather.enabled = lib.mkForce false;
-      };
-      home.stateVersion = "25.11";
+  home-manager.users.${username} = {
+    imports = with modules.homeManager; [
+      gtk
+      kitty
+      firefox-extensions
+      firefox-search
+      firefox-settings
+      umbriel-settings
+      # umbriel-settings' terminal bind runs it.
+      niri-dynamic-workspaces
+      noctalia
+      noctalia-bar
+      noctalia-theme
+    ];
+    fireproof.desktop.enable = true;
+    programs.noctalia.settings = {
+      # A long repair shouldn't lock. The live user's password is empty: any text unlocks.
+      idle.behavior.lock.enabled = lib.mkForce false;
+      weather.enabled = lib.mkForce false;
+    };
+    # Every boot is a first run.
+    programs.firefox.profiles.default.settings = {
+      "browser.aboutwelcome.enabled" = false;
+      # Otherwise each extension waits to be approved by hand.
+      "extensions.autoDisableScopes" = 0;
     };
   };
 }
