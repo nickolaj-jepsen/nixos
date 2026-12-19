@@ -61,6 +61,12 @@ let
       };
 
       herdr-core.enable = cascade config.fireproof.desktop.enable "herdr-core and its `hc` CLI, so agents run in terminals that outlive the client and Herdr can reach this host as a machine";
+      herdr-core.windowsHome = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "/mnt/c/Users/me";
+        description = "A WSL host's path to the Windows home folder whose Herdr app this host sets up: its mods, theme, keys and machine file.";
+      };
 
       claude-code.work.enable =
         lib.mkEnableOption "claude-work wrapper sharing the personal claude-code config via ~/.claude-work";

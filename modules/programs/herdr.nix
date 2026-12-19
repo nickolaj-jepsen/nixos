@@ -169,6 +169,55 @@
       appearance = "dark";
       font = config.fireproof.theme.font.family;
     };
+    theme = json.generate "herdr-fireproof.json" {
+      background = "#${c.bg}";
+      foreground = "#${c.fg}";
+      selection = "#${c.uiAlt}";
+      cursor = "#${c.fg}";
+      # Match Ghostty's normal and bright ANSI palettes.
+      ansi = map (color: "#${color}") [
+        c.black
+        c.redAlt
+        c.greenAlt
+        c.yellowAlt
+        c.blueAlt
+        c.magentaAlt
+        c.cyanAlt
+        c.fg
+        c.muted
+        c.red
+        c.green
+        c.yellow
+        c.blue
+        c.magenta
+        c.cyan
+        c.whiteAlt
+      ];
+      colors = {
+        # One Kitty-colored surface for panels, bars and terminals. The main
+        # layout already has 8px gutters; only their canvas is lighter.
+        surface = "#${c.bg}";
+        canvas = "#${c.bgAlt}";
+        chrome = "#${c.bg}";
+        popover = "#${c.bg}";
+        raised = "#${c.bg}";
+        hover = "#${c.bgAlt}";
+        selected = "#${c.ui}";
+        border = "#${c.bgAlt}";
+        input = "#${c.bg}";
+        muted = "#${c.fgAlt}";
+        dim = "#${c.muted}";
+        accent = "#${c.accent}";
+        accent_foreground = "#${c.black}";
+        solid = "#${c.fg}";
+        solid_foreground = "#${c.bg}";
+        working = "#${c.blue}";
+        blocked = "#${c.orange}";
+        done = "#${c.green}";
+        idle = "#${c.muted}";
+        unknown = "#${c.muted}";
+      };
+    };
     programs = json.generate "herdr-programs.json" {
       programs = lib.optionalAttrs config.fireproof.claude-code.work.enable {
         claude-work = {
@@ -185,23 +234,36 @@
     # What the mods of the agents' herdr-ui read about this machine instead of holding it in
     # their code (its README, "The machine's file"): where checkouts are, which GitHub
     # organisation is work, the agent a work-queue card starts, and each machine's color.
-    uiMachine = json.generate "herdr-ui-machine.json" {
-      checkouts = ["nixos" "dev/*" "dev/devenv-tilt/projects/*"];
-      workqueue = {
-        workOrg = "Digital-Udvikling";
-        agents = {
-          work =
-            if config.fireproof.claude-code.work.enable
-            then "claude-work"
-            else "claude";
-          personal = "claude";
+    uiMachine = machines:
+      json.generate "herdr-ui-machine.json" {
+        inherit machines;
+        checkouts = ["nixos" "dev/*" "dev/devenv-tilt/projects/*"];
+        workqueue = {
+          workOrg = "Digital-Udvikling";
+          agents = {
+            work =
+              if config.fireproof.claude-code.work.enable
+              then "claude-work"
+              else "claude";
+            personal = "claude";
+          };
         };
       };
-      # Each machine wears one color in the sidebar wherever it is seen, by its name in Herdr;
-      # this computer ("") wears its own, or the theme's accent when it has none.
-      machines.colors =
+    # Each machine wears one color in the sidebar wherever it is seen, by its name in Herdr;
+    # this computer ("") wears its own, or the theme's accent when it has none.
+    hereMachines.colors =
+      machineColors
+      // {"" = machineColors.${config.fireproof.hostname} or "#${c.accent}";};
+    # From Windows this distribution is the machine `wsl`, the name New space adds it under. The
+    # work is in it, so it wears the desktop's color and Windows itself a quiet one.
+    windowsMachines = {
+      home = "wsl";
+      colors =
         machineColors
-        // {"" = machineColors.${config.fireproof.hostname} or "#${c.accent}";};
+        // {
+          "" = "#${c.muted}";
+          wsl = machineColors.desktop;
+        };
     };
     # Flexoki accents, never green, orange, red or cyan: done, blocked, failing and the
     # worktree's tree. The desktop has the theme's accent.
@@ -216,7 +278,7 @@
     updates = config.fireproof.agents.updates;
     mergeConfig = pkgs.writeShellApplication {
       name = "herdr-merge-config";
-      runtimeInputs = [pkgs.jq];
+      runtimeInputs = [pkgs.diffutils pkgs.jq];
       text = ''
         file=$1
         defaults=$2
@@ -235,8 +297,65 @@
         else
           cp "$defaults" "$tmp"
         fi
+        # Herdr reloads what is written, so a file that is the same stays untouched.
+        if cmp -s "$tmp" "$file"; then exit 0; fi
         chmod 600 "$tmp"
         mv "$tmp" "$file"
+      '';
+    };
+
+    inherit (config.fireproof.herdr-core) windowsHome;
+    # Real files, as Windows can't follow a link into the Nix store.
+    windowsFiles = pkgs.linkFarm "herdr-windows-files" {
+      ".config/agents/herdr-ui.json" = uiMachine windowsMachines;
+      ".config/herdr-app/themes/fireproof.json" = theme;
+      ".config/herdr-app/mods/walkthrough" = "${walkthrough}/mods/walkthrough";
+      ".config/herdr-app/AGENTS.local.md" = pkgs.writeText "herdr-windows-agents.md" ''
+        # This machine's Herdr setup (Windows)
+
+        Most of this folder is written by the NixOS distribution in WSL
+        (`${config.fireproof.hostname}`), so an edit made here does not last. Make it
+        at the source, inside WSL:
+
+        - **The `nested` layout and the mods it uses** come from
+          `apps/herdr-ui` in the `agents` checkout at
+          `${config.fireproof.agents.devCheckout}`. Read its README, change them
+          there, and publish with `agents update herdr-ui`, which writes here.
+          `agents reset herdr-ui` goes back to the pinned version.
+        - **`keys.json`, the `fireproof` theme, `mods/walkthrough`, this file, and
+          the values set in `settings.json` and `programs.json`** come from
+          `modules/programs/herdr.nix` in `~/nixos` and win again on the next switch.
+        - **`../agents/herdr-ui.json`**, what the mods read about this machine, comes
+          from there too.
+        - **Herdr and its herdr-core for Windows** come from Herdr's Windows
+          installer, not Nix.
+      '';
+    };
+    windowsSync = pkgs.writeShellApplication {
+      name = "herdr-windows-sync";
+      runtimeInputs = [pkgs.coreutils pkgs.diffutils pkgs.findutils pkgs.jq mergeConfig updates.cli];
+      text = ''
+        home=$1
+        app=$home/.config/herdr-app
+        # Not mounted, or another user's: writing would make a Linux folder in its place.
+        if [ ! -d "$home" ]; then
+          echo "herdr: $home is not there, so Herdr on Windows was left as it is" >&2
+          exit 1
+        fi
+        while IFS= read -r -d "" file; do
+          if cmp -s "${windowsFiles}/$file" "$home/$file"; then continue; fi
+          mkdir -p "$(dirname "$home/$file")"
+          tmp=$(mktemp "$home/$file.XXXXXX")
+          cat "${windowsFiles}/$file" > "$tmp"
+          mv "$tmp" "$home/$file"
+        done < <(find -L "${windowsFiles}" -type f -printf '%P\0')
+        AGENTS_UI_DIR=$app agents deploy-ui herdr-ui
+        if ! jq -e 'has("layout")' "$app/shared.json" >/dev/null 2>&1; then
+          herdr-merge-config "$app/shared.json" ${uiDefaults} --defaults
+        fi
+        herdr-merge-config "$app/settings.json" ${settings}
+        herdr-merge-config "$app/keys.json" ${keys} --replace
+        herdr-merge-config "$app/programs.json" ${programs}
       '';
     };
   in {
@@ -255,7 +374,7 @@
       (lib.mkIf config.fireproof.desktop.enable {
         home.packages = [pkgs.herdr-desktop];
         fireproof.agents.updates.ui.herdr-ui = uiSource;
-        xdg.configFile."agents/herdr-ui.json".source = uiMachine;
+        xdg.configFile."agents/herdr-ui.json".source = uiMachine hereMachines;
 
         # Link the whole mod so removed upstream files disappear on upgrades too.
         # Walkthrough stores reports/preferences outside its source directory.
@@ -291,55 +410,7 @@
           lasting note about this setup goes in that repository.
         '';
 
-        xdg.configFile."herdr-app/themes/fireproof.json".source = json.generate "herdr-fireproof.json" {
-          background = "#${c.bg}";
-          foreground = "#${c.fg}";
-          selection = "#${c.uiAlt}";
-          cursor = "#${c.fg}";
-          # Match Ghostty's normal and bright ANSI palettes.
-          ansi = map (color: "#${color}") [
-            c.black
-            c.redAlt
-            c.greenAlt
-            c.yellowAlt
-            c.blueAlt
-            c.magentaAlt
-            c.cyanAlt
-            c.fg
-            c.muted
-            c.red
-            c.green
-            c.yellow
-            c.blue
-            c.magenta
-            c.cyan
-            c.whiteAlt
-          ];
-          colors = {
-            # One Kitty-colored surface for panels, bars and terminals. The main
-            # layout already has 8px gutters; only their canvas is lighter.
-            surface = "#${c.bg}";
-            canvas = "#${c.bgAlt}";
-            chrome = "#${c.bg}";
-            popover = "#${c.bg}";
-            raised = "#${c.bg}";
-            hover = "#${c.bgAlt}";
-            selected = "#${c.ui}";
-            border = "#${c.bgAlt}";
-            input = "#${c.bg}";
-            muted = "#${c.fgAlt}";
-            dim = "#${c.muted}";
-            accent = "#${c.accent}";
-            accent_foreground = "#${c.black}";
-            solid = "#${c.fg}";
-            solid_foreground = "#${c.bg}";
-            working = "#${c.blue}";
-            blocked = "#${c.orange}";
-            done = "#${c.green}";
-            idle = "#${c.muted}";
-            unknown = "#${c.muted}";
-          };
-        };
+        xdg.configFile."herdr-app/themes/fireproof.json".source = theme;
 
         # Share ownership and version selection with `agents update herdr-ui`: a
         # switch must not silently replace a published override with the baseline.
@@ -360,6 +431,22 @@
           run ${lib.getExe mergeConfig} ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/settings.json"} ${settings}
           run ${lib.getExe mergeConfig} ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/keys.json"} ${keys} --replace
           run ${lib.getExe mergeConfig} ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/programs.json"} ${programs}
+        '';
+      })
+      (lib.mkIf (windowsHome != null) {
+        assertions = [
+          {
+            assertion = !config.fireproof.desktop.enable;
+            message = "fireproof.herdr-core.windowsHome is for a WSL host without a desktop: `agents` deploys herdr-ui to one folder.";
+          }
+        ];
+        fireproof.agents.updates = {
+          ui.herdr-ui = uiSource;
+          uiDir = "${windowsHome}/.config/herdr-app";
+        };
+        # Windows may hold a file open or be away, which must not stop a switch.
+        home.activation.herdrWindows = lib.hm.dag.entryAfter ["linkGeneration"] ''
+          run ${lib.getExe windowsSync} ${lib.escapeShellArg windowsHome} || warnEcho "Herdr on Windows was not fully updated"
         '';
       })
     ];

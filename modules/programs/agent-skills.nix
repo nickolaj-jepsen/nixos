@@ -86,6 +86,13 @@
           description = "Pinned UI artifacts deployed by the shared agents updater.";
         };
 
+        uiDir = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          internal = true;
+          description = "Where `agents` deploys the UI artifact instead of under the XDG config home.";
+        };
+
         baselineFile = lib.mkOption {
           type = lib.types.path;
           readOnly = true;
@@ -121,6 +128,9 @@
               # The pinned baseline and where a snapshot is built from, baked in: `agents`
               # works from any shell, and an activation script needs no environment.
               ${envExports}
+              ${lib.optionalString (updates.uiDir != null) ''
+                export AGENTS_UI_DIR="''${AGENTS_UI_DIR:-${updates.uiDir}}"
+              ''}
               exec ${updates.package}/bin/agents "$@"
             '';
           };
