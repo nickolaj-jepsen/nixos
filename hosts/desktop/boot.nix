@@ -34,7 +34,7 @@
     ];
     boot.kernelModules = ["it87"];
 
-    # Limine reads and hashes the whole initrd under Secure Boot, so its size is loader time.
+    # The boot stub reads and hashes the whole initrd, so its size is loader time.
     # The RTX 5070 Ti (Blackwell) loads gsp_ga10x.bin; gsp_tu10x.bin is Turing's, ~15 MB packed.
     hardware.nvidia.package =
       driver
@@ -54,25 +54,19 @@
         ${pkgs.microcode-intel}/intel-ucode.img
     '';
 
-    # On trial against systemd-boot + lanzaboote; the go/no-go criteria are in the
-    # nvme-migration plan in this repo's agent notes.
-    boot.loader.systemd-boot.enable = false;
-    boot.loader.limine = {
+    # systemd-boot, with each generation a signed stub that checks the kernel's and initrd's hashes.
+    boot.lanzaboote = {
       enable = true;
-      # 12.9 checks hashes before decompressing and hides the shell hotkey under Secure Boot.
-      package = pkgs.unstable.limine;
-      # Kernels and initrds are shared between generations on the 2 GiB ESP; an initrd with
-      # NVIDIA's early KMS is ~150 MB.
-      maxGenerations = 5;
-      # Keys in /var/lib/sbctl, enrolled with Microsoft's (the GPU's option ROM and Windows).
-      secureBoot.enable = true;
-      # The ESP is shared with Windows, so its boot manager is a plain chainload; the
-      # firmware verifies it under Secure Boot.
-      extraEntries = ''
-        /Windows 11
-          protocol: efi
-          path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
-      '';
+      # Enrolled with Microsoft's keys (the GPU's option ROM and Windows).
+      pkiBundle = "/var/lib/sbctl";
+      # The most systemd-pcrlock can predict.
+      configurationLimit = 4;
+      # Every rebuild updates the policy in the TPM, so a LUKS slot bound to it keeps working.
+      # 4 covers the loader and, through the stub's hashes, the kernel, initrd and command line.
+      measuredBoot = {
+        enable = true;
+        pcrs = [0 4 7];
+      };
     };
   };
 }

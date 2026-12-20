@@ -1,5 +1,5 @@
-# Every frame between the bootloader and the desktop is the Flexoki background: Limine in the
-# palette, Plymouth's hex dump of the disk unlocking (fireproof.script), and a GDM-style handoff so no text console
+# Every frame between the bootloader and the desktop is the Flexoki background: Plymouth's hex
+# dump of the disk unlocking (fireproof.script), and a GDM-style handoff so no text console
 # shows between Plymouth and the compositor.
 {fpLib, ...}: {
   flake.modules.nixos.boot-splash = {
@@ -124,28 +124,8 @@
         # Colour 0 is the console background, so any console that does show is the same Flexoki.
         console.colors = [c.bg c.red c.green c.yellow c.blue c.magenta c.cyan c.fg c.muted c.red c.green c.yellow c.blue c.magenta c.cyan c.whiteAlt];
 
-        # Any key during the second reveals the menu; reboot-windows bypasses it via BootNext.
-        boot.loader.timeout = lib.mkIf config.boot.loader.limine.enable 1;
-        boot.loader.limine = {
-          extraConfig = "quiet: yes";
-          style = {
-            wallpapers = [];
-            backdrop = c.bg;
-            interface = {
-              branding = config.fireproof.hostname;
-              brandingColor = c.accent;
-              helpHidden = true;
-            };
-            graphicalTerminal = {
-              palette = lib.concatStringsSep ";" [c.bg c.red c.green c.yellow c.blue c.magenta c.cyan c.fg];
-              brightPalette = lib.concatStringsSep ";" [c.muted c.red c.green c.yellow c.blue c.magenta c.cyan c.whiteAlt];
-              background = "00${c.bg}";
-              foreground = c.fg;
-              brightBackground = c.ui;
-              brightForeground = c.whiteAlt;
-            };
-          };
-        };
+        # The second shows the menu, for Windows and older generations; reboot-windows bypasses it via BootNext.
+        boot.loader.timeout = 1;
 
         # GDM's handoff: deactivate before the greeter starts, quit --retain-splash once the
         # compositor has drawn. Plymouth's own quit unit would hide the splash before greetd even starts.

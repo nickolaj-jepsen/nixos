@@ -60,6 +60,9 @@
     # No nixpkgs follows: its own nixpkgs builds the agent and compositor, so they come from its cache.
     pocketnix.url = "github:nickolaj-jepsen/pocketnix";
 
+    # No nixpkgs follows: its own nixpkgs builds the stub and installer, so they come from nix-community's cache.
+    lanzaboote.url = "github:nix-community/lanzaboote/v1.2.0";
+
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
 

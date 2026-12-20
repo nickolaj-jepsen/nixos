@@ -12,7 +12,8 @@
   };
 
   nixos = {
-    # Passphrase-only LUKS (no TPM slot), so the boot prompt already needs a human.
+    # Every LUKS slot takes a passphrase or PIN, so the boot prompt already needs a human. Never
+    # enroll a TPM slot without a PIN.
     fireproof.desktop.autologin.enable = true;
     fireproof.desktop.boot-splash.enable = true;
     services.mullvad-vpn = {

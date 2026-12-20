@@ -255,7 +255,7 @@ let
     options.fireproof = {
       desktop = {
         autologin.enable = lib.mkEnableOption "signing in without a greeter even when no LUKS passphrase was typed at boot. Only for hosts where every disk unlock needs a human (no TPM-only slot)";
-        boot-splash.enable = lib.mkEnableOption "the themed boot chain: a styled Limine, the Plymouth hex dump and a handoff into the greeter or umbriel with no text console in between";
+        boot-splash.enable = lib.mkEnableOption "the themed boot chain: the Plymouth hex dump and a handoff into the greeter or umbriel with no text console in between";
       };
 
       networkd.enable = lib.mkEnableOption "systemd-networkd wired networking";

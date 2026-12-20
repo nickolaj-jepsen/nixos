@@ -22,7 +22,8 @@
       device = "/dev/disk/by-partuuid/3f97b831-56f0-4fd0-a83e-2df7b5e285a5";
       allowDiscards = true;
       bypassWorkqueues = true;
-      # No YubiKey slot.
+      # No YubiKey slot. Asks for the passphrase when no TPM slot is enrolled or its policy fails.
+      crypttabExtraOpts = ["tpm2-device=auto"];
     };
 
     fileSystems = {
