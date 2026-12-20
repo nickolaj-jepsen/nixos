@@ -63,6 +63,9 @@
             # `command(...)` is always a prefix match, so bare-only installs (`npm install`,
             # `pnpm install`, `uv sync`) stay out of `allow`.
             allow = [
+              # Mounts the store in the terminal sandbox. Without it agy cannot find its own
+              # loader there and every command fails with "connecting to sandbox server".
+              "read_file(/nix/store)"
               "write_file(${config.xdg.dataHome}/agents/store)"
               # Git — write verbs only (not `git checkout`, which also discards edits).
               "command(git add)"
