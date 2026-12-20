@@ -29,60 +29,11 @@
       exec ${lib.getExe pkgs.unstable.antigravity-cli} "$@"
     '';
 
-    # Wildcard rules from claude-code/default.nix that agy's prefix/absolute-path
-    # permission rules cannot express cleanly.
-    safetyGuard = pkgs.writeShellApplication {
-      name = "agy-safety-guard";
-      runtimeInputs = [pkgs.jq pkgs.gnugrep];
-      runtimeEnv.HOME_DIR = homeDir;
-      text = ''
-        input=$(cat)
-        tool=$(jq -r '.toolCall.name // empty' <<<"$input")
-        case "$tool" in
-        run_command)
-          cmd=$(jq -r '.toolCall.args.CommandLine // empty' <<<"$input")
-          if grep -Eq 'ao-prod|b2c-production' <<<"$cmd"; then
-            printf '%s\n' '{"decision":"ask","reason":"Command references a production environment"}'
-            exit 0
-          fi
-          if grep -Eq '(^|[;&|][[:space:]]*)scw[[:space:]].*\b(delete|terminate|poweroff|reboot)\b' <<<"$cmd"; then
-            printf '%s\n' '{"decision":"ask","reason":"Destructive Scaleway command"}'
-            exit 0
-          fi
-          ;;
-        read_file | view_file)
-          path=$(jq -r '.toolCall.args.Path // .toolCall.args.AbsolutePath // empty' <<<"$input")
-          case "$path" in
-          /run/user/*/secrets | /run/user/*/secrets/* | "$HOME_DIR"/.ssh/id_* | .env | */.env)
-            printf '%s\n' '{"decision":"deny","reason":"Blocked secret path"}'
-            exit 0
-            ;;
-          esac
-          ;;
-        esac
-        printf '{}\n'
-      '';
-    };
-
     # Plain alt+<letter> belongs to zellij (matches modules/programs/pi/default.nix).
     keybindings = {
       "subagent.jump_to_waiting" = ["alt+shift+j"];
       "swarm.board" = ["alt+shift+s"];
       "swarm.dismiss" = ["alt+shift+x"];
-    };
-
-    hooks = {
-      safety-guard.PreToolUse = [
-        {
-          matcher = "run_command|read_file|view_file";
-          hooks = [
-            {
-              type = "command";
-              command = lib.getExe safetyGuard;
-            }
-          ];
-        }
-      ];
     };
   in {
     config = lib.mkIf (config.fireproof.dev.enable && config.fireproof.dev.profile == "full" && config.fireproof.trusted) (lib.mkMerge [
@@ -156,8 +107,7 @@
               "command(just)"
               "command(ds)"
             ];
-            # Outranks `allow` in every mode (`Deny > Ask > Allow`). Wildcard prod/scw
-            # guards live in the `safety-guard` PreToolUse hook above.
+            # Outranks `allow` in every mode (`Deny > Ask > Allow`).
             ask = [
               "command(just switch)"
               "command(just boot)"
@@ -171,9 +121,8 @@
               "command(gh issue create)"
               "command(gh issue comment)"
             ];
-            # Sandbox mode requires absolute paths in `read_file`/`write_file` rules;
-            # wildcard secret paths (`/run/user/*/secrets`, `~/.ssh/id_*`, `*/.env`) are
-            # denied by the `safety-guard` PreToolUse hook.
+            # Sandbox mode requires absolute paths in `read_file`/`write_file` rules,
+            # so claude-code's wildcard secret paths (`~/.ssh/id_*`, `*/.env`) are not covered.
             deny =
               [
                 "read_file(/run/secrets)"
@@ -193,14 +142,12 @@
         home.file =
           {
             ".gemini/antigravity-cli/keybindings.json".text = builtins.toJSON keybindings;
-            ".gemini/config/hooks.json".text = builtins.toJSON hooks;
           }
           // lib.mapAttrs' (name: source: lib.nameValuePair ".gemini/config/skills/${name}" {inherit source;})
           config.fireproof.agents.skills;
 
         fireproof.writableConfigs = {
           antigravity-keybindings.file = ".gemini/antigravity-cli/keybindings.json";
-          antigravity-hooks.file = ".gemini/config/hooks.json";
         };
       }
       (lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
