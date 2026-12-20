@@ -4,9 +4,9 @@
   "dependencies": {
     "@amaster.ai/pi-telemetry": "0.1.47",
     "@commandcode/pi-commandcode-provider": "0.3.0",
-    "@opentelemetry/core": "3.1.2",
-    "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
-    "@opentelemetry/otlp-exporter-base": "0.302.0",
+    "@opentelemetry/core": "3.2.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
+    "@opentelemetry/otlp-exporter-base": "0.303.0",
     "@opentelemetry/sdk-trace-base": "2.12.0",
     "pi-agents": "0.47.0"
   }
