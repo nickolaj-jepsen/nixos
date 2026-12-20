@@ -113,10 +113,11 @@ let
 
       dev = {
         enable = lib.mkEnableOption "development tools and applications";
+        phoenix.enable = c (config.fireproof.dev.enable && config.fireproof.trusted) "Send Claude Code and Pi traces from personal and work profiles to the homelab Phoenix server when its client key is enrolled";
         profile = lib.mkOption {
           type = lib.types.enum ["full" "lean"];
           default = "full";
-          description = "full includes heavy/desktop dev tools (Rust/kache, tilt, mdfried, Antigravity, Phoenix tracing, pi agent-browser); lean keeps core CLI and agents for constrained hosts.";
+          description = "full includes heavy/desktop dev tools (Rust/kache, tilt, mdfried, Antigravity, pi agent-browser); lean keeps core CLI and agents for constrained hosts.";
         };
         clickhouse.enable = lib.mkEnableOption "ClickHouse client and envsubst";
         k8s.enable = c (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable kubectl and the AO kube configs";

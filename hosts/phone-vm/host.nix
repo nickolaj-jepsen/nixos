@@ -16,8 +16,9 @@
 
     fireproof.dev.enable = true;
     # The image carries the whole closure: lean omits Rust (rustc and LLVM come with cargo),
-    # tilt, mdfried, Antigravity, Phoenix tracing and agent-browser's Chromium.
+    # tilt, mdfried, Antigravity and agent-browser's Chromium.
     fireproof.dev.profile = "lean";
+    fireproof.dev.phoenix.enable = false;
     # Disk is scarce on the phone (~500 MiB together) and Docker has no use there.
     fireproof.docker.enable = false;
   };

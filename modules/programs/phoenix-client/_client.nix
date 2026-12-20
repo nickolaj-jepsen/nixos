@@ -8,7 +8,7 @@
 in {
   inherit secret baseUrl;
   # Never substitute a placeholder key: unenrolled means off.
-  enabled = config.fireproof.dev.enable && config.fireproof.dev.profile == "full" && config.fireproof.trusted && builtins.pathExists secret;
+  enabled = config.fireproof.dev.phoenix.enable && builtins.pathExists secret;
   path = "${config.xdg.configHome}/phoenix/api-key";
   endpoint = "${baseUrl}/v1/traces";
   clear = ''
