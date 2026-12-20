@@ -15,6 +15,7 @@
     inputs.obsidian-extensions.overlays.default
     inputs.firefox-addons.overlays.default
     inputs.fnug.overlays.default
+    inputs.proofread.overlays.default
     inputs.self.overlays.default
   ];
 in {

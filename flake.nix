@@ -115,6 +115,9 @@
     fnug.inputs.nixpkgs.follows = "nixpkgs";
     fnug.inputs.flake-parts.follows = "flake-parts";
 
+    # Native Linux review app. No nixpkgs follows: keeps its pinned rust-overlay and crane toolchain.
+    proofread.url = "github:nickolaj-jepsen/proofread";
+
     # Plugins and skills for Claude Code and pi (overlay, lib.plugins, lib.skills). The
     # claude-code and pi-coding-agent they run against stay pinned in ./pkgs.
     agents.url = "github:nickolaj-jepsen/agents";

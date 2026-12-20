@@ -23,6 +23,7 @@
 
     scratchFile = "${config.xdg.dataHome}/scratch/scratch.md";
     smerge = lib.getExe' pkgs.unstable.sublime-merge "smerge";
+    proofread = lib.getExe config.programs.proofread.package;
     openScratch = lib.getExe (pkgs.writeShellScriptBin "umbriel-scratch" (lib.replaceStrings
       ["@scratchDir@" "@scratchFile@"]
       [(lib.escapeShellArg (dirOf scratchFile)) (lib.escapeShellArg scratchFile)]
@@ -225,6 +226,11 @@
               spawn_when_empty = smerge;
               hide_when_empty = true;
             }
+            {
+              name = "proofread";
+              spawn_when_empty = proofread;
+              hide_when_empty = true;
+            }
           ];
 
           window_rule =
@@ -276,6 +282,15 @@
                 };
                 default_focused = true;
               }
+              {
+                match.app_id = "^dev\\.proofread\\.Proofread$";
+                default_scratchpad = "proofread";
+                default_floating_size = {
+                  width = 0.9;
+                  height = 0.85;
+                };
+                default_focused = true;
+              }
             ];
 
           # umbriel blurs no layer surface unless a rule asks. Noctalia's panels (its own and the
@@ -307,6 +322,7 @@
 
               "Mod+N" = lib.mkIf config.fireproof.dev.enable "scratchpad-toggle zed";
               "Mod+T" = lib.mkIf config.fireproof.dev.enable "scratchpad-toggle sublime-merge";
+              "Mod+R" = lib.mkIf config.fireproof.dev.enable "scratchpad-toggle proofread";
               "Mod+Shift+N" = "spawn noctalia msg panel-toggle control-center notifications";
               "Mod+V" = "spawn noctalia msg panel-toggle clipboard";
               "Mod+Space" = "spawn noctalia msg panel-toggle launcher";

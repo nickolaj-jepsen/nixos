@@ -17,6 +17,10 @@
         glyph = "git-merge";
         label = "Sublime Merge";
       };
+      proofread = {
+        glyph = "git-pull-request";
+        label = "Proofread";
+      };
     };
 
     # A `path` plugin source: one directory per plugin.

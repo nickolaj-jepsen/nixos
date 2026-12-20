@@ -28,11 +28,15 @@
             lib.listToAttrs (map (w: lib.nameValuePair w.key ({static = w.id;} // lib.optionalAttrs (w ? name) {inherit (w) name;}))
               workspaces.static)
             // lib.mapAttrs (_: w: {template = w.name;}) workspaces.projects
-            # The scratchpad Mod+T toggles (umbriel/settings.nix).
+            # The scratchpads Mod+T and Mod+R toggle (umbriel/settings.nix).
             // lib.optionalAttrs config.fireproof.dev.enable {
               t = {
                 scratchpad = "sublime-merge";
                 name = "merge";
+              };
+              r = {
+                scratchpad = "proofread";
+                name = "review";
               };
             };
 
