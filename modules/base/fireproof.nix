@@ -155,6 +155,7 @@ let
         default = true;
         description = "Docker engine and CLI (Colima on darwin, which also needs dev.enable); homelab's oci-containers run on it";
       };
+      wsl.enable = lib.mkEnableOption "WSL configuration";
 
       tailscale = {
         enable = lib.mkOption {
@@ -259,7 +260,6 @@ let
 
       networkd.enable = lib.mkEnableOption "systemd-networkd wired networking";
       networkmanager.enable = c config.fireproof.desktop.enable "NetworkManager, which Noctalia's Network page reads.";
-      wsl.enable = lib.mkEnableOption "WSL configuration";
       pocketnix.enable = lib.mkEnableOption "a pocketnix guest: NixOS run by the pocketnix app under Android's AVF";
 
       hardware = {
