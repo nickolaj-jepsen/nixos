@@ -70,6 +70,9 @@ configure(
     TrickplayOptions__Interval=10000,
     TrickplayOptions__WidthResolutions=[320],
     TrickplayOptions__ProcessThreads=1,
+    # Decoding every frame for one image per 10 s held the backfill to 2–4 movies a night.
+    # Keyframes only: same image count at ~1/50 the CPU; the GTX 970's NVDEC rejects these files anyway.
+    TrickplayOptions__EnableKeyFrameOnlyExtraction=True,
 )
 
 # Jellyfin 12's RefreshTrickplayImages task: 03:00–06:00 local, not an
