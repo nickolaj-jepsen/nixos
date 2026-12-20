@@ -24,29 +24,21 @@
     assertion = fireproof.trusted == builtins.elem fireproof.hostname trustedHosts;
     message = "fireproof.trusted on ${fireproof.hostname} must be set as a literal in its host card's `shared`.";
   };
-  # The user's key is the sshd host key, as it was while a secret placed it. That secret
-  # left a symlink into /run/agenix, which dangles after the next boot: turn it into the
-  # file it points at. A fresh install has neither and gets a copy of the host key.
-  # Runs as root, after the user exists. Drop the symlink arm once every host has switched.
+  # The user's key is the sshd host key. A fresh install has none and gets a copy
+  # of the host key; runs as root, after the user exists.
   userKey = {
     home,
     owner,
   }: ''
     key=${home}/.ssh/id_ed25519
-    if [ -L "$key" ] || [ ! -e "$key" ]; then
+    if [ ! -e "$key" ] && [ -r /etc/ssh/ssh_host_ed25519_key ]; then
       mkdir -p "${home}/.ssh"
       chown ${owner} "${home}/.ssh"
       chmod 700 "${home}/.ssh"
-      if [ -e "$key" ]; then
-        (umask 077 && cp -L "$key" "$key.new")
-      elif [ -r /etc/ssh/ssh_host_ed25519_key ]; then
-        (umask 077 && cp /etc/ssh/ssh_host_ed25519_key "$key.new")
-      fi
-      if [ -e "$key.new" ]; then
-        chown ${owner} "$key.new"
-        chmod 600 "$key.new"
-        mv -f "$key.new" "$key"
-      fi
+      (umask 077 && cp /etc/ssh/ssh_host_ed25519_key "$key.new")
+      chown ${owner} "$key.new"
+      chmod 600 "$key.new"
+      mv -f "$key.new" "$key"
     fi
   '';
 in {

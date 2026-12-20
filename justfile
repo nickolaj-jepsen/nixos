@@ -66,9 +66,8 @@ build hostname='' *ARGS="":
     if ! command -v nom >/dev/null; then
         exec {{ nixcmd }} build ".#$activation" {{ ARGS }}
     fi
-    # Determinate Nix logs 5-digit activity types (e.g. 10113) that nom can't parse; drop them before nom reads the log.
     { {{ nixcmd }} build ".#$activation" --log-format internal-json -v {{ ARGS }} 2>&1 1>&3 \
-        | grep --line-buffered -vE '"type":1[0-9]{4}[,}]' | nom --json; } 3>&1
+        | nom --json; } 3>&1
 
 [doc('Print one config value of a host as JSON without building it; an hm. prefix reads its home-manager config')]
 [group('host')]

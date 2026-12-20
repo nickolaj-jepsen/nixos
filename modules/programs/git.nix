@@ -66,10 +66,7 @@
       };
       # pi's background tasks write their output into the checkout, and untracked
       # files there would ride into the wip commit `wt close` makes of a worktree.
-      # The four root-anchored `.agents/` links are retired (the notes plugin ignores
-      # `.agents/store` in each repository itself); drop these entries once old links
-      # are cleaned out of every checkout.
-      ignores = ["**/.claude/settings.local.json" "**/.pi/tasks/" "/.agents/store" "/.agents/workflows" "/.agents/tmp" "/.agents/claude-memory"];
+      ignores = ["**/.claude/settings.local.json" "**/.pi/tasks/"];
       includes = [
         {
           condition = "hasconfig:remote.*.url:git@github.com:Digital-Udvikling/**";

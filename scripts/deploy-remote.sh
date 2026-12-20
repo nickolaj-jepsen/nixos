@@ -13,37 +13,13 @@ host=$1
 target=$2
 
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/_enrol-keys.sh
+source scripts/_enrol-keys.sh
 
 # Untracked files are invisible to the flake.
 git add -- "hosts/$host"
 
-temp=${DEPLOY_KEYS:-}
-if [ -n "$temp" ]; then
-    for f in etc/age/system.identity etc/age/user.identity etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub; do
-        [ -e "$temp/$f" ] || { echo "Error: $temp has no $f." >&2; exit 1; }
-    done
-    if ! cmp -s "$temp/etc/ssh/ssh_host_ed25519_key.pub" "hosts/$host/keys/ssh.pub"; then
-        echo "Error: $temp isn't the keys hosts/$host/keys holds now." >&2
-        exit 1
-    fi
-else
-    temp=$(mktemp -d -p "${XDG_RUNTIME_DIR:-/tmp}" "deploy-$host.XXXXXX")
-    # Until the rekey is done the keys are no use to a rerun.
-    trap 'rm -rf "$temp"' EXIT
-
-    # The age identities root and the user decrypt with, into $temp/etc/age.
-    just secret enrol "$host" --into "$temp"
-
-    # The sshd host key, which modules/system/ssh/default.nix also copies to the user as their login key.
-    user=$(just eval fireproof.username "$host" | tr -d '"')
-    install -d -m755 "$temp/etc/ssh"
-    ssh-keygen -q -t ed25519 -N "" -C "$user@$host" -f "$temp/etc/ssh/ssh_host_ed25519_key"
-    cp "$temp/etc/ssh/ssh_host_ed25519_key.pub" "hosts/$host/keys/ssh.pub"
-    git add -- "hosts/$host/keys"
-
-    # Encrypt the host's secrets to the identities it is about to receive.
-    just secret rekey
-fi
+prepare_host_keys "$host" DEPLOY_KEYS deploy temp
 
 luks_key=$(mktemp -p "${XDG_RUNTIME_DIR:-/tmp}" "deploy-luks-$host.XXXXXX")
 chmod 0400 "$luks_key"

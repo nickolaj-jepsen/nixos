@@ -27,11 +27,6 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
 
-    # Determinate Nix on the NixOS hosts, for its parallel evaluator (eval-cores): a host eval
-    # takes ~8s instead of ~17s. FlakeHub's `*` is the latest release, which install.determinate.systems
-    # serves; no nixpkgs follows, or that cache misses and Nix builds from source.
-    determinate-nix.url = "https://flakehub.com/f/DeterminateSystems/nix-src/*";
-
     nix-index-database.url = "github:nix-community/nix-index-database";
     nix-index-database.inputs.nixpkgs.follows = "nixpkgs";
 

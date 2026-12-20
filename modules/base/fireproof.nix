@@ -275,7 +275,6 @@ let
         };
         jellyfinPlugins.enable = c config.fireproof.homelab.enable "Manage Jellyfin plugins with Nix.";
         phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
-        plex.enable = lib.mkEnableOption "Plex Media Server. Off by default: kept only until everyone has moved to Jellyfin";
         tangled = {
           enable = lib.mkEnableOption "a Tangled knot: git hosting for repositories on tangled.org";
           spindle.enable = c config.fireproof.homelab.tangled.enable "a Tangled spindle: CI for those repositories, in KVM microVMs";

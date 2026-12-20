@@ -556,16 +556,13 @@
           ];
           # Read rules cover the file tools only — Bash can still cat these. Secrets
           # decrypt to /run with the identities under /etc/age; ~/.config/age holds the
-          # user's link to them, and the identity where there is no system half. The agenix
-          # paths stay denied until no host is left on a generation that used them.
+          # user's link to them, and the identity where there is no system half.
           deny =
             [
               "Read(//run/secrets/**)"
               "Read(//run/user/*/secrets/**)"
               "Read(//etc/age/**)"
               "Read(~/.config/age/**)"
-              "Read(//run/agenix/**)"
-              "Read(//run/user/*/agenix/**)"
               "Read(~/.ssh/id_*)"
               "Read(~/.claude/.credentials.json)"
               "Read(~/.claude-work/.credentials.json)"
