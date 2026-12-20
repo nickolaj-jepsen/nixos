@@ -56,8 +56,7 @@ Order, by blast radius and by what depends on what:
    token feeds every host's binary cache), the oauth2-proxy cookie secret (forges
    SSO sessions), the Tailscale OAuth secret, B2 and restic, the GHCR token, the
    GitHub token in `glance-env`, the login password hash.
-5. **Internet-facing service secrets:** CouchDB admin and device passwords,
-   Phoenix, Sonarr/Radarr API keys (`/api` bypasses SSO), the customer preview password.
+5. **Internet-facing service secrets:** Phoenix, Sonarr/Radarr API keys (`/api` bypasses SSO), the customer preview password.
 6. **Loopback-only service passwords:** database roles, mosquitto.
 7. **Metered API keys:** the AI providers, Exa, Grafana tokens, the Discord webhook.
 
@@ -158,7 +157,7 @@ flowchart LR
 - phone-vm's old key did, on the `feat/phone-vm` branch. `just provision phone-vm`
   gives the guest a new one; the old one stops being trusted when it does.
 - The AO key (`ssh-key-ao.age`) is a separate, work-owned key loaded
-  beside this one; it rolls on its owner's schedule (5.5).
+  beside this one; it rolls on its owner's schedule (5.4).
 
 ### Homelab service chains
 
@@ -173,11 +172,6 @@ flowchart TD
 
   mz["mosquitto-zigbee2mqtt"] <-->|"same value"| z2m["zigbee2mqtt-secret.yaml<br/>password"]
   mh["mosquitto-ha"] <-->|"same value"| ha["Home Assistant MQTT integration<br/>.storage, set in the UI"]
-
-  ca["couchdb-admin"] --> prov["couchdb-obsidian-provision"]
-  dev["obsidian-livesync-DEVICE.age"] --> prov
-  dev --> seed["device: plugin data.json<br/>seeded once"]
-  pp["obsidian-livesync-passphrase.age"] --> seed
 
   at["atticd-env<br/>token signing secret"] --> tok["issued tokens"]
   tok --> ci["GitHub Actions ATTIC_TOKEN"]
@@ -197,10 +191,6 @@ flowchart TD
 - **MQTT.** Each mosquitto user's password exists twice: in the mosquitto file
   and at its client. For Zigbee2MQTT both halves are in this repo; for Home
   Assistant the client half lives in HA's `.storage`.
-- **Obsidian.** The homelab enumerates `modules/homelab/obsidian-sync/devices/*.age`
-  and makes one CouchDB user per file. A device reads the same
-  file home-manager-side and seeds the plugin's `data.json` once. The E2EE
-  passphrase never reaches the server.
 - **Attic.** `atticd-env` signs access tokens; the cache's NAR signing key is a
   separate keypair in atticd's database, trusted by every host through
   `trusted-public-keys`. A stolen token secret lets someone push paths that
@@ -217,18 +207,18 @@ flowchart TD
 
 ### In the picture but not in the repo
 
-| Thing                                  | Where                                                                                  | Relation                                       |
-| -------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Host age identities                    | `/etc/age/*.identity`; `~/.config/age/identity` on macbook and dev-ao                  | Never in git; made by `just secret enrol`      |
-| Identities of hosts not yet switched   | Bitwarden notes `age identities: <host>`                                               | Delete each once its host has switched         |
-| sshd host keys                         | `/etc/ssh/ssh_host_*`                                                                  | The Ed25519 one was in git (section 4)         |
-| ACME account and certificate keys      | `/var/lib/acme`                                                                        | Never in git; reissued by lego                 |
-| Tailscale node keys                    | `/var/lib/tailscale`                                                                   | Never in git                                   |
-| Attic cache signing key                | atticd's database                                                                      | Trusted via `modules/base/nix.nix`             |
-| Data encrypted by a repo secret        | Phoenix DB, the restic repository, LiveSync vault data, possibly Payload and Navidrome | Rolling the repo secret does not re-encrypt it |
-| Credentials set in app UIs             | HA `.storage`, Nextcloud, Prowlarr, Bazarr, Jellyfin, Immich                           | Updated by hand when their counterpart rolls   |
-| GitHub Actions secrets                 | `ATTIC_TOKEN`, `BOT_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `HOMELAB_DOMAIN`                | `ATTIC_TOKEN` is derived from `atticd-env`     |
-| Backup master key, break-glass SSH key | Bitwarden                                                                              | Roots of recovery                              |
+| Thing                                  | Where                                                                                               | Relation                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Host age identities                    | `/etc/age/*.identity`; `~/.config/age/identity` on macbook and dev-ao                               | Never in git; made by `just secret enrol`      |
+| Identities of hosts not yet switched   | Bitwarden notes `age identities: <host>`                                                            | Delete each once its host has switched         |
+| sshd host keys                         | `/etc/ssh/ssh_host_*`                                                                               | The Ed25519 one was in git (section 4)         |
+| ACME account and certificate keys      | `/var/lib/acme`                                                                                     | Never in git; reissued by lego                 |
+| Tailscale node keys                    | `/var/lib/tailscale`                                                                                | Never in git                                   |
+| Attic cache signing key                | atticd's database                                                                                   | Trusted via `modules/base/nix.nix`             |
+| Data encrypted by a repo secret        | Phoenix DB, the restic repository, older CouchDB LiveSync snapshots, possibly Payload and Navidrome | Rolling the repo secret does not re-encrypt it |
+| Credentials set in app UIs             | HA `.storage`, Nextcloud, Prowlarr, Bazarr, Jellyfin, Immich                                        | Updated by hand when their counterpart rolls   |
+| GitHub Actions secrets                 | `ATTIC_TOKEN`, `BOT_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `HOMELAB_DOMAIN`                             | `ATTIC_TOKEN` is derived from `atticd-env`     |
+| Backup master key, break-glass SSH key | Bitwarden                                                                                           | Roots of recovery                              |
 
 ## 3. Conventions used below
 
@@ -257,9 +247,8 @@ just secret list
   from the cache: re-run them, nothing is wrong with the commit.
 - **A switch re-decrypts, and restarts only what a secret names.** The plaintext
   path does not change, so a unit restarts on its own only where the declaration
-  lists it in `restartServices`: today alloy, atticd, couchdb and its
-  provisioning unit, glance, home-assistant, mosquitto, navidrome, oauth2-proxy,
-  docker-phoenix and zigbee2mqtt. For those the `systemctl restart` in a
+  lists it in `restartServices`: today alloy, atticd, glance, home-assistant,
+  mosquitto, navidrome, oauth2-proxy, docker-phoenix and zigbee2mqtt. For those the `systemctl restart` in a
   procedure below is already done by the switch; for everything else it is still
   yours to run. A rekey changes the file too, so it restarts the same services at
   the next switch. One-shot timers (restic, recyclarr, the health checks) read
@@ -438,30 +427,11 @@ gated vhosts.
 **`kanidm-admin.age`, `kanidm-idm-admin.age`**: `just secret rotate` both, then
 deploy; Kanidm resets both accounts to these files every time it starts.
 
-**`couchdb-admin.age`**
-
-```bash
-just secret rotate couchdb-admin
-```
-
-Deploy, then:
-
-```bash
-sudo systemctl restart couchdb couchdb-obsidian-provision
-journalctl -u couchdb-obsidian-provision -n 20
-```
-
-**Confirm:** CouchDB writes the hashed admin password into its writable config
-(`services.couchdb.configFile`, by default `/var/lib/couchdb/local.ini`), which
-takes precedence over the secret file. If the provision unit now gets 401s,
-delete the `admin =` line under `[admins]` in that file and restart again.
-CouchDB is public, so do this early.
-
 **`phoenix-env.age`**: `PHOENIX_SECRET=$(openssl rand -hex 32)` via
 `just secret edit`, deploy, `sudo systemctl restart docker-phoenix`. Per the
 module comment this voids sessions and API keys and makes stored provider
 credentials unreadable: afterwards create a new system API key, roll
-`phoenix-client-key.age` (5.4), and re-enter provider credentials in the UI.
+`phoenix-client-key.age` (5.3), and re-enter provider credentials in the UI.
 The admin password line only applies at first start; change the admin password
 in the UI. **Confirm** the full variable list.
 
@@ -605,33 +575,7 @@ already in git history; exploiting it needs radio range. A decision, not a routi
 **`hass-secrets.age`** holds the home's coordinates. A disclosure; nothing to
 revoke. **Confirm** it holds no credential.
 
-### 5.3 Obsidian LiveSync
-
-**Device passwords** (`obsidian-livesync-<device>.age`)
-
-```bash
-just secret rotate obsidian-livesync-<device>
-```
-
-1. Deploy homelab, `sudo systemctl restart couchdb-obsidian-provision` (it resets a changed password).
-2. Deploy the device.
-3. On the device, Obsidian closed, per vault: delete
-   `<vault>/.obsidian/plugins/obsidian-livesync/data.json`, run `obsidian-livesync-seed`.
-   Or change the password in the plugin's settings.
-4. Phone: `just secret show obsidian-livesync-phone`, enter it in the plugin.
-
-The device cannot sync between steps 1 and 3.
-
-**`obsidian-livesync-passphrase.age`** encrypts vault content end to end. Rolling it
-means re-encrypting the remote: set the new passphrase on one device and
-rebuild the remote from it, then have every other device (and the phone) fetch
-from the remote with the new passphrase; finally store it with
-`just secret set obsidian-livesync-passphrase --force`. `secret rotate`
-refuses it: it declares no `generate`, because a new value in the file changes
-no device. It only matters to someone holding the CouchDB data, so it follows
-the admin and device passwords.
-
-### 5.4 AI and API keys (home-manager)
+### 5.3 AI and API keys (home-manager)
 
 Same steps for `anthropic-api-key`, `exa-api-key`, `opencode-go-api-key`,
 `command-code-api-key`, `kimi-coding-api-key`, `mistral-api-key`, `tensorx-api-key`,
@@ -671,7 +615,7 @@ Both keys are valid in between. All manual: none of these is known to offer key 
   deploy dev hosts. Cache entries signed with the old key become silent misses.
   This personal key also lands on dev-ao, a box where others have root.
 
-### 5.5 Work-owned
+### 5.4 Work-owned
 
 These sat in a public repo as ciphertext; their owner decides how they are
 rolled and may need to be told.
@@ -703,7 +647,7 @@ rolled and may need to be told.
   issues a new one and deletes the old. `just secret edit`, deploy desktop, dev-ao, macbook, work.
 - The `URL_*` lines in `glance-env.age` are work hostnames: a disclosure to report, not roll.
 
-### 5.6 Removed from the tree
+### 5.5 Removed from the tree
 
 Nothing read these, so they were deleted on 2026-12-07. History still holds the
 ciphertext, so what they held is still to revoke. To read one, check out the
@@ -713,6 +657,10 @@ commit before the removal and run `just decrypt <path>` there.
 - **`secrets/hosts/desktop/generated/paseo-env.age`**: purpose unknown. **Confirm**, then roll whatever it holds at its issuer.
 - **`modules/homelab/sso/zitadel-master.age`** (removed 2026-12-14 with Zitadel): it decrypts only
   Zitadel's database, which survives in older restic snapshots of the Postgres dumps. Nothing to revoke.
+- **`modules/homelab/obsidian-sync/couchdb-admin.age`**, **`devices/obsidian-livesync-*.age`**,
+  **`modules/programs/obsidian/obsidian-livesync-passphrase.age`** (removed 2026-12-20 with
+  LiveSync/CouchDB, replaced by official Obsidian Sync): CouchDB is gone once homelab switches;
+  the passphrase only decrypts older restic snapshots of `/var/lib/couchdb`. Nothing to revoke.
 - **`secrets/yubikey-identity.age`**: passphrase-encrypted, from the agenix era; most likely the old YubiKey's identity stub. It retires with the old roots (section 2).
 
 ## 6. Full-roll checklist
@@ -752,8 +700,6 @@ Infrastructure access
 
 Internet-facing services
 
-- [ ] `couchdb-admin.age`
-- [ ] `obsidian-livesync-<device>.age` for desktop, laptop, macbook, work and phone; minilab's kept or removed
 - [ ] `phoenix-env.age`, then `phoenix-client-key.age`
 - [ ] `sonarr-api-key.age`, `radarr-api-key.age`; dependent apps updated
 - [ ] `bm-preview-htpasswd.age`; customer informed
@@ -788,7 +734,6 @@ API keys
 Decisions, not routine rolls
 
 - [ ] `zigbee2mqtt-secret.yaml.age` `network_key`: keep or re-pair
-- [ ] `obsidian-livesync-passphrase.age`: rebuild the remote or keep
 - [ ] restic repository: new repository or keep (with the backup redesign)
 
 Disclosures to note, nothing to roll

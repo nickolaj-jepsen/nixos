@@ -124,7 +124,7 @@
         minAppVersion = "1.0.0";
         description = "Formats code blocks with Nix-pinned formatters, and toggles the Claude terminal.";
         author = "fireproof";
-        # Spawns processes; stops the phone loading it if Customization Sync copies it there.
+        # Spawns processes; stops mobile loading it if Obsidian Sync copies plugins.
         isDesktopOnly = true;
       };
       main = pkgs.replaceVars ./plugin.js {formatters = builtins.toJSON formatters;};
@@ -138,7 +138,6 @@
     # vault -> [{pkg, settings?}]
     plugins = {
       notes = [
-        {pkg = p.obsidian-livesync;}
         styleSettings
         {pkg = fireproofPlugin;}
         {
@@ -278,7 +277,6 @@
 
       # Only what's needed to render the archive.
       legacy = [
-        {pkg = p.obsidian-livesync;}
         styleSettings
         {pkg = p.obsidian-excalidraw-plugin;}
         {pkg = p.dataview;}

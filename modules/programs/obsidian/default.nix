@@ -1,5 +1,6 @@
-# Obsidian vaults synced by Self-hosted LiveSync against the homelab CouchDB
-# (modules/homelab/obsidian-sync/default.nix). App settings are Nix-managed and read-only.
+# Obsidian vaults synced via official Obsidian Sync. App settings are Nix-managed
+# (writable-configs resets them on activation); leave Vault configuration sync off on
+# Nix hosts so Sync doesn't fight read-only plugin/theme/snippet symlinks.
 # `notes` is the working vault; `legacy` is the pre-2026 vault, kept as a read-only archive.
 {fpLib, ...}: {
   flake.modules.homeManager.obsidian = {
@@ -55,7 +56,7 @@
           };
           # Border's card layout (enabled via Style Settings in plugins.nix) gives the island look; the fireproof snippet colors it.
           themes = [pkgs.obsidianThemes.border];
-          # Obsidian Sync ("sync") stays off: LiveSync replaces it. Templater replaces core "templates".
+          # Templater replaces core "templates".
           corePlugins = [
             "backlink"
             "bases"
@@ -75,6 +76,7 @@
             "properties"
             "slides"
             "switcher"
+            "sync"
             "tag-pane"
             "word-count"
           ];
