@@ -84,7 +84,7 @@ in {
     ...
   }: let
     # Here and not under pkgs/: no host installs it, and its tests read _test/.
-    cli = pkgs.callPackage ./_cli/package.nix {inherit inputs;};
+    cli = pkgs.callPackage ./_cli/package.nix {};
   in {
     packages.age-secrets = cli;
 

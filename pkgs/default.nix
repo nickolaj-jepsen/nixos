@@ -28,12 +28,6 @@ in {
         inherit (final.stdenv.hostPlatform) system;
         inherit (final) config;
       };
-      # One instance for every CUDA package: each import re-evaluates nixpkgs.
-      # Not the host's config: hosts and the bot's cache check must evaluate the same store path.
-      nixpkgsCuda = import inputs.nixpkgs-cuda {
-        inherit (final.stdenv.hostPlatform) system;
-        config.allowUnfree = true;
-      };
       # The desktop follows unstable for new compositor and shell features. One override here
       # keeps the NixOS module, the config check and the greeter on the same build.
       inherit (final.unstable) umbriel noctalia noctalia-greeter;

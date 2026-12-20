@@ -1,8 +1,4 @@
-{
-  fpLib,
-  inputs,
-  ...
-}: {
+{fpLib, ...}: {
   flake.modules.nixos.immich = {
     config,
     lib,
@@ -58,18 +54,7 @@
 
       services.immich = {
         enable = true;
-        package = let
-          patchOrjson = import ./_orjson.nix {
-            inherit inputs;
-            pkgs = pkgs.unstable;
-          };
-        in
-          pkgs.unstable.immich
-          // {
-            machine-learning = pkgs.unstable.immich.machine-learning.overridePythonAttrs (old: {
-              dependencies = patchOrjson old.dependencies;
-            });
-          };
+        package = pkgs.unstable.immich;
         host = "127.0.0.1";
         inherit port;
         machine-learning.enable = true;

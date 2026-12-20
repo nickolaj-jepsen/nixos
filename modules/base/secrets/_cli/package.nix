@@ -2,17 +2,14 @@
 # host identities; `just secret <verb>` (../secret.just) runs it. The
 # output also carries the age and age-plugin-yubikey it uses, for the dev shell.
 {
-  inputs,
   lib,
-  stdenv,
   symlinkJoin,
   python3Packages,
+  unstable,
 }: let
   inherit ((builtins.fromTOML (builtins.readFile ./pyproject.toml))) project;
   # A hybrid YubiKey identity needs age-plugin-yubikey >= 0.6.0 and an age that speaks its stanza (>= 1.4.0).
-  # Switch to `unstable` and delete the nixpkgs-age input once nixos-unstable has both.
-  agePkgs = import inputs.nixpkgs-age {inherit (stdenv.hostPlatform) system;};
-  tools = [agePkgs.age agePkgs.age-plugin-yubikey];
+  tools = [unstable.age unstable.age-plugin-yubikey];
   cli = python3Packages.buildPythonApplication {
     pname = "age-secrets";
     inherit (project) version;

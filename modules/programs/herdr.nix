@@ -1,11 +1,10 @@
 # Herdr: a desktop app for terminals and coding agents, plus herdr-core (the
-# background program they actually run in; `hc` is its CLI). Both are the pins in
-# pkgs/, which the nightly update moves to each upstream release, and pi's
-# PI_HERDR_HC is the same herdr-core, so only one lands. They are built here rather than by
-# Herdr's installer, which means Herdr's own updater stays out of it — the
-# nixpkgs build says so in Settings → Updates. herdr-desktop carries its
-# herdr-core's store path, and herdr-core on PATH keeps `hc` beside it for
-# agents in any terminal.
+# background program they actually run in; `hc` is its CLI). Both come from
+# nixpkgs-unstable, and pi's PI_HERDR_HC is the same herdr-core, so only one
+# lands. They are built here rather than by Herdr's installer, which means
+# Herdr's own updater stays out of it — the nixpkgs build says so in Settings →
+# Updates. herdr-desktop carries its herdr-core's store path, and herdr-core on
+# PATH keeps `hc` beside it for agents in any terminal.
 {inputs, ...}: {
   flake.modules.homeManager.herdr = {
     config,
@@ -343,7 +342,7 @@
   in {
     config = lib.mkMerge [
       (lib.mkIf config.fireproof.herdr-core.enable {
-        home.packages = [pkgs.herdr-core];
+        home.packages = [pkgs.unstable.herdr-core];
         # Herdr starts an agent as `fish -ic 'command claude; exec fish -i'`, and fish gives a
         # `-c` command no job control: the agent stays in fish's process group, so the terminal's
         # foreground, whose folder Herdr reports as the pane's live folder, is fish. When the agent
@@ -354,7 +353,7 @@
         '';
       })
       (lib.mkIf config.fireproof.desktop.enable {
-        home.packages = [pkgs.herdr-desktop];
+        home.packages = [pkgs.unstable.herdr-desktop];
         fireproof.agents.updates.ui.herdr-ui = uiSource;
         xdg.configFile."agents/herdr-ui.json".source = uiMachine hereMachines;
 

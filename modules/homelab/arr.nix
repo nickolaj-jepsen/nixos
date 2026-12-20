@@ -1,8 +1,4 @@
-{
-  fpLib,
-  inputs,
-  ...
-}: {
+{fpLib, ...}: {
   flake.modules.nixos.arr = {
     config,
     lib,
@@ -204,15 +200,6 @@
           enable = true;
           # SAB strips execute bits from files. Keep imports readable to Jellyfin via group media.
           settings.misc.permissions = "750";
-          package = pkgs.sabnzbd.override {
-            python3 =
-              pkgs.python3
-              // {
-                withPackages = packages:
-                  pkgs.python3.withPackages (ps:
-                    (import ./_orjson.nix {inherit inputs pkgs;}) (packages ps));
-              };
-          };
           configFile = null;
         };
         radarr = {

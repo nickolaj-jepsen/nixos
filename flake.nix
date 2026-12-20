@@ -26,12 +26,6 @@
     # nixos-* only advances once Hydra has built + tested it; release-* is the raw dev branch.
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    # Drop once nixos-unstable has Home Assistant 2026.12.2 (orjson security fix).
-    nixpkgs-hass.url = "github:nixos/nixpkgs/nixos-unstable-small";
-    # Remove with homelab/_orjson.nix when stable and unstable both carry NixOS/nixpkgs#600461.
-    nixpkgs-orjson.url = "github:nixos/nixpkgs/5ac721e69599234f46dc7a9e89de6c60b1554e3c";
-    # Only for pkgs/llama-cpp-cuda; the update bot holds it back until cache.nixos-cuda.org has that build.
-    nixpkgs-cuda.url = "github:nixos/nixpkgs/nixos-unstable";
 
     # Determinate Nix on the NixOS hosts, for its parallel evaluator (eval-cores): a host eval
     # takes ~8s instead of ~17s. FlakeHub's `*` is the latest release, which install.determinate.systems
@@ -84,10 +78,6 @@
     # `_`-prefixed path), so module/host trees are auto-imported
     # instead of maintained as hand-written `imports = [ … ]` lists.
     import-tree.url = "github:vic/import-tree";
-
-    # Only for modules/base/secrets/_cli: age 1.4.0 and age-plugin-yubikey 0.6.0, which a hybrid
-    # post-quantum YubiKey identity needs. Delete once nixos-unstable carries both.
-    nixpkgs-age.url = "github:nixos/nixpkgs/498cf0643363357c9eeb59c5b3ebb6d73a3721c4";
 
     nix-vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
     nix-vscode-extensions.inputs.nixpkgs.follows = "nixpkgs";

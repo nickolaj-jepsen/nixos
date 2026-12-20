@@ -757,38 +757,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-age": {
-      "locked": {
-        "lastModified": 1796486401,
-        "narHash": "sha256-jNJG+g8IRKbWK6hjtmkFPgMEikvHOO1eGgd+tccqDZU=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "498cf0643363357c9eeb59c5b3ebb6d73a3721c4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "498cf0643363357c9eeb59c5b3ebb6d73a3721c4",
-        "type": "github"
-      }
-    },
-    "nixpkgs-cuda": {
-      "locked": {
-        "lastModified": 1797333387,
-        "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "nixpkgs-go": {
       "locked": {
         "lastModified": 1796087880,
@@ -802,38 +770,6 @@
         "owner": "nixos",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs-hass": {
-      "locked": {
-        "lastModified": 1797435583,
-        "narHash": "sha256-WQlNNb+HuQiaAIW0AnA4IAbHYma6zhZy5MmtvCfJa/I=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "b87e3e77ad1906fff9d492fce06ff242b50f696a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixos-unstable-small",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs-orjson": {
-      "locked": {
-        "lastModified": 1797114444,
-        "narHash": "sha256-efJcZr3grmSp4LDhGj3gLuwWStEmzqR7NpbICnuafu4=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "5ac721e69599234f46dc7a9e89de6c60b1554e3c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "5ac721e69599234f46dc7a9e89de6c60b1554e3c",
         "type": "github"
       }
     },
@@ -1145,10 +1081,6 @@
         "nix-vscode-extensions": "nix-vscode-extensions",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_3",
-        "nixpkgs-age": "nixpkgs-age",
-        "nixpkgs-cuda": "nixpkgs-cuda",
-        "nixpkgs-hass": "nixpkgs-hass",
-        "nixpkgs-orjson": "nixpkgs-orjson",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "noctalia-community-plugins": "noctalia-community-plugins",
         "noctalia-plugins": "noctalia-plugins",
