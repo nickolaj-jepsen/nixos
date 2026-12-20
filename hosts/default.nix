@@ -125,7 +125,7 @@
   buildHost = dir: c:
     assert lib.assertMsg (c.darwin == []) "${toString dir}: a nixos-class host has no darwin eval — move `darwin` config to `nixos`/`homeManager`/`shared`";
       mkNixos {
-        inherit (c) shared;
+        shared = [{fireproof.hostname = lib.mkDefault (baseNameOf dir);}] ++ c.shared;
         nixosModules =
           c.nixos
           ++ lib.optional (builtins.pathExists (dir + "/facter.json")) {
@@ -139,14 +139,14 @@
     assert lib.assertMsg (c.nixos == []) "${toString dir}: a home-class host has no NixOS eval — move `nixos` config to `homeManager`/`shared`";
     assert lib.assertMsg (c.darwin == []) "${toString dir}: a home-class host has no darwin eval — move `darwin` config to `homeManager`/`shared`";
       mkHome {
-        modules = c.shared ++ c.homeManager;
+        modules = [{fireproof.hostname = lib.mkDefault (baseNameOf dir);}] ++ c.shared ++ c.homeManager;
       };
 
   # darwin-class host: nix-darwin eval only, so a `nixos` bucket has nowhere to apply (loud error).
   buildDarwin = dir: c:
     assert lib.assertMsg (c.nixos == []) "${toString dir}: a darwin-class host has no NixOS eval — move `nixos` config to `darwin`/`homeManager`/`shared`";
       mkDarwin {
-        inherit (c) shared;
+        shared = [{fireproof.hostname = lib.mkDefault (baseNameOf dir);}] ++ c.shared;
         homeManagerModules = c.homeManager;
         darwinModules = c.darwin;
       };

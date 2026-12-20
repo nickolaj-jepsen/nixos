@@ -105,7 +105,7 @@ in {
     # fetches a Chrome for Testing that NixOS can't run, so Linux points it at
     # nixpkgs' Chromium (the desktop's own, when chromium is enabled); macOS finds
     # Google Chrome in /Applications.
-    browser = config.fireproof.dev.pi.agent-browser.enable;
+    browser = config.fireproof.dev.pi.enable && config.fireproof.dev.profile == "full";
     agentBrowser = pkgs.symlinkJoin {
       name = "agent-browser";
       paths = [pkgs.unstable.agent-browser];
@@ -137,7 +137,7 @@ in {
       // lib.optionalAttrs config.fireproof.herdr-core.enable {
         PI_HERDR_HC = lib.getExe' pkgs.unstable.herdr-core "hc";
       }
-      // lib.optionalAttrs config.fireproof.dev.ai-usage.enable {
+      // lib.optionalAttrs (config.fireproof.dev.enable && config.fireproof.trusted) {
         PI_AI_USAGE_COMMAND = lib.getExe pkgs.ai-usage;
       };
     settings = {

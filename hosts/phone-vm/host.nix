@@ -12,26 +12,19 @@
   class = "nixos";
 
   shared = {
-    fireproof.hostname = "phone-vm";
     fireproof.trusted = true;
-    fireproof.pocketnix.enable = true;
 
     fireproof.dev.enable = true;
-    fireproof.dev.phoenix.enable = false;
-    fireproof.dev.intellij.enable = false;
-    # Disk is scarce on the phone (~500 MiB together) and these have no use there.
+    # The image carries the whole closure: lean omits Rust (rustc and LLVM come with cargo),
+    # tilt, mdfried, Antigravity, Phoenix tracing and agent-browser's Chromium.
+    fireproof.dev.profile = "lean";
+    # Disk is scarce on the phone (~500 MiB together) and Docker has no use there.
     fireproof.docker.enable = false;
-    fireproof.dev.tilt.enable = false;
-    # The image carries the whole closure: Rust (rustc and LLVM come with cargo),
-    # agent-browser's Chromium and mdfried are ~3 GiB of it.
-    fireproof.dev.rust.enable = false;
-    fireproof.dev.antigravity.enable = false;
-    fireproof.dev.pi.agent-browser.enable = false;
-    fireproof.dev.mdfried.enable = false;
   };
 
   nixos = {
     nixpkgs.hostPlatform = "aarch64-linux";
+    fireproof.pocketnix.enable = true;
     # A full-width build inside the VM freezes the whole phone; stay slow but usable.
     nix.settings = {
       max-jobs = 1;

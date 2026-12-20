@@ -1,16 +1,20 @@
-# Cross-class fireproof.* options, emitted to both nixos and home-manager so either eval reads them locally (no osConfig bridge).
+# Cross-class fireproof.* options, emitted to nixos, home-manager and darwin so
+# either eval reads them locally (no osConfig bridge). NixOS-only options live in
+# `nixosOnlyOptions` below and are emitted only to nixos.
 let
+  # Bool defaulting to another toggle.
+  cascade = lib: default: description:
+    lib.mkOption {
+      type = lib.types.bool;
+      inherit default description;
+    };
+
   sharedOptions = {
     config,
     lib,
     ...
   }: let
-    # Bool defaulting to another toggle.
-    cascade = default: description:
-      lib.mkOption {
-        type = lib.types.bool;
-        inherit default description;
-      };
+    c = cascade lib;
   in {
     options.fireproof = {
       hostname = lib.mkOption {
@@ -32,34 +36,29 @@ let
 
       work = {
         enable = lib.mkEnableOption "work-related applications and tools";
-        sshKey.enable = cascade (config.fireproof.work.enable && config.fireproof.trusted) "Decrypt the shared AO SSH key and load it into ssh-agent";
+        sshKey.enable = c (config.fireproof.work.enable && config.fireproof.trusted) "Decrypt the shared AO SSH key and load it into ssh-agent";
       };
 
       # Enabling a host needs `just secret rekey` — the body is a secret.
       scripts.tunnel-home.enable = lib.mkEnableOption "tunnel-home, an sshuttle wrapper for reaching a remote network over SSH";
 
-      gui.enable = cascade config.fireproof.desktop.enable "graphical apps that need only a Wayland compositor (Firefox, Sublime Merge), with their theming and fonts; pocketnix's GUI runs them without a desktop session";
+      gui.enable = c config.fireproof.desktop.enable "graphical apps that need only a Wayland compositor (Firefox, Sublime Merge), with their theming and fonts; pocketnix's GUI runs them without a desktop session";
 
       desktop = {
         enable = lib.mkEnableOption "desktop environment with umbriel, greetd, and all desktop features";
-        autologin.enable = lib.mkEnableOption "signing in without a greeter even when no LUKS passphrase was typed at boot. Only for hosts where every disk unlock needs a human (no TPM-only slot)";
-        boot-splash.enable = lib.mkEnableOption "the themed boot chain: a styled Limine, the Plymouth hex dump and a handoff into the greeter or umbriel with no text console in between";
         editor = lib.mkOption {
           type = lib.types.enum ["zed" "vscode"];
           default = "zed";
           description = "Which editor opens code files by default. Both stay installed; this only picks the xdg handler.";
         };
         chromium = {
-          enable = cascade config.fireproof.desktop.enable "Enable the Chromium browser";
-          work.enable = cascade (config.fireproof.desktop.chromium.enable && config.fireproof.work.enable) "Enable a separate chromium-work instance (own profile, runs alongside the personal one)";
+          enable = c config.fireproof.desktop.enable "Enable the Chromium browser";
+          work.enable = c (config.fireproof.desktop.chromium.enable && config.fireproof.work.enable) "Enable a separate chromium-work instance (own profile, runs alongside the personal one)";
         };
-        bambu-studio.enable = lib.mkEnableOption "Bambu Studio 3D printing slicer";
-        jellyfin-media-player.enable = lib.mkEnableOption "Jellyfin Media Player desktop client";
-        mullvad.enable = lib.mkEnableOption "Mullvad VPN client (daemon + CLI + desktop UI)";
-        vodka.enable = lib.mkEnableOption "VODKA, the Xbox Series compatibility layer (needs an RTX or RX 6000+ GPU)";
+        obsidian-livesync.enable = c config.fireproof.desktop.enable "Sync Obsidian vaults with the homelab's CouchDB (needs its per-device secret)";
       };
 
-      herdr-core.enable = cascade config.fireproof.desktop.enable "herdr-core and its `hc` CLI, so agents run in terminals that outlive the client and Herdr can reach this host as a machine";
+      herdr-core.enable = c config.fireproof.desktop.enable "herdr-core and its `hc` CLI, so agents run in terminals that outlive the client and Herdr can reach this host as a machine";
       herdr-core.windowsHome = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -114,27 +113,19 @@ let
 
       dev = {
         enable = lib.mkEnableOption "development tools and applications";
-        phoenix.enable = cascade (config.fireproof.dev.enable && config.fireproof.trusted) "Send Claude Code and Pi traces from personal and work profiles to the homelab Phoenix server when its client key is enrolled";
-        intellij.enable = cascade config.fireproof.dev.enable "Enable IntelliJ-based IDEs";
+        profile = lib.mkOption {
+          type = lib.types.enum ["full" "lean"];
+          default = "full";
+          description = "full includes heavy/desktop dev tools (Rust/kache, tilt, mdfried, Antigravity, Phoenix tracing, pi agent-browser); lean keeps core CLI and agents for constrained hosts.";
+        };
         clickhouse.enable = lib.mkEnableOption "ClickHouse client and envsubst";
-        k8s.enable = cascade (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable kubectl and the AO kube configs";
-        scaleway.enable = cascade (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable the Scaleway CLI (scw) and its b2c-devenv/b2c-production profiles";
+        k8s.enable = c (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable kubectl and the AO kube configs";
+        scaleway.enable = c (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable the Scaleway CLI (scw) and its b2c-devenv/b2c-production profiles";
         mcp = {
-          enable = cascade config.fireproof.dev.enable "Enable MCP servers";
-          homelab.enable = cascade (config.fireproof.dev.mcp.enable && config.fireproof.trusted) "Enable the homelab Grafana MCP server and its token secret";
+          enable = c config.fireproof.dev.enable "Enable MCP servers";
+          homelab.enable = c (config.fireproof.dev.mcp.enable && config.fireproof.trusted) "Enable the homelab Grafana MCP server and its token secret";
         };
-        pi = {
-          enable = cascade (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
-          agent-browser.enable = cascade config.fireproof.dev.pi.enable "Give pi agent-browser, browser automation through nixpkgs' Chromium";
-        };
-        antigravity.enable = cascade config.fireproof.dev.enable "Enable Google Antigravity: the agy CLI, and the app on a desktop";
-        rust = {
-          enable = cascade config.fireproof.dev.enable "Rust tooling: rust-analyzer for the agents, and cargo behind wt's build-directory cleanup (rustc and LLVM come with it)";
-          kache.enable = cascade config.fireproof.dev.rust.enable "Cache every cargo build's compiler output in kache, shared across projects and worktrees";
-        };
-        mdfried.enable = cascade config.fireproof.dev.enable "Enable mdfried, the terminal markdown viewer";
-        tilt.enable = cascade config.fireproof.dev.enable "Enable tilt";
-        ai-usage.enable = cascade config.fireproof.dev.enable "Enable ai-usage, the agent subscription quota CLI";
+        pi.enable = c (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
         llm = {
           enable = lib.mkEnableOption ''
             local LLM serving (llama-swap + CUDA llama.cpp).
@@ -152,21 +143,17 @@ let
         };
       };
 
-      neovim.full.enable = cascade config.fireproof.dev.enable ''
+      neovim.full.enable = c config.fireproof.dev.enable ''
         Layer the heavy neovim language support (pyrefly/TS/web LSPs + their
         tree-sitter grammars) on top of the always-on lean baseline.
         Defaults to dev.enable; override off to keep the editor lean.
       '';
 
-      networkd.enable = lib.mkEnableOption "systemd-networkd wired networking";
-      networkmanager.enable = cascade config.fireproof.desktop.enable "NetworkManager, which Noctalia's Network page reads.";
-      wsl.enable = lib.mkEnableOption "WSL configuration";
       docker.enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
         description = "Docker engine and CLI (Colima on darwin, which also needs dev.enable); homelab's oci-containers run on it";
       };
-      pocketnix.enable = lib.mkEnableOption "a pocketnix guest: NixOS run by the pocketnix app under Android's AVF";
 
       tailscale = {
         enable = lib.mkOption {
@@ -174,97 +161,23 @@ let
           default = true;
           description = "Run tailscaled and join the personal tailnet.";
         };
-        autoLogin = cascade config.fireproof.tailscale.enable ''
+        autoLogin = c config.fireproof.tailscale.enable ''
           Enrol declaratively with the OAuth auth key. Off means `tailscale up`
           by hand — for machines that shouldn't silently join the tailnet.
         '';
       };
 
-      homelab = {
-        enable = lib.mkEnableOption "homelab server services (arr, jellyfin, nginx, …)";
-        domain = lib.mkOption {
-          type = lib.types.str;
-          default = "nickolaj.com";
-          description = "Root domain used for homelab service hostnames.";
-        };
-        acmeEmail = lib.mkOption {
-          type = lib.types.str;
-          default = "nickolaj@fireproof.website";
-          description = "Contact email registered with the ACME provider.";
-        };
-        jellyfinPlugins.enable = cascade config.fireproof.homelab.enable "Manage Jellyfin plugins with Nix.";
-        phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
-        plex.enable = lib.mkEnableOption "Plex Media Server. Off by default: kept only until everyone has moved to Jellyfin";
-        tangled = {
-          enable = lib.mkEnableOption "a Tangled knot: git hosting for repositories on tangled.org";
-          spindle.enable = cascade config.fireproof.homelab.tangled.enable "a Tangled spindle: CI for those repositories, in KVM microVMs";
-          owner = lib.mkOption {
-            type = lib.types.str;
-            default = "did:plc:fmio36f4p2yebfvfagq3rmca";
-            description = "DID of the tangled.org account (fireproof.tngl.sh) that owns the knot and spindle.";
-          };
-        };
-        pds.enable = lib.mkEnableOption "a Tranquil AT Protocol PDS at pds.fireproof.website, for the owner's own accounts";
-        # Checked by modules/homelab/exposure.nix: anything reachable that is not listed here fails the build.
-        exposure = {
-          ports = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = {};
-            example = {"tcp/443" = "nginx";};
-            description = "Firewall openings and why: \"<proto>/<port>\", or \"<interface>:<proto>/<port>\" for one interface.";
-          };
-          publicVhosts = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = {};
-            description = "nginx vhosts served without the SSO gate, and why.";
-          };
-          ungatedLocations = lib.mkOption {
-            type = lib.types.attrsOf (lib.types.attrsOf lib.types.str);
-            default = {};
-            example = {"radarr.example.com"."/api" = "API-key clients";};
-            description = "Locations that switch the gate off inside an SSO-gated vhost, and why: vhost, then location.";
-          };
-        };
-        dashboard.monitors = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule {
-            options = {
-              title = lib.mkOption {type = lib.types.str;};
-              url = lib.mkOption {
-                type = lib.types.str;
-                description = "Link opened from the dashboard; also probed unless checkUrl is set.";
-              };
-              icon = lib.mkOption {
-                type = lib.types.str;
-                example = "sh:jellyfin";
-              };
-              group = lib.mkOption {
-                type = lib.types.enum ["home" "media" "downloads" "infra"];
-                description = "Dashboard section; the renderer orders sections and sorts by title within each.";
-              };
-              # SSO-gated sites need a loopback check-url; the public URL only reaches the SSO login.
-              checkUrl = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = "URL Glance probes instead of url.";
-              };
-              altStatusCodes = lib.mkOption {
-                type = lib.types.listOf lib.types.int;
-                default = [];
-                description = "Extra HTTP status codes that count as up.";
-              };
-            };
-          });
-          default = {};
-          description = "Glance home-page monitor entries, set by each service leaf.";
-        };
+      # Shared across classes: nix.nix (darwin) and phoenix-client read it too.
+      homelab.domain = lib.mkOption {
+        type = lib.types.str;
+        default = "nickolaj.com";
+        description = "Root domain used for homelab service hostnames.";
       };
 
       hardware = {
-        physical = cascade (!config.fireproof.wsl.enable && !config.fireproof.pocketnix.enable) "Whether this is a physical machine (not WSL/VM). Gates baseline hardware hygiene for physical machines.";
-        zram = cascade config.fireproof.hardware.physical "Enable compressed RAM swap (zram) for memory-pressure headroom without writing to disk.";
         nvidia.enable = lib.mkEnableOption "NVIDIA GPU support (open kernel module + VA-API video offload)";
         laptop = lib.mkEnableOption "laptop-specific configurations and tools";
-        battery = cascade config.fireproof.hardware.laptop "Enable battery support (the battery widget, suspend on idle).";
+        battery = c config.fireproof.hardware.laptop "Enable battery support (the battery widget, suspend on idle).";
       };
 
       # Cross-class fact read by home-manager halves. See: https://github.com/ChangeCaps/nixos-config
@@ -329,8 +242,109 @@ let
       };
     };
   };
+
+  nixosOnlyOptions = {
+    config,
+    lib,
+    ...
+  }: let
+    c = cascade lib;
+  in {
+    options.fireproof = {
+      desktop = {
+        autologin.enable = lib.mkEnableOption "signing in without a greeter even when no LUKS passphrase was typed at boot. Only for hosts where every disk unlock needs a human (no TPM-only slot)";
+        boot-splash.enable = lib.mkEnableOption "the themed boot chain: a styled Limine, the Plymouth hex dump and a handoff into the greeter or umbriel with no text console in between";
+      };
+
+      networkd.enable = lib.mkEnableOption "systemd-networkd wired networking";
+      networkmanager.enable = c config.fireproof.desktop.enable "NetworkManager, which Noctalia's Network page reads.";
+      wsl.enable = lib.mkEnableOption "WSL configuration";
+      pocketnix.enable = lib.mkEnableOption "a pocketnix guest: NixOS run by the pocketnix app under Android's AVF";
+
+      hardware = {
+        physical = c (!config.fireproof.wsl.enable && !config.fireproof.pocketnix.enable) "Whether this is a physical machine (not WSL/VM). Gates baseline hardware hygiene for physical machines.";
+        zram = c config.fireproof.hardware.physical "Enable compressed RAM swap (zram) for memory-pressure headroom without writing to disk.";
+      };
+
+      homelab = {
+        enable = lib.mkEnableOption "homelab server services (arr, jellyfin, nginx, …)";
+        acmeEmail = lib.mkOption {
+          type = lib.types.str;
+          default = "nickolaj@fireproof.website";
+          description = "Contact email registered with the ACME provider.";
+        };
+        jellyfinPlugins.enable = c config.fireproof.homelab.enable "Manage Jellyfin plugins with Nix.";
+        phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
+        plex.enable = lib.mkEnableOption "Plex Media Server. Off by default: kept only until everyone has moved to Jellyfin";
+        tangled = {
+          enable = lib.mkEnableOption "a Tangled knot: git hosting for repositories on tangled.org";
+          spindle.enable = c config.fireproof.homelab.tangled.enable "a Tangled spindle: CI for those repositories, in KVM microVMs";
+          owner = lib.mkOption {
+            type = lib.types.str;
+            default = "did:plc:fmio36f4p2yebfvfagq3rmca";
+            description = "DID of the tangled.org account (fireproof.tngl.sh) that owns the knot and spindle.";
+          };
+        };
+        pds.enable = lib.mkEnableOption "a Tranquil AT Protocol PDS at pds.fireproof.website, for the owner's own accounts";
+        # Checked by modules/homelab/exposure.nix: anything reachable that is not listed here fails the build.
+        exposure = {
+          ports = lib.mkOption {
+            type = lib.types.attrsOf lib.types.str;
+            default = {};
+            example = {"tcp/443" = "nginx";};
+            description = "Firewall openings and why: \"<proto>/<port>\", or \"<interface>:<proto>/<port>\" for one interface.";
+          };
+          publicVhosts = lib.mkOption {
+            type = lib.types.attrsOf lib.types.str;
+            default = {};
+            description = "nginx vhosts served without the SSO gate, and why.";
+          };
+          ungatedLocations = lib.mkOption {
+            type = lib.types.attrsOf (lib.types.attrsOf lib.types.str);
+            default = {};
+            example = {"radarr.example.com"."/api" = "API-key clients";};
+            description = "Locations that switch the gate off inside an SSO-gated vhost, and why: vhost, then location.";
+          };
+        };
+        dashboard.monitors = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.submodule {
+            options = {
+              title = lib.mkOption {type = lib.types.str;};
+              url = lib.mkOption {
+                type = lib.types.str;
+                description = "Link opened from the dashboard; also probed unless checkUrl is set.";
+              };
+              icon = lib.mkOption {
+                type = lib.types.str;
+                example = "sh:jellyfin";
+              };
+              group = lib.mkOption {
+                type = lib.types.enum ["home" "media" "downloads" "infra"];
+                description = "Dashboard section; the renderer orders sections and sorts by title within each.";
+              };
+              # SSO-gated sites need a loopback check-url; the public URL only reaches the SSO login.
+              checkUrl = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "URL Glance probes instead of url.";
+              };
+              altStatusCodes = lib.mkOption {
+                type = lib.types.listOf lib.types.int;
+                default = [];
+                description = "Extra HTTP status codes that count as up.";
+              };
+            };
+          });
+          default = {};
+          description = "Glance home-page monitor entries, set by each service leaf.";
+        };
+      };
+    };
+  };
 in {
-  flake.modules.nixos.fireproof-options = sharedOptions;
+  flake.modules.nixos.fireproof-options = {
+    imports = [sharedOptions nixosOnlyOptions];
+  };
   flake.modules.homeManager.fireproof-options = sharedOptions;
   # Emitted to darwin too so shared cards' fireproof.* facts type-check there.
   flake.modules.darwin.fireproof-options = sharedOptions;

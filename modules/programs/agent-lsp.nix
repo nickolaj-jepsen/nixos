@@ -35,7 +35,7 @@
             ".jsx" = "javascriptreact";
           };
         };
-        rust = lib.mkIf config.fireproof.dev.rust.enable {
+        rust = lib.mkIf (config.fireproof.dev.profile == "full") {
           command = lib.getExe pkgs.rust-analyzer;
           extensionToLanguage.".rs" = "rust";
         };

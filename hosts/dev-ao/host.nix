@@ -10,12 +10,9 @@
 
   # Headless: CLI tooling only — no desktop/gui-* toggles, so nothing pulls a GUI.
   shared = {
-    fireproof.hostname = "dev-ao";
     fireproof.username = "nij";
 
     fireproof.dev.enable = true;
-    fireproof.dev.antigravity.enable = false; # a personal Google plan, and this box is work only
-    fireproof.dev.ai-usage.enable = false;
     fireproof.neovim.full.enable = false;
     fireproof.work.enable = true;
     fireproof.work.sshKey.enable = true; # *.ao hops use the AO key here too

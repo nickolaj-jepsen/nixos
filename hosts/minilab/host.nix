@@ -1,11 +1,12 @@
 {
   shared = {
-    fireproof.hostname = "minilab";
     fireproof.trusted = true;
 
     # A headless agent machine: no desktop, to leave the eMMC room for agents' work.
     fireproof.dev.enable = true;
-    fireproof.dev.intellij.enable = false;
+  };
+
+  nixos = {
     fireproof.networkmanager.enable = true;
   };
 }

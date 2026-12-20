@@ -35,7 +35,6 @@ sed -e "s/@HOST@/$host/g" -e "s/@USER@/$user/g" > "hosts/$host/host.nix" <<'EOF'
 # `homeManager`.
 {
   shared = {
-    fireproof.hostname = "@HOST@";
     fireproof.username = "@USER@";
     # Enable features, e.g.:
     # fireproof.desktop.enable = true;

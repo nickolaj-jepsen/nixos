@@ -8,7 +8,7 @@
     lib,
     ...
   }: {
-    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.antigravity.enable) {
+    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable && config.fireproof.dev.profile == "full" && config.fireproof.trusted) {
       homebrew.casks = ["antigravity"];
     };
   };
@@ -27,7 +27,7 @@
       exec ${lib.getExe pkgs.unstable.antigravity-cli} "$@"
     '';
   in {
-    config = lib.mkIf config.fireproof.dev.antigravity.enable (lib.mkMerge [
+    config = lib.mkIf (config.fireproof.dev.enable && config.fireproof.dev.profile == "full" && config.fireproof.trusted) (lib.mkMerge [
       {
         programs.antigravity-cli = {
           enable = true;

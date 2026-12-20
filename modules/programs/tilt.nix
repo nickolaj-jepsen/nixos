@@ -5,7 +5,7 @@
     pkgs,
     ...
   }: {
-    config = lib.mkIf config.fireproof.dev.tilt.enable {
+    config = lib.mkIf (config.fireproof.dev.enable && config.fireproof.dev.profile == "full") {
       home.packages = [
         pkgs.unstable.tilt
       ];

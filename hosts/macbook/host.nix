@@ -7,7 +7,6 @@
   class = "darwin";
 
   shared = {
-    fireproof.hostname = "macbook";
     fireproof.trusted = true;
 
     # One toggle, like a Linux desktop: pulls in the full GUI roster plus the

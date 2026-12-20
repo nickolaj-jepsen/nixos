@@ -7,7 +7,7 @@
     ...
   }: let
     cache = config.xdg.cacheHome;
-    inherit (config.fireproof.dev.rust) kache;
+    kache = config.fireproof.dev.profile == "full";
     vars = {
       GRADLE_USER_HOME = "${cache}/gradle";
       npm_config_cache = "${cache}/npm";
@@ -24,7 +24,7 @@
           [build]
           build-dir = "${cache}/cargo-build/{workspace-path-hash}"
         ''
-        + lib.optionalString kache.enable ''
+        + lib.optionalString kache ''
           rustc-wrapper = "${lib.getExe pkgs.kache}"
 
           # Otherwise a repository's .kache.toml replaces the user config, and can name a remote that gets build output.
@@ -32,8 +32,8 @@
           KACHE_CONFIG = "${config.xdg.configHome}/kache/config.toml"
         '';
 
-      home.packages = lib.mkIf kache.enable [pkgs.kache];
-      xdg.configFile."kache/config.toml" = lib.mkIf kache.enable {
+      home.packages = lib.mkIf kache [pkgs.kache];
+      xdg.configFile."kache/config.toml" = lib.mkIf kache {
         text = ''
           [cache]
           local_only = true

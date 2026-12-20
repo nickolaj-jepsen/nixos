@@ -67,7 +67,7 @@
         short = "MI";
         keyFile = config.age.secrets.mistral-api-key.path;
       }
-      ++ lib.optional fp.dev.antigravity.enable {
+      ++ lib.optional (fp.dev.profile == "full") {
         id = "antigravity";
         kind = "antigravity";
         name = "Antigravity";
@@ -89,7 +89,7 @@
         authFile = "${home}/.pi/agent/auth.json";
       };
   in {
-    config = lib.mkIf fp.dev.ai-usage.enable {
+    config = lib.mkIf (fp.dev.enable && fp.trusted) {
       home.packages = [pkgs.ai-usage];
       xdg.configFile."ai-usage/config.json".text = builtins.toJSON {inherit providers;};
 

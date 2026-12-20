@@ -61,7 +61,7 @@
           center = ["active_window"];
           end =
             ["media" "tray"]
-            ++ lib.optional config.fireproof.dev.ai-usage.enable "ai-usage"
+            ++ lib.optional (config.fireproof.dev.enable && config.fireproof.trusted) "ai-usage"
             ++ ["group:stats" "group:status"]
             ++ lib.optional config.fireproof.hardware.battery "battery"
             ++ ["notifications"];

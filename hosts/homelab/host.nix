@@ -1,12 +1,14 @@
 {
   shared = {
-    fireproof.hostname = "homelab";
     fireproof.trusted = true;
 
     fireproof.dev.enable = true;
     # headless: skip the heavy editor layer
     fireproof.neovim.full.enable = false;
     fireproof.herdr-core.enable = true; # reachable from Herdr as a machine
+  };
+
+  nixos = {
     fireproof.homelab.enable = true;
     fireproof.homelab.phoenix.enable = true;
     fireproof.homelab.tangled.enable = true;
