@@ -5,7 +5,7 @@
     pkgs,
     ...
   }: let
-    inherit (config.fireproof) desktop dev;
+    inherit (config.fireproof) desktop dev trusted;
     c = config.fireproof.theme.colors;
 
     # Simple Icons (CC0).
@@ -28,7 +28,7 @@
       sed -i 's/"#fff"/"#${c.fgAlt}"/g' $icons/*.svg
     '';
   in {
-    config = lib.mkIf (desktop.enable && pkgs.stdenv.hostPlatform.isLinux && dev.ai-usage.enable) {
+    config = lib.mkIf (desktop.enable && pkgs.stdenv.hostPlatform.isLinux && dev.enable && trusted) {
       programs.noctalia.settings = {
         plugins = {
           source = [
