@@ -24,8 +24,6 @@ jobs:
           python: HEAD
       - name: Check formatting
         run: nix fmt -- --fail-on-change
-      - name: Test update automation
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
   # What `nix flake check` covers minus the real hosts, which the build jobs
   # evaluate, plus the plan for that matrix: a configuration whose toplevel the
@@ -66,7 +64,6 @@ jobs:
   # `if` on the outputs, not on `needs.plan.result`: a plan that fails leaves the
   # outputs empty, and an empty matrix errors instead of skipping.
   # --single: one toplevel per job, so nix-fast-build's parallel eval buys nothing.
-  # The name is pinned: update_bot.py maps `build (<host>)` back to the host.
   build:
     name: build (${{ matrix.host }})
     needs: [plan]

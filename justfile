@@ -221,13 +221,11 @@ factor hostname=`just _this-host` target='':
     scripts/factor.sh {{ hostname }} '{{ target }}'
 
 [arg('input', pattern='[a-zA-Z0-9._-]*')]
-[doc("Update flake.lock; cache-gated inputs stay put until their build is cached")]
+[doc('Update flake.lock')]
 [exit-message]
 [group('maintenance')]
-[script]
 update input='':
     {{ nixcmd }} flake update {{ input }}
-    python3 .github/scripts/update_bot.py cache-gate
 
 [doc("Bump the hand-pinned packages in pkgs/ (all, or the named ones)")]
 [group('maintenance')]

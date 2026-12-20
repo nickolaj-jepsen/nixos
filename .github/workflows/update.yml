@@ -1,14 +1,13 @@
 # One update PR per night: flake inputs + pkgs/ on `auto/update`, automerged
-# once `CI gate` passes. Failures are handled by update-triage.yml.
+# once `CI gate` passes.
 #
-# Gated by repo settings: a ruleset on `main` requiring `CI gate` (fmt.yml),
+# Gated by repo settings: a ruleset on `main` requiring `CI gate` (ci.yml),
 # "Allow auto-merge", and BOT_TOKEN (fine-grained PAT: contents, pull-requests,
 # issues write) — GITHUB_TOKEN pushes get no CI run, so without it the PR sits open.
 name: Update
 on:
   schedule:
-    # Off the top of the hour: GitHub delays 00:00 UTC schedules by 3-5h. Stay after
-    # 00:00 UTC, since held-back "nights" are keyed on the UTC date.
+    # Off the top of the hour: GitHub delays 00:00 UTC schedules by 3-5h.
     - cron: "23 0 * * *"
   workflow_dispatch:
 
@@ -22,8 +21,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      issues: write
-      actions: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -36,21 +34,62 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Update flake inputs
-        run: python3 .github/scripts/update_bot.py flake-update --json "$RUNNER_TEMP/flake.json"
+        run: nix flake update
         env:
           # Authenticated GitHub API calls: avoids the anonymous rate limit when fetching inputs.
           NIX_CONFIG: access-tokens = github.com=${{ github.token }}
       - name: Update packages
-        run: python3 .github/scripts/update_packages.py --json "$RUNNER_TEMP/packages.json"
+        run: python3 .github/scripts/update_packages.py
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Format
         run: nix fmt
-      - name: Commit, push and refresh the PR
-        run: |
-          python3 .github/scripts/update_bot.py ensure-labels
-          python3 .github/scripts/update_bot.py nightly \
-            --packages-json "$RUNNER_TEMP/packages.json" --flake-json "$RUNNER_TEMP/flake.json"
+      - name: Open or refresh the update PR
+        shell: bash
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch=auto/update
+          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if git diff --quiet flake.lock pkgs; then
+            echo "Nothing to update."
+            if [ -n "$pr" ]; then
+              gh pr close "$pr" --comment "Superseded: nothing to update tonight."
+            fi
+            exit 0
+          fi
+
+          date=$(date -u +%F)
+          git checkout -B "$branch"
+          git add flake.lock pkgs
+          git commit -q -m "chore(update): update inputs and packages ($date)"
+
+          basic=$(printf 'x-access-token:%s' "$BOT_TOKEN" | base64 -w0)
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic" \
+            git push --force origin "$branch"
+
+          body="Nightly update for $date. Automerges once \`CI gate\` passes."
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --body "$body"
+          else
+            url=$(gh pr create \
+              --head "$branch" \
+              --base main \
+              --title "chore(update): update inputs and packages" \
+              --body "$body" \
+              --label dependencies \
+              --label automated)
+            pr=${url##*/}
+          fi
+
+          # `--auto` merges on the spot when nothing is required, so refuse unless main requires checks.
+          required=$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" --jq 'any(.[]; .type == "required_status_checks")')
+          if [ "$required" != true ]; then
+            echo "::error::main has no required status checks; leaving PR #$pr open instead of auto-merging"
+            exit 1
+          fi
+          gh pr merge --auto --rebase "$pr"
