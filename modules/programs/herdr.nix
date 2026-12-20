@@ -399,20 +399,38 @@
         # edits belong in agents/apps/herdr-ui, not in the deployed copies.
         home.activation.herdrUi = lib.hm.dag.entryAfter ["linkGeneration"] ''
           run ${lib.getExe updates.cli} deploy-ui herdr-ui
-          # Only seed a missing layout selection; Herdr owns this live state.
-          if [ ! -e ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/shared.json"} ] || ! ${lib.getExe pkgs.jq} -e 'has("layout")' ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/shared.json"} >/dev/null; then
-            run ${lib.getExe mergeConfig} ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/shared.json"} ${uiDefaults} --defaults
-          fi
         '';
 
-        # Herdr writes these files from its UI, so keep them writable. Settings
-        # and programs merge; keys are the complete declarative map. Replacing
-        # them also retires old default bindings (including inner-tab shortcuts).
-        home.activation.herdrTheme = lib.hm.dag.entryAfter ["linkGeneration"] ''
-          run ${lib.getExe mergeConfig} ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/settings.json"} ${settings}
-          run ${lib.getExe mergeConfig} ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/keys.json"} ${keys} --replace
-          run ${lib.getExe mergeConfig} ${lib.escapeShellArg "${config.xdg.configHome}/herdr-app/programs.json"} ${programs}
-        '';
+        # Herdr writes these files from its UI, so keep them writable via
+        # writableConfigs. Settings and programs merge; keys are the complete
+        # declarative map (retiring old default bindings); shared only seeds a
+        # missing layout selection.
+        fireproof.writableConfigs = {
+          herdr-settings = {
+            path = "${config.xdg.configHome}/herdr-app/settings.json";
+            source = settings;
+            mode = "merge";
+            permissions = "600";
+          };
+          herdr-programs = {
+            path = "${config.xdg.configHome}/herdr-app/programs.json";
+            source = programs;
+            mode = "merge";
+            permissions = "600";
+          };
+          herdr-keys = {
+            path = "${config.xdg.configHome}/herdr-app/keys.json";
+            source = keys;
+            mode = "reset";
+            permissions = "600";
+          };
+          herdr-shared = {
+            path = "${config.xdg.configHome}/herdr-app/shared.json";
+            source = uiDefaults;
+            mode = "defaults";
+            permissions = "600";
+          };
+        };
       })
       (lib.mkIf (windowsHome != null) {
         assertions = [

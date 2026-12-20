@@ -1,23 +1,25 @@
-# Puts Nix's version of each writable app config back (fireproof.writableConfigs),
-# saving what the app changed since the last reset first. See usage below.
-# Uses MANIFEST ([{name, path, source}]) and STATE, set by the Nix wrapper.
+# Applies each writable app config (fireproof.writableConfigs):
+#   reset    - overwrite with Nix's version, saving what the app changed first
+#   merge    - JSON deep-merge (live * nix), rewritten only when changed
+#   defaults - JSON deep-merge (nix * live), seeding missing keys only
+# Uses MANIFEST ([{name, path, source, mode, prune, permissions}]) and STATE, set by the Nix wrapper.
 
 keep=50
 
 usage() {
   cat >&2 <<'EOF'
-config-reset [NAME...]        reset (all by default)
-config-reset diff [NAME...]   what changed since the last reset, without resetting
-config-reset log [NAME...]    saved changes, newest first
+config-reset [NAME...]        apply (all by default)
+config-reset diff [NAME...]   what changed since the last reset, without resetting (reset-mode only)
+config-reset log [NAME...]    saved changes, newest first (reset-mode only)
 config-reset show NAME [N]    the Nth newest saved change (default 1)
 EOF
   exit 2
 }
 
-# One "name<TAB>path<TAB>source" line per selected entry; no names selects all.
+# One "name<TAB>path<TAB>source<TAB>mode<TAB>prune<TAB>permissions" line per selected entry; no names selects all.
 entries() {
   local all
-  all=$(jq -r '.[] | [.name, .path, .source] | @tsv' "$MANIFEST")
+  all=$(jq -r '.[] | [.name, .path, .source, .mode, .prune, .permissions] | @tsv' "$MANIFEST")
   if (($# == 0)); then
     printf '%s\n' "$all"
     return
@@ -52,12 +54,44 @@ changes() {
   diff -u --label "$name (nix)" --label "$name (live)" <(normalize "$base") <(normalize "$path")
 }
 
+merge_json() {
+  local path=$1 source=$2 mode=$3 prune=$4 permissions=$5 old expr tmp
+  if [[ -f $path && ! -L $path ]]; then
+    old=$(jq -c . "$path" 2>/dev/null) || old=null
+    [[ -n $old ]] || old=null
+  else
+    old=null
+  fi
+  if [[ $mode == defaults ]]; then
+    expr="((.[0] | if type == \"object\" then $prune else . end) as \$old | .[1] | if type == \"object\" and (\$old | type) == \"object\" then . * \$old else \$old // . end)"
+  else
+    expr="((.[0] | if type == \"object\" then $prune else . end) as \$old | .[1] | if type == \"object\" and (\$old | type) == \"object\" then \$old * . else . end)"
+  fi
+  mkdir -p "$(dirname "$path")"
+  tmp=$(mktemp "$path.XXXXXX")
+  if ! printf '%s\n' "$old" | jq -s "$expr" - "$source" >"$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  chmod "$permissions" "$tmp"
+  if [[ -f $path && ! -L $path ]] && cmp -s "$tmp" "$path"; then
+    rm -f "$tmp"
+  else
+    if [[ -L $path ]]; then rm "$path"; fi
+    mv "$tmp" "$path"
+  fi
+}
+
 reset() {
-  local name path source dir stamp
+  local name path source mode prune permissions dir stamp
   local list
   list=$(entries "$@")
-  while IFS=$'\t' read -r name path source; do
+  while IFS=$'\t' read -r name path source mode prune permissions; do
     [[ -n $name ]] || continue
+    if [[ $mode != reset ]]; then
+      merge_json "$path" "$source" "$mode" "$prune" "$permissions"
+      continue
+    fi
     dir="$STATE/$name"
     # The usual case, every switch: the app left the file as the last reset wrote it and Nix's
     # version is the same. Two cmps instead of a diff of two normalized files per config.
@@ -80,7 +114,7 @@ reset() {
       mkdir -p "$(dirname "$path")"
       # In place, not a rename: the running app's file watch stays on it and reloads.
       cat "$source" >"$path"
-      chmod 644 "$path"
+      chmod "$permissions" "$path"
       echo "$name: reset to nix"
     fi
     install -m644 "$source" "$dir/baseline"
@@ -91,22 +125,22 @@ reset() {
 }
 
 diff_cmd() {
-  local name path source any=
+  local name path source mode prune permissions any=
   local list
   list=$(entries "$@")
-  while IFS=$'\t' read -r name path source; do
-    [[ -n $name ]] || continue
+  while IFS=$'\t' read -r name path source mode prune permissions; do
+    [[ -n $name && $mode == reset ]] || continue
     changes "$name" "$path" "$source" || any=1
   done <<<"$list"
   [[ -n $any ]] || echo "no changes since the last reset" >&2
 }
 
 log_cmd() {
-  local name path source f stamp added removed
+  local name path source mode prune permissions f stamp added removed
   local list
   list=$(entries "$@")
-  while IFS=$'\t' read -r name path source; do
-    [[ -n $name ]] || continue
+  while IFS=$'\t' read -r name path source mode prune permissions; do
+    [[ -n $name && $mode == reset ]] || continue
     [[ -d "$STATE/$name" ]] || continue
     while IFS= read -r f; do
       stamp=${f%.diff}

@@ -287,34 +287,21 @@
       ];
     };
 
-    jq = lib.getExe pkgs.jq;
     settingsFormat = pkgs.formats.json {};
-    mergeSettings = vault: plugin: let
-      file = "$HOME/${vaultCfg.${vault}.target}/.obsidian/plugins/${plugin.pkg.manifestId}/data.json";
-    in ''
-      run obsidian_merge_settings "${file}" ${settingsFormat.generate "${plugin.pkg.manifestId}-data.json" plugin.settings}
-    '';
   in {
     config = lib.mkIf config.fireproof.desktop.enable {
       programs.obsidian.vaults = lib.mapAttrs (_: list: {settings.communityPlugins = map (x: x.pkg) list;}) plugins;
 
-      home.activation.obsidianPluginSettings = lib.hm.dag.entryAfter ["linkGeneration"] ''
-        obsidian_merge_settings() {
-          local file=$1 nix=$2 old tmp
-          # Objects deep-merge over the current file (missing, empty or invalid counts as none); other JSON replaces it.
-          old=$(${jq} -c . "$file" 2>/dev/null) || old=null
-          [ -n "$old" ] || old=null
-          mkdir -p "$(dirname "$file")"
-          tmp=$(mktemp)
-          ${jq} --argjson old "$old" 'if type == "object" and ($old | type) == "object" then $old * . else . end' "$nix" >"$tmp"
-          rm -f "$file"
-          install -m600 "$tmp" "$file"
-          rm -f "$tmp"
-        }
-        ${lib.concatStrings (lib.concatLists (lib.mapAttrsToList (vault: list:
-          map (mergeSettings vault) (lib.filter (x: x ? settings) list))
-        plugins))}
-      '';
+      fireproof.writableConfigs = lib.listToAttrs (lib.concatLists (lib.mapAttrsToList (vault: list:
+        map (plugin:
+          lib.nameValuePair "obsidian-plugin-${vault}-${plugin.pkg.manifestId}" {
+            path = "${vaultCfg.${vault}.target}/.obsidian/plugins/${plugin.pkg.manifestId}/data.json";
+            source = settingsFormat.generate "${plugin.pkg.manifestId}-data.json" plugin.settings;
+            mode = "merge";
+            permissions = "600";
+          })
+        (lib.filter (x: x ? settings) list))
+      plugins));
     };
   };
 }

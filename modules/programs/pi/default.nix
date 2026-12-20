@@ -228,42 +228,21 @@ in {
     in
       lib.optionalAttrs (filtered != {}) {mcpServers = filtered;};
     mcp = mcpFile config.programs.mcp.servers;
-    # A key dropped here stays in the file until removed by hand, unless `prune` (a jq
-    # filter over the live file) takes it out first.
-    # Rewrites only on a change, so running sessions don't see the file churn.
-    mergePruned = prune: name: value:
-      lib.optionalString (value != {}) ''
-        f="$dir/${name}"
-        tmp=$(mktemp "$f.XXXXXX")
-        ${lib.getExe pkgs.jq} -s '(.[0] | ${prune}) * .[1]' <(cat "$f" 2>/dev/null || echo '{}') ${pkgs.writeText "pi-${name}" (builtins.toJSON value)} > "$tmp"
-        chmod 600 "$tmp"
-        if cmp -s "$tmp" "$f"; then rm "$tmp"; else mv "$tmp" "$f"; fi
-      '';
-    merge = mergePruned ".";
     # Only Nix writes a store path as a server's command, so one that is no longer declared
     # is a leftover, and fails to spawn once garbage collected. `/mcp` additions stay.
     pruneMcp = ''del(.mcpServers[]? | select((.command? // "") | startswith("/nix/store/")))'';
-    # Both profiles launch through this: the env is shared, while
-    # `dir` and the merged config are the profile's own. It exports `dir`, so the profile pi reads is the one the wrapper just merged into.
+    # Export `dir` so pi reads the profile managed by writableConfigs (default ~/.pi/agent).
     mkWrapper = {
       name,
       dir,
       env,
-      settings,
-      mcp,
-      models ? {},
       launch ? "",
     }:
       pkgs.writeShellScriptBin name ''
         ${lib.concatLines (lib.mapAttrsToList (key: value: "export ${key}=${lib.escapeShellArg value}") env)}
-        # Export it: pi reads the profile from the same variable, and merging into a
-        # directory pi then ignores is how a "second profile" silently becomes the first.
         dir="${dir}"
         export PI_CODING_AGENT_DIR="$dir"
         mkdir -p "$dir"
-        ${merge "settings.json" settings}
-        ${mergePruned pruneMcp "mcp.json" mcp}
-        ${merge "models.json" models}
         ${launch}
         ${lib.optionalString updates.enable ''
           # The managed entries of $dir/settings.json (skill resources, packages, twin tools)
@@ -292,13 +271,32 @@ in {
     wrapper = mkWrapper {
       name = "pi";
       dir = "\${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}";
-      inherit env settings mcp;
+      inherit env;
       launch = phoenixLaunch ".pi/agent";
     };
   in {
     config = lib.mkIf config.fireproof.dev.pi.enable {
       home.file.".pi/agent/APPEND_SYSTEM.md".text = rules;
       home.file.".pi/agent/themes/fireproof.json".source = theme;
+
+      fireproof.writableConfigs =
+        {
+          pi-settings = {
+            path = ".pi/agent/settings.json";
+            source = pkgs.writeText "pi-settings.json" (builtins.toJSON settings);
+            mode = "merge";
+            permissions = "600";
+          };
+        }
+        // lib.optionalAttrs (mcp != {}) {
+          pi-mcp = {
+            path = ".pi/agent/mcp.json";
+            source = pkgs.writeText "pi-mcp.json" (builtins.toJSON mcp);
+            mode = "merge";
+            prune = pruneMcp;
+            permissions = "600";
+          };
+        };
 
       home.packages = [wrapper spellChecker] ++ lib.optional browser agentBrowser;
 
