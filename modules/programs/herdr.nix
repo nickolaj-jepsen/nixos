@@ -256,32 +256,36 @@
       minilab = "magenta";
     };
     uiSource = inputs.agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr-ui;
-    updates = config.fireproof.agents.updates;
-    mergeConfig = pkgs.writeShellApplication {
-      name = "herdr-merge-config";
-      runtimeInputs = [pkgs.diffutils pkgs.jq];
+    syncHerdrUi = pkgs.writeShellApplication {
+      name = "sync-herdr-ui";
+      runtimeInputs = [pkgs.coreutils pkgs.findutils pkgs.gnugrep];
       text = ''
-        file=$1
-        defaults=$2
-        mkdir -p "$(dirname "$file")"
-        tmp=$(mktemp "$file.XXXXXX")
-        trap 'rm -f "$tmp"' EXIT
-        if [ "''${3:-}" = "--replace" ]; then
-          cp "$defaults" "$tmp"
-        elif [ -f "$file" ]; then
-          jq -e 'type == "object"' "$file" >/dev/null
-          if [ "''${3:-}" = "--defaults" ]; then
-            jq --slurpfile defaults "$defaults" '$defaults[0] * .' "$file" > "$tmp"
-          else
-            jq --slurpfile defaults "$defaults" '. * $defaults[0]' "$file" > "$tmp"
-          fi
-        else
-          cp "$defaults" "$tmp"
+        src=${lib.escapeShellArg "${uiSource}"}
+        dest=''${1:-${lib.escapeShellArg "${config.xdg.configHome}/herdr-app"}}
+        state=''${2:-${lib.escapeShellArg "${config.xdg.stateHome}/herdr-ui-files"}}
+        mkdir -p "$dest" "$(dirname "$state")"
+        next=$(mktemp)
+        trap 'rm -f "$next"' EXIT
+        for top in mods layouts; do
+          [ -d "$src/$top" ] || continue
+          while IFS= read -r -d "" rel; do
+            printf '%s\n' "$rel" >>"$next"
+            mkdir -p "$(dirname "$dest/$rel")"
+            if [ ! -f "$dest/$rel" ] || [ -L "$dest/$rel" ] || ! cmp -s "$src/$rel" "$dest/$rel"; then
+              rm -f "$dest/$rel"
+              install -m644 "$src/$rel" "$dest/$rel"
+            fi
+          done < <(cd "$src" && find "$top" -type f -print0)
+        done
+        if [ -f "$state" ]; then
+          while IFS= read -r old; do
+            [ -n "$old" ] || continue
+            if ! grep -Fxq "$old" "$next"; then
+              rm -f "$dest/$old"
+            fi
+          done <"$state"
         fi
-        # Herdr reloads what is written, so a file that is the same stays untouched.
-        if cmp -s "$tmp" "$file"; then exit 0; fi
-        chmod 600 "$tmp"
-        mv "$tmp" "$file"
+        sort -u "$next" >"$state"
       '';
     };
 
@@ -299,10 +303,8 @@
         at the source, inside WSL:
 
         - **The `nested` layout and the mods it uses** come from
-          `apps/herdr-ui` in the `agents` checkout at
-          `${config.fireproof.agents.devCheckout}`. Read its README, change them
-          there, and publish with `agents update herdr-ui`, which writes here.
-          `agents reset herdr-ui` goes back to the pinned version.
+          `apps/herdr-ui` in `nickolaj-jepsen/agents` (`~/dev/agents`). Read its
+          README, change them there, bump the flake input, and run `just switch`.
         - **`keys.json`, the `fireproof` theme, `mods/walkthrough`, this file, and
           the values set in `settings.json` and `programs.json`** come from
           `modules/programs/herdr.nix` in `~/nixos` and win again on the next switch.
@@ -314,7 +316,7 @@
     };
     windowsSync = pkgs.writeShellApplication {
       name = "herdr-windows-sync";
-      runtimeInputs = [pkgs.coreutils pkgs.diffutils pkgs.findutils pkgs.jq mergeConfig updates.cli];
+      runtimeInputs = [pkgs.coreutils pkgs.diffutils pkgs.findutils pkgs.jq syncHerdrUi];
       text = ''
         home=$1
         app=$home/.config/herdr-app
@@ -323,6 +325,30 @@
           echo "herdr: $home is not there, so Herdr on Windows was left as it is" >&2
           exit 1
         fi
+        merge_json() {
+          local file=$1 defaults=$2 mode=''${3:-merge} tmp
+          mkdir -p "$(dirname "$file")"
+          tmp=$(mktemp "$file.XXXXXX")
+          if [ "$mode" = replace ]; then
+            cp "$defaults" "$tmp"
+          elif [ -f "$file" ]; then
+            jq -e 'type == "object"' "$file" >/dev/null
+            if [ "$mode" = defaults ]; then
+              jq --slurpfile defaults "$defaults" '$defaults[0] * .' "$file" >"$tmp"
+            else
+              jq --slurpfile defaults "$defaults" '. * $defaults[0]' "$file" >"$tmp"
+            fi
+          else
+            cp "$defaults" "$tmp"
+          fi
+          # Herdr reloads what is written, so a file that is the same stays untouched.
+          if cmp -s "$tmp" "$file"; then
+            rm -f "$tmp"
+            return 0
+          fi
+          chmod 600 "$tmp"
+          mv "$tmp" "$file"
+        }
         while IFS= read -r -d "" file; do
           if cmp -s "${windowsFiles}/$file" "$home/$file"; then continue; fi
           mkdir -p "$(dirname "$home/$file")"
@@ -330,13 +356,13 @@
           cat "${windowsFiles}/$file" > "$tmp"
           mv "$tmp" "$home/$file"
         done < <(find -L "${windowsFiles}" -type f -printf '%P\0')
-        AGENTS_UI_DIR=$app agents deploy-ui herdr-ui
+        sync-herdr-ui "$app" "$home/.local/state/herdr-ui-files"
         if ! jq -e 'has("layout")' "$app/shared.json" >/dev/null 2>&1; then
-          herdr-merge-config "$app/shared.json" ${uiDefaults} --defaults
+          merge_json "$app/shared.json" ${uiDefaults} defaults
         fi
-        herdr-merge-config "$app/settings.json" ${settings}
-        herdr-merge-config "$app/keys.json" ${keys} --replace
-        herdr-merge-config "$app/programs.json" ${programs}
+        merge_json "$app/settings.json" ${settings} merge
+        merge_json "$app/keys.json" ${keys} replace
+        merge_json "$app/programs.json" ${programs} merge
       '';
     };
   in {
@@ -354,7 +380,6 @@
       })
       (lib.mkIf config.fireproof.desktop.enable {
         home.packages = [pkgs.unstable.herdr-desktop];
-        fireproof.agents.updates.ui.herdr-ui = uiSource;
         xdg.configFile."agents/herdr-ui.json".source = uiMachine hereMachines;
 
         # Link the whole mod so removed upstream files disappear on upgrades too.
@@ -362,8 +387,7 @@
         xdg.configFile."herdr-app/mods/walkthrough".source = "${walkthrough}/mods/walkthrough";
 
         # Herdr's own AGENTS.md sends every agent working in this folder here.
-        # Without it they edit the deployed copies, which the next switch or
-        # `agents update` replaces.
+        # Without it they edit the deployed copies, which the next switch replaces.
         xdg.configFile."herdr-app/AGENTS.local.md".text = ''
           # This machine's Herdr setup
 
@@ -371,12 +395,10 @@
           Make it at the source:
 
           - **The `nested` layout and the mods it uses** come from
-            `apps/herdr-ui` in the `agents` checkout at
-            `${config.fireproof.agents.devCheckout}`: the files under its
-            `src/layouts` and `src/mods`. Read its README, change them there,
-            and publish with `agents update herdr-ui`. `agents reset herdr-ui`
-            goes back to the pinned version, and `agents status` says which is
-            live. Herdr's own shipped layouts and mods are left as they are.
+            `apps/herdr-ui` in `nickolaj-jepsen/agents` (`~/dev/agents`): the
+            files under its `src/layouts` and `src/mods`. Read its README,
+            change them there, bump the flake input, and run `just switch`.
+            Herdr's own shipped layouts and mods are left as they are.
           - **`keys.json`** is the whole key map, written from
             `modules/programs/herdr.nix` in `~/nixos` and replaced on every
             switch. The `fireproof` theme and the values that file sets in
@@ -393,12 +415,10 @@
 
         xdg.configFile."herdr-app/themes/fireproof.json".source = theme;
 
-        # Share ownership and version selection with `agents update herdr-ui`: a
-        # switch must not silently replace a published override with the baseline.
-        # Herdr watches these writable files and reloads changes itself. Persistent
-        # edits belong in agents/apps/herdr-ui, not in the deployed copies.
+        # Deploy the pinned herdr-ui artifact as writable files (Herdr watches
+        # and reloads them; only changed files are rewritten).
         home.activation.herdrUi = lib.hm.dag.entryAfter ["linkGeneration"] ''
-          run ${lib.getExe updates.cli} deploy-ui herdr-ui
+          run ${lib.getExe syncHerdrUi}
         '';
 
         # Herdr writes these files from its UI, so keep them writable via
@@ -436,13 +456,9 @@
         assertions = [
           {
             assertion = !config.fireproof.desktop.enable;
-            message = "fireproof.herdr-core.windowsHome is for a WSL host without a desktop: `agents` deploys herdr-ui to one folder.";
+            message = "fireproof.herdr-core.windowsHome is for a WSL host without a desktop.";
           }
         ];
-        fireproof.agents.updates = {
-          ui.herdr-ui = uiSource;
-          uiDir = "${windowsHome}/.config/herdr-app";
-        };
         # Windows may hold a file open or be away, which must not stop a switch.
         home.activation.herdrWindows = lib.hm.dag.entryAfter ["linkGeneration"] ''
           run ${lib.getExe windowsSync} ${lib.escapeShellArg windowsHome} || warnEcho "Herdr on Windows was not fully updated"

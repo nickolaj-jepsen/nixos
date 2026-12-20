@@ -8,7 +8,7 @@
     names = list: "^(${lib.concatMapStringsSep "|" lib.escapeRegex list})$";
     # The victim is a build or test worker, never the session or an agent itself.
     workers = ["cc1" "cc1plus" "rustc" "clang" "ld" "ld.lld" "mold" "tsc" "tsgo" "MainThread"];
-    agents = ["claude" ".claude-wrapped" "claude.exe" "pi" "codex" "agy"];
+    agents = ["claude" ".claude-wrapped" "claude.exe" "pi" "agy"];
   in {
     config = lib.mkMerge [
       # Kill the worst cgroup under system.slice on sustained pressure. zram otherwise keeps the

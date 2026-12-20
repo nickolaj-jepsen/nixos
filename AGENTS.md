@@ -27,8 +27,7 @@ Every `.nix` file under `modules/` is a dendritic flake-parts leaf
 **every** host — so each leaf must gate its `config` with `lib.mkIf
 config.fireproof.<feature>.enable` (both halves; `options`/`imports` stay
 outside the mkIf). Shared `fireproof.*` options are declared in `modules/base/fireproof.nix`, nest,
-and cascade (child enables default to their parent). Harness-specific options,
-such as `fireproof.agents.updates`, also live in their integration leaf. A host is a `hosts/<name>/` dir of cards setting toggles via
+and cascade (child enables default to their parent). A host is a `hosts/<name>/` dir of cards setting toggles via
 `shared.fireproof.<feature>.enable = true`; discovery is automatic. New files
 must be `git add`ed or flake eval ignores them.
 
@@ -39,8 +38,7 @@ fleet. Each declaration needs a `description`.
 
 ## Other entry points
 
-- `nickolaj-jepsen/agents` (checked out at `fireproof.agents.devCheckout`) has
-  the skills, plugins and UI kits, with its own AGENTS.md and README.md.
+- `nickolaj-jepsen/agents` has the skills, plugins and UI kits, with its own AGENTS.md and README.md.
 
 ## Comments
 

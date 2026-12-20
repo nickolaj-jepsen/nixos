@@ -65,15 +65,12 @@ in {
     packagePath = name: "${piPackages}/node_modules/${name}";
     extensions = mkExtensions pkgs pi;
     # What this generation pins, from the flake input (agent-skills.nix builds every half).
-    updates = config.fireproof.agents.updates;
-    baselinePlugins = updates.baseline.plugins;
+    baselinePlugins = config.fireproof.agents.plugins;
     # Every plugin loads in the main session. Durable agents get only the
     # headless-safe tool packages explicitly shared with their tool twin.
     piPlugins = lib.filterAttrs (_: plugin: plugin.pi != null) baselinePlugins;
     pluginNames = lib.attrNames piPlugins;
     pluginPath = name: piPlugins.${name}.pi;
-    # A published snapshot replaces a pinned path at launch and on reload (agents-refresh);
-    # nothing links the checkout, and no build runs at startup.
     # Validate against the pinned plugin's actual parser: unknown legacy keys
     # silently drop profiles at runtime, which could cause expensive inheritance.
     agentRoles = pkgs.runCommand "pi-agent-profiles" {nativeBuildInputs = [pkgs.nodejs];} ''
@@ -142,17 +139,7 @@ in {
       }
       // lib.optionalAttrs config.fireproof.dev.ai-usage.enable {
         PI_AI_USAGE_COMMAND = lib.getExe pkgs.ai-usage;
-      }
-      # fireproof.agents.updates: the upstream bridge runs AGENTS_REFRESH
-      # before it reloads, so a published path becomes what this session loads. AGENTS_PROFILE
-      # (the profile dir) is exported below, once the wrapper knows it.
-      // lib.optionalAttrs updates.enable ({
-          AGENTS_UPDATES_ENABLED = "1";
-          AGENTS_HARNESS = "pi";
-          AGENTS_REFRESH = lib.getExe updates.helper;
-          AGENTS_SKILL_EXTRAS = "${updates.extraSkillsFile}";
-        }
-        // updates.env);
+      };
     settings = {
       defaultProvider = "google-ai-ultra";
       defaultModel = "gemini-4-neon";
@@ -215,8 +202,7 @@ in {
       packages =
         map packagePath thirdPartyPackages
         ++ map pluginPath pluginNames
-        ++ ["${extensions}/core"]
-        ++ lib.optional updates.enable "${updates.package}/share/agents-updates/pi";
+        ++ ["${extensions}/core"];
       # Empty on purpose: arrays replace wholesale, reverting `pi config` toggles.
       extensions = [];
     };
@@ -244,15 +230,6 @@ in {
         export PI_CODING_AGENT_DIR="$dir"
         mkdir -p "$dir"
         ${launch}
-        ${lib.optionalString updates.enable ''
-          # The managed entries of $dir/settings.json (skill resources, packages, twin tools)
-          # become what `agents update` published, so this start — and a later reload, which
-          # re-reads the file — loads the published store paths. Nothing is built or linked
-          # from a checkout, and the skill paths are canonical, not a shared directory.
-          export AGENTS_PROFILE="$dir"
-          ${lib.getExe updates.helper} || echo "agents updates: could not apply the published paths" >&2
-          ${lib.getExe updates.cli} check >&2 || true
-        ''}
         ${agentScope name}
         exec ${lib.getExe pi} "$@"
       '';
@@ -539,14 +516,8 @@ in {
         "app.session.fork" = "alt+shift+f";
       };
 
-      fireproof.agents.updates.extraSkills = lib.mkIf browser {
-        agent-browser = agentBrowserSkill;
-      };
-
       # The pinned registry, read-only, so `npx skills add` fails instead of slipping skills
-      # into the prompt. fireproof.agents.updates then lists the effective skill store paths
-      # in settings.json and excludes this directory's copies by name, so a publication reaches
-      # the next launch or reload without a directory anything has to rewrite.
+      # into the prompt.
       home.file.".agents/skills".source = pkgs.linkFarm "agent-skills" (config.fireproof.agents.skills // lib.optionalAttrs browser {agent-browser = agentBrowserSkill;});
 
       home.file.".pi/agent/agents" = {

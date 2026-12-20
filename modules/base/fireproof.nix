@@ -85,7 +85,7 @@ let
         description = ''
           MCP servers only the work profile loads, claude-work.
           Work-owned services stay out of programs.mcp.servers, which every
-          agent (pi, copilot, vscode and the personal claude) reads.
+          agent (pi, vscode and the personal claude) reads.
         '';
       };
 
@@ -127,8 +127,6 @@ let
           enable = cascade (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
           agent-browser.enable = cascade config.fireproof.dev.pi.enable "Give pi agent-browser, browser automation through nixpkgs' Chromium";
         };
-        copilot.enable = cascade config.fireproof.dev.enable "Enable the GitHub Copilot CLI";
-        codex.enable = cascade config.fireproof.dev.enable "Enable the Codex CLI";
         antigravity.enable = cascade config.fireproof.dev.enable "Enable Google Antigravity: the agy CLI, and the app on a desktop";
         rust = {
           enable = cascade config.fireproof.dev.enable "Rust tooling: rust-analyzer for the agents, and cargo behind wt's build-directory cleanup (rustc and LLVM come with it)";

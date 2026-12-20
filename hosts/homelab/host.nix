@@ -4,9 +4,8 @@
     fireproof.trusted = true;
 
     fireproof.dev.enable = true;
-    # headless: skip the heavy editor layer and the second agent
+    # headless: skip the heavy editor layer
     fireproof.neovim.full.enable = false;
-    fireproof.dev.copilot.enable = false;
     fireproof.herdr-core.enable = true; # reachable from Herdr as a machine
     fireproof.homelab.enable = true;
     fireproof.homelab.phoenix.enable = true;

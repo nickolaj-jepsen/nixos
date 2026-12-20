@@ -14,7 +14,6 @@
     fireproof.username = "nij";
 
     fireproof.dev.enable = true;
-    fireproof.dev.copilot.enable = false;
     fireproof.dev.antigravity.enable = false; # a personal Google plan, and this box is work only
     fireproof.dev.ai-usage.enable = false;
     fireproof.neovim.full.enable = false;
