@@ -58,10 +58,7 @@
       warn-dirty = false;
     };
 in {
-  flake.modules.nixos.nix = {
-    config,
-    ...
-  }: let
+  flake.modules.nixos.nix = {config, ...}: let
     report = config.hardware.facter.report;
     threads = lib.foldl' (n: cpu: n + cpu.siblings) 0 (report.hardware.cpu or []);
     ramBytes = lib.pipe (report.hardware.memory or []) [

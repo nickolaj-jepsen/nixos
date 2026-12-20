@@ -82,10 +82,12 @@
     };
 
     config = lib.mkIf (cfg != {}) {
-      assertions = lib.mapAttrsToList (name: c: {
-        assertion = c.file != null || (c.path != null && c.source != null);
-        message = "fireproof.writableConfigs.${name}: set either `file` or both `path` and `source`.";
-      }) cfg;
+      assertions =
+        lib.mapAttrsToList (name: c: {
+          assertion = c.file != null || (c.path != null && c.source != null);
+          message = "fireproof.writableConfigs.${name}: set either `file` or both `path` and `source`.";
+        })
+        cfg;
       home.file = lib.mapAttrs' (_: c: lib.nameValuePair c.file {enable = lib.mkForce false;}) (lib.filterAttrs (_: c: c.file != null) cfg);
       home.packages = [config-reset];
       # After linkGeneration, which removes the store symlink a previous generation left there.

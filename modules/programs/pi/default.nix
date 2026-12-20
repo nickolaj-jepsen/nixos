@@ -1,7 +1,4 @@
-{
-  fpLib,
-  ...
-}: let
+{fpLib, ...}: let
   mkExtensions = pkgs: pi:
     pkgs.buildNpmPackage {
       pname = "pi-extensions";
