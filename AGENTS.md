@@ -24,7 +24,7 @@ just secret rekey        # Needs the user's YubiKey, like `secret edit` and `sec
 A NixOS flake managing NixOS, standalone home-manager and nix-darwin hosts.
 Every `.nix` file under `modules/` is a dendritic flake-parts leaf
 (`flake.modules.{nixos,homeManager,darwin}.<name>`), auto-imported into
-**every** host — so each leaf must gate its `config` with `lib.mkIf
+**every** host; `_`-prefixed files are skipped and imported by hand — so each leaf must gate its `config` with `lib.mkIf
 config.fireproof.<feature>.enable` (both halves; `options`/`imports` stay
 outside the mkIf). Shared `fireproof.*` options are declared in `modules/base/fireproof.nix`, nest,
 and cascade (child enables default to their parent). A host is a `hosts/<name>/` dir of cards setting toggles via

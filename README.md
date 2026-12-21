@@ -9,7 +9,6 @@ age secrets that each host decrypts with a key of its own.
 
 ```bash
 just switch                  # Rebuild and switch this machine (any host class)
-just switch desktop          # ...or a specific host
 just switch host user@remote # ...or push a nixos host to a remote
 just test                    # Apply until reboot
 just build                   # Build without switching
@@ -26,6 +25,9 @@ just gc                      # Collect garbage and delete old generations
 just new-host <hostname> <username>       # the host card
 just deploy-remote <hostname> root@<ip>   # nixos-anywhere: makes its keys, rekeys (YubiKey), wipes the target's disks
 ```
+
+The homelab holds state that has to come back from its backups:
+[docs/homelab-rebuild.md](docs/homelab-rebuild.md).
 
 ## Secrets
 

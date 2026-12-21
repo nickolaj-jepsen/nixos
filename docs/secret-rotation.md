@@ -479,8 +479,21 @@ Deploy, `sudo restic-homelab snapshots`, then `b2 key delete <old keyID>`. Both 
 **`ghcr-pull-token.age`**: GitHub, Settings, Developer settings, personal access
 tokens: a token with only `read:packages`. Write, deploy,
 `sudo systemctl restart docker-bm-cms docker-bm-preview` (login happens at unit
-start), delete the old token. Running containers are unaffected in between.
-GitHub has no API for minting these.
+start). A failed login does not stop them: they start from the cached images. So
+before deleting the old token, check that the new one reads both images:
+
+```bash
+ssh homelab 'bash -s' <<'EOF'
+export DOCKER_CONFIG=$(mktemp -d)
+sudo cat /run/secrets/ghcr-pull-token | docker login ghcr.io -u nickolaj-jepsen --password-stdin
+for c in bm-cms bm-preview; do
+  docker manifest inspect "$(sudo docker inspect -f '{{.Config.Image}}' $c)" >/dev/null && echo "$c ok"
+done
+rm -r "$DOCKER_CONFIG"
+EOF
+```
+
+Running containers are unaffected in between. GitHub has no API for minting these.
 
 **`glance-env.age`**: `just secret edit`. `GITHUB_TOKEN` (**Confirm** its scopes;
 the widgets only read pull requests) and `LINEAR_API_KEY` (Linear, Settings,
