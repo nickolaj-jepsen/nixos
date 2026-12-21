@@ -135,11 +135,13 @@ test hostname='' *ARGS="":
 [doc("Run one program with this host's home-manager config applied, sandboxed in a throwaway $HOME (no switch)")]
 [group('host')]
 [no-cd]
+[positional-arguments]
 [script]
-try app *ARGS="":
+try app *ARGS:
     drv=$(just --justfile '{{ justfile() }}' eval 'hm.home.activationPackage.drvPath' | tr -d '"')
     gen=$(nix-build --no-out-link "$drv")
-    exec '{{ justfile_directory() }}/scripts/try.sh' "$gen" "{{ app }}" {{ ARGS }}
+    # "$@" rather than ARGS, which would split a quoted prompt into words.
+    exec '{{ justfile_directory() }}/scripts/try.sh' "$gen" "$@"
 
 # Activation can succeed while units fail; surface them instead of leaving them to be found later.
 [private]
