@@ -14,6 +14,10 @@ in {
     ...
   }: let
     mcpServers = lib.mapAttrs (_: lib.filterAttrs (_: v: v != null && v != {} && v != [])) config.programs.mcp.servers;
+    # The CLI's providers that carry a key; the others sign in on Roam's page. Not
+    # command-code: its models come from a CLI extension, and Roam refuses an entry with none.
+    cliProviders = (builtins.fromJSON config.home.file.".pi/agent/models.json".text).providers;
+    providers = lib.filterAttrs (name: provider: lib.hasPrefix "!" (provider.apiKey or "") && name != "command-code") cliProviders;
   in {
     config = lib.mkIf config.fireproof.dev.pi.roam.enable {
       home.packages = [pkgs.pi-roam];
@@ -37,6 +41,11 @@ in {
       xdg.configFile."pi/skills".source = pkgs.linkFarm "agent-skills" config.fireproof.agents.skills;
       xdg.configFile."pi/mcp.json" = lib.mkIf (mcpServers != {}) {
         text = builtins.toJSON {inherit mcpServers;};
+      };
+
+      # The server's own file, read live. A key is a command, run for each request.
+      xdg.configFile."pi/server/default/models.json" = lib.mkIf config.fireproof.dev.pi.enable {
+        text = builtins.toJSON {inherit providers;};
       };
     };
   };
