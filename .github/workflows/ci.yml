@@ -33,8 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      linux: ${{ steps.plan.outputs.linux }}
-      darwin: ${{ steps.plan.outputs.darwin }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: ./.github/actions/setup-nix
@@ -59,7 +58,14 @@ jobs:
         name: Plan the build matrix
         env:
           ATTIC: https://attic.${{ secrets.HOMELAB_DOMAIN }}/nixos
-        run: .github/scripts/ci-plan.sh
+        run: .github/scripts/ci-plan.sh nixos
+      # Last, and allowed to fail: it only helps later runs.
+      - name: Cache the inputs from plain git hosts
+        continue-on-error: true
+        env:
+          ATTIC: https://attic.${{ secrets.HOMELAB_DOMAIN }}/nixos
+          ATTIC_CACHE: nixos
+        run: .github/scripts/push-inputs.sh
 
   # `if` on the outputs, not on `needs.plan.result`: a plan that fails leaves the
   # outputs empty, and an empty matrix errors instead of skipping.
@@ -67,13 +73,13 @@ jobs:
   build:
     name: build (${{ matrix.host }})
     needs: [plan]
-    if: needs.plan.outputs.linux != '' && needs.plan.outputs.linux != '[]'
+    if: needs.plan.outputs.matrix != '' && needs.plan.outputs.matrix != '[]'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJson(needs.plan.outputs.linux) }}
+        include: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: ./.github/actions/setup-nix
@@ -84,33 +90,13 @@ jobs:
       - name: Build ${{ matrix.host }}
         run: .github/scripts/ci-build.sh --single ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel"
 
-  # Darwin hosts can't build on Linux (aarch64-darwin), so each gets a macOS runner.
-  darwin:
-    name: darwin (${{ matrix.host }})
-    needs: [plan]
-    if: needs.plan.outputs.darwin != '' && needs.plan.outputs.darwin != '[]'
-    runs-on: macos-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        host: ${{ fromJson(needs.plan.outputs.darwin) }}
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: ./.github/actions/setup-nix
-        with:
-          attic-endpoint: https://attic.${{ secrets.HOMELAB_DOMAIN }}/
-          attic-cache: nixos
-          attic-token: ${{ secrets.ATTIC_TOKEN }}
-      - name: Build ${{ matrix.host }}
-        run: .github/scripts/ci-build.sh --single ".#darwinConfigurations.${{ matrix.host }}.system"
-
   # The required check on `main`: a stable name, unlike the matrix jobs. A job the
   # plan skipped is fine; a job that failed, was cancelled, or never ran is not.
+  # The macOS hosts are left out, see darwin.yml.
   gate:
     name: CI gate
     if: always()
-    needs: [fmt, plan, build, darwin]
+    needs: [fmt, plan, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -119,9 +105,8 @@ jobs:
           FMT: ${{ needs.fmt.result }}
           PLAN: ${{ needs.plan.result }}
           BUILD: ${{ needs.build.result }}
-          DARWIN: ${{ needs.darwin.result }}
         run: |
-          echo "fmt=$FMT plan=$PLAN build=$BUILD darwin=$DARWIN"
+          echo "fmt=$FMT plan=$PLAN build=$BUILD"
           failed=0
           require() {
             [ "$2" = success ] && return
@@ -135,7 +120,6 @@ jobs:
           }
           require fmt "$FMT"
           require plan "$PLAN"
-          # The plan only carries hosts it can prove changed, so both may be skipped.
+          # The plan only carries hosts it can prove changed, so it may be skipped.
           skipped_ok build "$BUILD"
-          skipped_ok darwin "$DARWIN"
           exit "$failed"

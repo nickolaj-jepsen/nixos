@@ -1,0 +1,57 @@
+# The macOS hosts, apart from ci.yml so they can't hold up `CI gate`: GitHub regularly has no
+# macOS runner to give and cancels the job after 15 minutes. A build missed that way is not
+# lost: the host stays out of the cache, so the next push plans it again.
+name: macOS
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: darwin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-nix
+        with:
+          attic-endpoint: https://attic.${{ secrets.HOMELAB_DOMAIN }}/
+          attic-cache: nixos
+          attic-token: ${{ secrets.ATTIC_TOKEN }}
+      - id: plan
+        name: Plan the build matrix
+        env:
+          ATTIC: https://attic.${{ secrets.HOMELAB_DOMAIN }}/nixos
+        run: .github/scripts/ci-plan.sh darwin
+
+  # Darwin hosts can't build on Linux (aarch64-darwin), so each gets a macOS runner.
+  build:
+    name: build (${{ matrix.host }})
+    needs: [plan]
+    if: needs.plan.outputs.matrix != '' && needs.plan.outputs.matrix != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-nix
+        with:
+          attic-endpoint: https://attic.${{ secrets.HOMELAB_DOMAIN }}/
+          attic-cache: nixos
+          attic-token: ${{ secrets.ATTIC_TOKEN }}
+      - name: Build ${{ matrix.host }}
+        run: .github/scripts/ci-build.sh --single ".#darwinConfigurations.${{ matrix.host }}.system"
