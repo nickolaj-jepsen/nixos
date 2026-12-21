@@ -1,0 +1,80 @@
+# Pi Roam (https://pi.dev/roam): one Pi server per person, used from a browser. Its
+# agents are not sandboxed: a session runs commands as this user. The server listens
+# on loopback only, and refuses any Host but localhost until that name is added in
+# its Settings, under Public address. That list is in its store, not in a file, so
+# the first sign-in goes through an SSH forward of the port, with the owner link
+# `pi-roam` prints.
+{fpLib, ...}: let
+  port = 8799;
+in {
+  flake.modules.homeManager.pi-roam = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: let
+    mcpServers = lib.mapAttrs (_: lib.filterAttrs (_: v: v != null && v != {} && v != [])) config.programs.mcp.servers;
+  in {
+    config = lib.mkIf config.fireproof.dev.pi.roam.enable {
+      home.packages = [pkgs.pi-roam];
+
+      systemd.user.services.pi-roam = {
+        Unit.Description = "Pi Roam server";
+        Service = {
+          # Through a login shell: the agents' commands inherit the server's environment,
+          # and a user unit's own has no profile on its PATH.
+          ExecStart = "${lib.getExe pkgs.bash} -lc 'exec ${lib.getExe pkgs.pi-roam} server --port ${toString port}'";
+          # 75 is Restart on its Plugins page. `pi-roam stop` exits 0 and stays down.
+          Restart = "on-failure";
+          RestartForceExitStatus = 75;
+          RestartSec = 5;
+        };
+        Install.WantedBy = ["default.target"];
+      };
+
+      # Roam's agents read these, not ~/.pi/agent, on the machine a session works on.
+      xdg.configFile."pi/AGENTS.md".text = builtins.readFile ../agent-context.md;
+      xdg.configFile."pi/skills".source = pkgs.linkFarm "agent-skills" config.fireproof.agents.skills;
+      xdg.configFile."pi/mcp.json" = lib.mkIf (mcpServers != {}) {
+        text = builtins.toJSON {inherit mcpServers;};
+      };
+    };
+  };
+
+  flake.modules.nixos.pi-roam = {
+    config,
+    lib,
+    ...
+  }: let
+    cfg = config.fireproof.homelab;
+    domain = "roam.${cfg.domain}";
+    user = config.users.users.${config.fireproof.username};
+  in {
+    config = lib.mkIf config.fireproof.dev.pi.roam.enable (lib.mkMerge [
+      {
+        # The server is a user unit, and has to run with nobody signed in.
+        users.users.${config.fireproof.username}.linger = true;
+      }
+      (lib.mkIf cfg.enable {
+        services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
+          inherit port;
+          websockets = true;
+        };
+        # The gate decides who reaches Roam at all. Roam then signs people in itself,
+        # with a token and no cookie, by the owner link or an invite.
+        services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
+
+        # Sessions, sign-ins and the key vault with its keys, which sit beside each Pi's folder.
+        services.restic.backups.homelab.paths = ["${user.home}/.local/share/pi/pis"];
+
+        fireproof.homelab.dashboard.monitors.pi-roam = {
+          title = "Pi Roam";
+          url = "https://${domain}";
+          checkUrl = "http://127.0.0.1:${toString port}";
+          icon = "mdi:pi";
+          group = "infra";
+        };
+      })
+    ]);
+  };
+}

@@ -127,6 +127,7 @@ let
           homelab.enable = c (config.fireproof.dev.mcp.enable && config.fireproof.trusted) "Enable the homelab Grafana MCP server and its token secret";
         };
         pi.enable = c (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
+        pi.roam.enable = lib.mkEnableOption "Pi Roam, a Pi server for this user that is reached from a browser. On a homelab host it gets a vhost behind the SSO gate";
         llm = {
           enable = lib.mkEnableOption ''
             local LLM serving (llama-swap + CUDA llama.cpp).
