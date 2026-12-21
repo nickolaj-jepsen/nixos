@@ -3,8 +3,12 @@
 # on loopback only, and refuses any Host but localhost until that name is added in
 # its Settings, under Public address. That list is in its store, not in a file, so
 # the first sign-in goes through an SSH forward of the port, with the owner link
-# `pi-roam` prints. After it, ./roam-sign-in signs the owner in with Kanidm.
-{fpLib, ...}: let
+# `pi-roam` prints. After it, the fireproof.oidc plugin signs the owner in with Kanidm.
+{
+  fpLib,
+  inputs,
+  ...
+}: let
   port = 8799;
 in {
   flake.modules.homeManager.pi-roam = {
@@ -62,17 +66,13 @@ in {
     user = config.users.users.${username};
     # The plugin's own route, after its provider's name.
     callback = "https://${domain}/_pi-roam/sign-in/kanidm/";
-    signInSettings = pkgs.writeText "settings.json" (builtins.toJSON {
-      issuer = (fpLib.kanidm cfg.domain).issuer "roam";
-      clientId = "roam";
-      redirectUri = callback;
-      inherit username;
-    });
-    signInPlugin = pkgs.runCommand "pi-roam-sign-in" {} ''
-      cp -r ${./roam-sign-in} $out
-      chmod u+w $out
-      cp ${signInSettings} $out/settings.json
-    '';
+    # Its build runs the plugin's tests in this very Roam, so an update that breaks sign-in
+    # fails here and not on the server.
+    plugins = inputs.agents.lib.roamFor {
+      inherit pkgs;
+      inherit (pkgs) pi-roam;
+      plugins = ["oidc"];
+    };
   in {
     config = lib.mkIf config.fireproof.dev.pi.roam.enable (lib.mkMerge [
       {
@@ -100,9 +100,23 @@ in {
           scopeMaps.homelab-admins = ["openid" "profile"];
         };
         home-manager.users.${username} = {
-          xdg.configFile."pi/server/default/plugins/fireproof-sign-in".source = signInPlugin;
+          xdg.configFile."pi/server/default/plugins/agents".source = plugins;
+          # Read live. `pi-roam config check` says whether the provider is offered.
+          xdg.configFile."pi/server/default/fireproof.oidc.json".text = builtins.toJSON {
+            providers.kanidm = {
+              title = "Fireproof Auth";
+              issuer = (fpLib.kanidm cfg.domain).issuer "roam";
+              clientId = "roam";
+              redirectUri = callback;
+              owner = {
+                claim = "preferred_username";
+                value = username;
+              };
+              autoRedirect = true;
+            };
+          };
           # Plugins are read at the start only.
-          systemd.user.services.pi-roam.Unit.X-Restart-Triggers = ["${signInPlugin}"];
+          systemd.user.services.pi-roam.Unit.X-Restart-Triggers = ["${plugins}"];
         };
 
         # Sessions, sign-ins and the key vault with its keys, which sit beside each Pi's folder.

@@ -1,7 +1,0 @@
-{
-  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "fireproof.sign-in",
-  "version": "1.0.0",
-  "title": "Fireproof Auth",
-  "description": "Signs this Pi's owner in with Kanidm, over OpenID Connect."
-}
