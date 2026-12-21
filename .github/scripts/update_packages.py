@@ -159,6 +159,19 @@ def update_pi_coding_agent() -> tuple[str, str]:
     return old, new
 
 
+def update_pi_roam() -> tuple[str, str]:
+    path = PKGS / "pi-roam" / "manifest.json"
+    old = json.loads(path.read_text())["build"]
+    manifest = json.loads(fetch("https://dl.earendil.com/pi-roam/stable/manifest.json"))
+    # package.nix reads format 2's piece names.
+    if manifest.get("format") != 2:
+        raise RuntimeError(f"manifest format {manifest.get('format')}, package.nix reads 2")
+    new = manifest["build"]
+    if new != old:
+        path.write_text(json.dumps(manifest, indent=2) + "\n")
+    return old, new
+
+
 def update_claude_desktop() -> tuple[str, str]:
     path = PKGS / "claude-desktop" / "package.nix"
     text = path.read_text()
@@ -260,6 +273,7 @@ UPDATERS = {
     "pi-coding-agent": update_pi_coding_agent,
     "pele": lambda: update_npm_tarball("pele"),
     "pi-packages": lambda: update_npm_lock("pi-packages", legacy_peer_deps=True),
+    "pi-roam": update_pi_roam,
 }
 
 
