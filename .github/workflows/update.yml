@@ -33,8 +33,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - name: Update flake inputs
-        run: nix flake update
+      - id: inputs
+        name: Update flake inputs
+        run: .github/scripts/update-inputs.sh
         env:
           # Authenticated GitHub API calls: avoids the anonymous rate limit when fetching inputs.
           NIX_CONFIG: access-tokens = github.com=${{ github.token }}
@@ -49,6 +50,7 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          HELD: ${{ steps.inputs.outputs.held }}
         run: |
           set -euo pipefail
           branch=auto/update
@@ -73,6 +75,9 @@ jobs:
             git push --force origin "$branch"
 
           body="Nightly update for $date. Automerges once \`CI gate\` passes."
+          if [ -n "$HELD" ]; then
+            body+=" Held back, their host did not answer: $HELD."
+          fi
           if [ -n "$pr" ]; then
             gh pr edit "$pr" --body "$body"
           else
@@ -93,3 +98,44 @@ jobs:
             exit 1
           fi
           gh pr merge --auto --rebase "$pr"
+
+  # What nothing above may bump: these releases migrate databases, so they are only listed,
+  # in one issue that is edited in place and closed when everything is current.
+  homelab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          python: HEAD
+      - name: List newer homelab releases in an issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TITLE: Homelab updates to do by hand
+        run: |
+          set -euo pipefail
+          jellyfin=$(nix eval --raw --inputs-from . nixpkgs#jellyfin.version)
+          table=$(python3 .github/scripts/homelab_updates.py --jellyfin "$jellyfin")
+          echo "${table:-Everything is current.}" >>"$GITHUB_STEP_SUMMARY"
+
+          issue=$(gh issue list --state open --limit 200 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+          if [ -z "$table" ]; then
+            if [ -n "$issue" ]; then gh issue close "$issue" --comment "Everything is current."; fi
+            exit 0
+          fi
+          body=$(printf '%s\n\n%s\n' "$table" \
+            "Read the release notes, back up the service's database, then change the pin in \`modules/homelab\`. Written by \`.github/workflows/update.yml\`.")
+          if [ -z "$issue" ]; then
+            gh issue create --title "$TITLE" --body "$body" --label dependencies
+          elif [ "$(gh issue view "$issue" --json body --jq .body)" != "$body" ]; then
+            gh issue edit "$issue" --body "$body"
+            # An edit notifies nobody.
+            gh issue comment "$issue" --body "The list changed."
+          fi
