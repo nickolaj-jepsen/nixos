@@ -233,6 +233,19 @@ update input='':
 update-packages *names:
     python3 .github/scripts/update_packages.py {{ prepend("--only ", names) }}
 
+[arg('verb', pattern='diff|push')]
+[doc("Diff the homelab's alert rules against Grafana Cloud; `push` makes Grafana match, deleting rules only it has")]
+[group('maintenance')]
+[script]
+alerts verb='diff':
+    # Its URL and token are the Grafana MCP server's, a home-manager secret.
+    secret=$(just eval hm.age.secrets.grafana-homelab-env.path | tr -d '"')
+    set -a
+    # shellcheck source=/dev/null
+    . "$secret"
+    set +a
+    {{ nixcmd }} run .#grafana-alerts -- {{ verb }}
+
 [doc('Format all files using treefmt')]
 [group('maintenance')]
 fmt:

@@ -1,0 +1,375 @@
+# The homelab's Grafana Cloud alert rules. `just alerts` compares them with
+# what is live, `just alerts push` makes Grafana match. The uid ties a rule to its history: keep it.
+# A rule fires when `expr` is `above` (0 when neither is given) or `below` a value for as long as `for`.
+{thresholds}: let
+  inherit (thresholds) backupStaleHours diskWarnPercent diskFullPercent;
+  hour = 3600;
+  day = 24 * hour;
+in {
+  HostRaidFailure = {
+    uid = "aejsz37qycoaoc";
+    severity = "urgent";
+    expr = "max by (device, instance) ({__name__=~\"node_md_degraded|node_md_disks\", instance=\"homelab\", state=~\"failed|\"})";
+    for = "1m";
+    window = 3600;
+    summary = "Host software RAID degraded or disk failed (instance {{ $labels.instance }})";
+    description = ''
+      MD RAID array {{ $labels.device }} on {{ $labels.instance }} is degraded or has a failed member. After a reboot a dead member is simply missing (active=1, failed=0), so node_md_degraded is what catches it.
+        VALUE = {{ $value }}
+        LABELS = {{ $labels }}'';
+  };
+
+  HostDownHomelab = {
+    uid = "fejt006gn8ni8e";
+    severity = "urgent";
+    expr = "absent(up{instance=\"homelab\"}) or vector(0)";
+    for = "10m";
+    noData = "Alerting";
+    summary = "Homelab server is down";
+  };
+
+  HostFilesystemDeviceError = {
+    uid = "dejt0clz9up6of";
+    severity = "info";
+    expr = "node_filesystem_device_error{fstype!~\"^(fuse.*|tmpfs|cifs|nfs)\"}";
+    for = "1m";
+    summary = "Host filesystem device error (instance {{ $labels.instance }})";
+    description = ''
+      Error stat-ing the {{ $labels.mountpoint }} filesystem
+        VALUE = {{ $value }}
+        LABELS = {{ $labels }}'';
+  };
+
+  HostOomKillDetected = {
+    uid = "cejt0m7nhi3nkb";
+    severity = "info";
+    expr = "increase(node_vmstat_oom_kill[15m])";
+    for = "1m";
+    window = 900;
+    summary = "Host OOM kill detected (instance {{ $labels.instance }})";
+    description = ''
+      OOM kill detected
+        VALUE = {{ $value }}
+        LABELS = {{ $labels }}'';
+  };
+
+  HostOutOfDiskSpace = {
+    uid = "eejt26pi3cem8a";
+    severity = "urgent";
+    expr = "node_filesystem_avail_bytes{fstype!~\"^(fuse.*|tmpfs|cifs|nfs)\"} / node_filesystem_size_bytes < 1 and on (instance, device, mountpoint) node_filesystem_readonly == 0";
+    below = (100 - diskFullPercent) / 100.0;
+    for = "1m";
+    summary = "Host out of disk space (instance {{ $labels.instance }})";
+    description = ''
+      Disk is almost full (< ${toString (100 - diskFullPercent)}% left)
+        VALUE = {{ $value }}
+        LABELS = {{ $labels }}'';
+  };
+
+  HostBtrfsDeviceErrors = {
+    uid = "afppf4li0w9hcd";
+    severity = "urgent";
+    expr = "increase(node_btrfs_device_errors_total[1h])";
+    for = "5m";
+    window = 3600;
+    summary = "Btrfs device errors (instance {{ $labels.instance }})";
+    description = ''
+      btrfs device {{ $labels.device }} reported {{ $labels.type }} errors in the last hour
+        VALUE = {{ $value }}'';
+  };
+
+  HostDiskFilling = {
+    uid = "ffppf4yck3egwe";
+    severity = "info";
+    expr = "node_filesystem_avail_bytes{fstype!~\"^(fuse.*|tmpfs|cifs|nfs)\"} / node_filesystem_size_bytes < 1 and on (instance, device, mountpoint) node_filesystem_readonly == 0";
+    below = (100 - diskWarnPercent) / 100.0;
+    for = "15m";
+    summary = "Host disk filling (instance {{ $labels.instance }})";
+    description = ''
+      Disk usage above ${toString diskWarnPercent}% (< ${toString (100 - diskWarnPercent)}% free) on {{ $labels.mountpoint }}
+        VALUE = {{ $value }}
+        LABELS = {{ $labels }}'';
+  };
+
+  CertExpiringSoon = {
+    uid = "bfppf5axq68sgd";
+    severity = "info";
+    expr = "probe_ssl_earliest_cert_expiry - time()";
+    below = 14 * day;
+    for = "1h";
+    summary = "TLS cert expiring within 14d ({{ $labels.instance }})";
+    description = ''
+      Certificate for {{ $labels.instance }} (job {{ $labels.job }}) expires in less than 14 days
+        VALUE (seconds left) = {{ $value }}'';
+  };
+
+  DumpBackupFailed = {
+    uid = "bfppf5mlvlekge";
+    severity = "urgent";
+    expr = "node_systemd_unit_state{name=~\"postgresqlBackup.service|mysql-backup.service|backup-vaultwarden.service\",state=\"failed\"}";
+    for = "5m";
+    summary = "Pre-backup dump failed ({{ $labels.name }})";
+    description = ''
+      {{ $labels.name }} on {{ $labels.instance }} is in failed state. restic only Wants= the dumps, so the snapshot still ran with the previous dump.
+        VALUE = {{ $value }}'';
+  };
+
+  BtrfsScrubFailed = {
+    uid = "afppf5xk0kmpsf";
+    severity = "urgent";
+    expr = "node_systemd_unit_state{name=~\"btrfs-scrub.*\",state=\"failed\"}";
+    for = "5m";
+    summary = "Btrfs scrub failed ({{ $labels.name }})";
+    description = ''
+      {{ $labels.name }} on {{ $labels.instance }} is in failed state
+        VALUE = {{ $value }}'';
+  };
+
+  ServiceDown = {
+    uid = "cfppfcp0ct2wwd";
+    severity = "info";
+    expr = "node_systemd_unit_state{name=~\"postgresql.service|mysql.service|nginx.service|kanidm.service|oauth2-proxy.service|atticd.service|vaultwarden.service\",state=\"failed\"}";
+    for = "5m";
+    summary = "Service failed: {{ $labels.name }}";
+    description = ''
+      {{ $labels.name }} on {{ $labels.instance }} is in failed state
+        VALUE = {{ $value }}'';
+  };
+
+  SmartFailing = {
+    uid = "cfppfd12inqiod";
+    severity = "urgent";
+    expr = "smartctl_device_smart_status";
+    below = 1;
+    for = "5m";
+    summary = "SMART health failing on {{ $labels.device }}";
+    description = ''
+      smartctl reports FAILED overall-health for {{ $labels.device }} on {{ $labels.instance }}
+        VALUE = {{ $value }}'';
+  };
+
+  BackupStale = {
+    uid = "dfppfe5fvkx6of";
+    severity = "urgent";
+    expr = "time() - homelab_restic_last_success_timestamp_seconds";
+    above = backupStaleHours * hour;
+    for = "5m";
+    execErr = "OK";
+    summary = "Restic backup stale (>${toString backupStaleHours}h)";
+    description = ''
+      Last successful restic backup was more than ${toString backupStaleHours}h ago (or the freshness gauge stopped updating)
+        seconds since last success = {{ $value }}'';
+  };
+
+  FilesystemReadOnly = {
+    uid = "dfppfecchh43ka";
+    severity = "urgent";
+    source = "loki";
+    expr = "sum(count_over_time({host=\"homelab\"} |~ \"(?i)remounting filesystem read-only|BTRFS error|EXT4-fs error\" [5m]))";
+    execErr = "OK";
+    summary = "Filesystem read-only / corruption on homelab";
+    description = ''
+      Kernel logged a read-only remount or filesystem corruption (BTRFS/EXT4 error) in the last 5m
+        matching lines = {{ $value }}'';
+  };
+
+  ResticBackupFailed = {
+    uid = "afppfr8n31blsb";
+    severity = "urgent";
+    expr = "node_systemd_unit_state{name=\"restic-backups-homelab.service\",state=\"failed\"}";
+    for = "5m";
+    summary = "Restic backup run failed";
+    description = ''
+      restic-backups-homelab.service on {{ $labels.instance }} is in failed state — the backup run errored (complements BackupStale, which only catches a missing/stale gauge)
+        VALUE = {{ $value }}'';
+  };
+
+  DataPoolUnmounted = {
+    uid = "efz27ekmdl7uoc";
+    severity = "urgent";
+    expr = "systemd_unit_state{instance=\"homelab\",name=~\"mnt-data.*\\\\.mount\",state=\"active\"}";
+    below = 1;
+    for = "10m";
+    summary = "Data mount not active: {{ $labels.name }}";
+    description = ''
+      {{ $labels.name }} on {{ $labels.instance }} has not been active for 10m. Boot continues past a missing data disk (no emergency mode), so the arr/media services just sit inactive with a dependency result and nothing else alerts.
+        VALUE = {{ $value }}'';
+  };
+
+  SmartSectorsGrowing = {
+    uid = "bfz27ekuk98n4b";
+    severity = "info";
+    expr = "max by (serial_number, attribute_name) (delta((max by (serial_number, attribute_name) (smartctl_device_attribute{instance=\"homelab\",attribute_value_type=\"raw\",attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\"} + on (instance, device) group_left (serial_number) (0 * topk by (instance, device) (1, timestamp(smartctl_device{instance=\"homelab\"})))))[1d:5m]))";
+    window = 86400;
+    summary = "SMART {{ $labels.attribute_name }} grew on disk {{ $labels.serial_number }}";
+    description = ''
+      {{ $labels.attribute_name }} on disk serial {{ $labels.serial_number }} increased by {{ $value }} in the last 24h. Keyed by serial because sdX letters move between boots. SmartFailing only trips on the overall PASSED/FAILED verdict, which usually flips late.
+        VALUE = {{ $value }}'';
+  };
+
+  HomeAssistantBannedIP = {
+    uid = "ffz27f4agt0jkd";
+    severity = "info";
+    source = "loki";
+    expr = "sum(count_over_time({host=\"homelab\"} |= \"Banned IP\" [15m]))";
+    window = 900;
+    execErr = "OK";
+    summary = "Home Assistant banned an IP";
+    description = ''
+      HA's login-attempt ban fired. Once banned, requests from that IP get a silent 403 until the entry is removed from /var/lib/hass/ip_bans.yaml and HA restarts. The Claude MCP connector's expired-token 401s count as strikes.
+        matching lines = {{ $value }}'';
+  };
+
+  MediaDatabaseCorruption = {
+    uid = "ag79zhwjc2l8ga";
+    severity = "urgent";
+    source = "loki";
+    expr = "sum by (unit) (count_over_time({host=\"homelab\",unit=~\"(prowlarr|sonarr|radarr|lidarr|bazarr|sabnzbd|jellyfin|arr-db-dump)[.]service\"} |~ \"(?i)database disk image is malformed|SQLITE_CORRUPT|SQLite integrity check failed\" [5m]))";
+    summary = "SQLite corruption detected in {{ $labels.unit }}";
+    description = "Check the homelab journal and verify an offline database copy before restoring a backup.";
+  };
+
+  ArrImportBlocked = {
+    uid = "ag79zqyr0p4owd";
+    severity = "info";
+    expr = "homelab_arr_blocked_seconds{instance=\"homelab\"}";
+    above = 2 * hour;
+    for = "2m";
+    summary = "{{ $labels.app }} import blocked for over 2 hours";
+    description = "Review the queue before importing or discarding a download.";
+  };
+
+  ArrDownloadStalled = {
+    uid = "fg79zqz5slibka";
+    severity = "info";
+    expr = "homelab_arr_stalled_seconds{instance=\"homelab\"}";
+    above = 6 * hour;
+    for = "2m";
+    summary = "{{ $labels.app }} download stalled for over 6 hours";
+    description = "A downloading item has made no progress. Check the SABnzbd queue and servers.";
+  };
+
+  ArrIndexersUnavailable = {
+    uid = "ag79zqzelqm80c";
+    severity = "info";
+    expr = "homelab_arr_available_indexers{instance=\"homelab\"}";
+    below = 1;
+    for = "30m";
+    summary = "No available Prowlarr indexers for 30 minutes";
+    description = "Check enabled indexers and temporary failures in Prowlarr.";
+  };
+
+  ArrDatabaseBackupStale = {
+    uid = "cg79zqzmuwjcwb";
+    severity = "urgent";
+    expr = "time() - homelab_arr_dump_timestamp_seconds{instance=\"homelab\"}";
+    above = 26 * hour;
+    for = "2m";
+    summary = "{{ $labels.app }} SQL backup older than 26 hours";
+    description = "Check arr-db-dump on homelab. Restic can still run when one dump fails.";
+  };
+
+  RecyclarrSyncFailed = {
+    uid = "ag79zqzv42ghsf";
+    severity = "info";
+    expr = "(time() - homelab_arr_sync_timestamp_seconds{instance=\"homelab\"} > bool 93600) or node_systemd_unit_state{instance=\"homelab\",name=\"recyclarr.service\",state=\"failed\"}";
+    for = "2m";
+    summary = "Recyclarr failed or last sync older than 26 hours";
+    description = "Check the recyclarr.service journal and the daily timer.";
+  };
+
+  ArrHealthCollectionFailed = {
+    uid = "dg79zr053nu9sf";
+    severity = "info";
+    expr = "homelab_arr_scrape_failed{instance=\"homelab\"} or (node_systemd_unit_state{instance=\"homelab\",name=\"arr-health.timer\",state=\"active\"} unless on(instance) (time() - homelab_arr_collection_timestamp_seconds{instance=\"homelab\"} < 900))";
+    for = "10m";
+    summary = "Arr health collector error on homelab";
+    description = "Check arr-health.service and the configured API connections.";
+  };
+
+  ArrDatabaseDumpFailed = {
+    uid = "cg79zr0g27sw0e";
+    severity = "urgent";
+    expr = "node_systemd_unit_state{instance=\"homelab\",name=\"arr-db-dump.service\",state=\"failed\"}";
+    for = "2m";
+    summary = "Arr database dump failed";
+    description = "At least one database could not be verified and exported. Check arr-db-dump.service.";
+  };
+
+  JellyfinSnapshotStale = {
+    uid = "fg7a9n1ennmdcf";
+    severity = "info";
+    expr = "time() - homelab_jellyfin_dump_timestamp_seconds{instance=\"homelab\"}";
+    above = 26 * hour;
+    for = "10m";
+    summary = "{{ $labels.app }} database snapshot is missing or over 26 hours old";
+    description = "Check jellyfin-db-backup and the corresponding database. Restic can succeed on an older snapshot.";
+  };
+
+  ArrIndexerOffline = {
+    uid = "bg7a9n1rcn1moe";
+    severity = "info";
+    expr = "homelab_arr_unavailable_seconds{instance=\"homelab\"}";
+    above = 1 * day;
+    for = "5m";
+    summary = "A Prowlarr indexer has been unavailable for a day";
+    description = "Review indexer health in Prowlarr. This tracks the same enabled indexer across checks.";
+  };
+
+  MediaPoolFillingSoon = {
+    uid = "bg7a9n1z1ts00a";
+    severity = "info";
+    expr = "predict_linear(node_filesystem_avail_bytes{instance=\"homelab\",mountpoint=\"/mnt/data\"}[7d], 30 * 86400)";
+    below = 0;
+    for = "6h";
+    summary = "Media storage projected to fill in 30 days";
+    description = "The seven-day trend predicts the mergerfs pool will run out of space. Check recent imports and recycle bins before adding storage.";
+  };
+
+  JellyfinPreviewSpace = {
+    uid = "fg7a9n26c14aod";
+    severity = "info";
+    expr = "homelab_jellyfin_trickplay_bytes{instance=\"homelab\"}";
+    above = 40 * 1024 * 1024 * 1024;
+    for = "15m";
+    summary = "Jellyfin Trickplay previews exceed 40 GiB";
+    description = "Check SSD free space and Trickplay generation settings before expanding the backfill.";
+  };
+
+  MediaRestoreOverdue = {
+    uid = "eg7a9n2dh8nwge";
+    severity = "info";
+    expr = "time() - homelab_media_restore_last_success_timestamp_seconds{instance=\"homelab\"}";
+    above = 9 * day;
+    for = "15m";
+    summary = "No successful database restore drill for nine days";
+    description = "Inspect media-restore-verify.timer and the most recent isolated Restic verification.";
+  };
+
+  MediaRestoreFailed = {
+    uid = "bg7a9n2k2h0qof";
+    severity = "info";
+    expr = "node_systemd_unit_state{instance=\"homelab\",name=\"media-restore-verify.service\",state=\"failed\"}";
+    for = "3m";
+    summary = "Database restore test failed";
+    description = "Look at journalctl -u media-restore-verify; it names each database that failed. A failed verification does not modify live databases.";
+  };
+
+  MediaScanFailed = {
+    uid = "dg7aat34oi7swd";
+    severity = "info";
+    expr = "node_systemd_unit_state{instance=\"homelab\",name=~\"(media-integrity|subtitle-coverage|jellyfin-storage)[.]service\",state=\"failed\"}";
+    for = "5m";
+    summary = "{{ $labels.name }} failed";
+    description = "Check the unit journal on homelab. Last published data may be stale.";
+  };
+
+  MediaProbeFailure = {
+    uid = "cg7aat3kpcrnka";
+    severity = "info";
+    expr = "sum(homelab_media_integrity_issues{instance=\"homelab\",reason=~\"corrupt|no_audio|no_video\"})";
+    for = "15m";
+    summary = "Some videos failed media checks";
+    description = "Review the private report /var/lib/media-integrity/report.json. These are sample or stream checks; verify before replacing a file.";
+  };
+}

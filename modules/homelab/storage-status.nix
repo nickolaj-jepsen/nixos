@@ -7,6 +7,8 @@
     pkgs,
     ...
   }: let
+    # Shared with the Grafana alerts BackupStale, HostDiskFilling and HostOutOfDiskSpace.
+    thresholds = builtins.mapAttrs (_: toString) (import ./alerts/_thresholds.nix);
     # Dedup by device so the btrfs subvolumes sharing / are listed once ("/" sorts first).
     realFs = lib.filterAttrs (_: fs: lib.elem fs.fsType ["ext4" "btrfs" "vfat" "fuse.mergerfs"]) config.fileSystems;
     mountPerDevice = lib.listToAttrs (lib.mapAttrsToList (m: fs: lib.nameValuePair fs.device m) realFs);
@@ -48,8 +50,7 @@
                 row Backups Restic "running now, last success" ok "$last"
               else
                 age=$(( (now - last) / 3600 ))
-                # Same 40 h line as the Grafana BackupStale alert.
-                if [ "$age" -ge 40 ]; then s=bad; elif [ "$age" -ge 26 ]; then s=warn; else s=ok; fi
+                if [ "$age" -ge ${thresholds.backupStaleHours} ]; then s=bad; elif [ "$age" -ge 26 ]; then s=warn; else s=ok; fi
                 row Backups Restic "last success" "$s" "$last"
               fi
               resticTime=''${last:-}
@@ -123,8 +124,7 @@
                 fi
                 read -r avail pcent < <(df -B1 --output=avail,pcent "$m" | tail -n1)
                 pct=''${pcent%\%}
-                # Same lines as the HostDiskFilling (85%) and HostOutOfDiskSpace (95%) alerts.
-                if [ "$pct" -ge 95 ]; then s=bad; elif [ "$pct" -ge 85 ]; then s=warn; else s=ok; fi
+                if [ "$pct" -ge ${thresholds.diskFullPercent} ]; then s=bad; elif [ "$pct" -ge ${thresholds.diskWarnPercent} ]; then s=warn; else s=ok; fi
                 if [ "$pct" -gt "$fullestPct" ]; then fullest=$m fullestPct=$pct; fi
                 row Filesystems "$m" "$pct% used · $(numfmt --to=iec --suffix=B "$avail") free" "$s"
               done

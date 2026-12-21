@@ -51,7 +51,7 @@
 
       # "Last successful backup" gauge for node_exporter's textfile collector.
       # ExecStartPost runs only on success, so a stale gauge means a backup that
-      # silently didn't run — that's what the Grafana freshness alert watches.
+      # silently didn't run — that's what the BackupStale alert (../alerts) watches.
       systemd.services.restic-backups-homelab.serviceConfig.ExecStartPost = lib.getExe (pkgs.writeShellApplication {
         name = "restic-freshness-gauge";
         runtimeInputs = [pkgs.coreutils];
