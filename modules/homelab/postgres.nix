@@ -14,7 +14,7 @@
           # on that DB and no database backups are produced.
           extensions = ps: [ps.postgis];
           settings = {
-            # Data lives on the SSD mirror and totals ~2.5 GB, so 1 GB of buffers holds the hot set.
+            # Data lives on the SSD mirror; most of it is Phoenix traces, so 1 GB of buffers holds the hot set.
             shared_buffers = "1GB";
             effective_cache_size = "8GB";
             maintenance_work_mem = "256MB";

@@ -16,7 +16,8 @@ cfg=/etc/kanidm/server.toml
 ## What is backed up
 
 - Kanidm writes a backup to `/var/lib/kanidm/backups` at 22:00 and keeps
-  seven. restic copies that directory to B2 at midnight.
+  seven. restic copies that directory to B2 at midnight, and
+  `media-restore-verify` restores the newest into a scratch database every week.
 - A backup restores only into the Kanidm version that wrote it. After a
   version bump, the older backups need the older package.
 - The files are gzip, whatever they are called. `kanidmd database restore`
