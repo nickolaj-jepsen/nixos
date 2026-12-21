@@ -8,7 +8,7 @@
   inputs,
   ...
 }: {
-  flake.modules.nixos.pds = {
+  flake.homelabModules.pds = {
     config,
     lib,
     pkgs,

@@ -6,7 +6,7 @@
   inputs,
   ...
 }: {
-  flake.modules.nixos.tangled = {
+  flake.homelabModules.tangled = {
     config,
     lib,
     pkgs,

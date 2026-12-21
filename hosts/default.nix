@@ -122,12 +122,29 @@
         ++ modules;
     };
 
+  # Read from the raw cards, so another host never evaluates flake.homelabModules or fetches their inputs.
+  isHomelab = c: lib.any (card: card.fireproof.homelab.enable or false) c.nixos;
+
   buildHost = dir: c:
     assert lib.assertMsg (c.darwin == []) "${toString dir}: a nixos-class host has no darwin eval — move `darwin` config to `nixos`/`homeManager`/`shared`";
       mkNixos {
         shared = [{fireproof.hostname = lib.mkDefault (baseNameOf dir);}] ++ c.shared;
         nixosModules =
           c.nixos
+          ++ (
+            if isHomelab c
+            then lib.attrValues config.flake.homelabModules
+            else [
+              ({config, ...}: {
+                assertions = [
+                  {
+                    assertion = !config.fireproof.homelab.enable;
+                    message = "Set fireproof.homelab.enable in a plain attrset `nixos` card: hosts/default.nix reads it there to add flake.homelabModules.";
+                  }
+                ];
+              })
+            ]
+          )
           ++ lib.optional (builtins.pathExists (dir + "/facter.json")) {
             hardware.facter.reportPath = dir + "/facter.json";
           };
@@ -219,6 +236,13 @@
   in
     assert lib.assertMsg (actual == expected) "${toString dir}: fireproof.hostname is \"${actual}\", expected \"${expected}\""; configuration;
 in {
+  # NixOS leaves that import a module from a flake input only the homelab uses. `imports` can't
+  # depend on config, so as flake.modules.nixos leaves they would make every host fetch that input.
+  options.flake.homelabModules = lib.mkOption {
+    type = lib.types.lazyAttrsOf lib.types.deferredModule;
+    default = {};
+  };
+
   config.flake.hostMeta = lib.genAttrs discovered hostMeta;
   config.flake.hostAliases = hostAliases;
   # Both for `just`, so a recipe resolves this machine's host and its facts in one `nix eval`.
