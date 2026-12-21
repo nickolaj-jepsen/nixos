@@ -3,7 +3,7 @@
 # on loopback only, and refuses any Host but localhost until that name is added in
 # its Settings, under Public address. That list is in its store, not in a file, so
 # the first sign-in goes through an SSH forward of the port, with the owner link
-# `pi-roam` prints.
+# `pi-roam` prints. After it, ./roam-sign-in signs the owner in with Kanidm.
 {fpLib, ...}: let
   port = 8799;
 in {
@@ -53,25 +53,57 @@ in {
   flake.modules.nixos.pi-roam = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     cfg = config.fireproof.homelab;
     domain = "roam.${cfg.domain}";
-    user = config.users.users.${config.fireproof.username};
+    inherit (config.fireproof) username;
+    user = config.users.users.${username};
+    # The plugin's own route, after its provider's name.
+    callback = "https://${domain}/_pi-roam/sign-in/kanidm/";
+    signInSettings = pkgs.writeText "settings.json" (builtins.toJSON {
+      issuer = (fpLib.kanidm cfg.domain).issuer "roam";
+      clientId = "roam";
+      redirectUri = callback;
+      inherit username;
+    });
+    signInPlugin = pkgs.runCommand "pi-roam-sign-in" {} ''
+      cp -r ${./roam-sign-in} $out
+      chmod u+w $out
+      cp ${signInSettings} $out/settings.json
+    '';
   in {
     config = lib.mkIf config.fireproof.dev.pi.roam.enable (lib.mkMerge [
       {
         # The server is a user unit, and has to run with nobody signed in.
-        users.users.${config.fireproof.username}.linger = true;
+        users.users.${username}.linger = true;
       }
       (lib.mkIf cfg.enable {
         services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
           inherit port;
           websockets = true;
         };
-        # The gate decides who reaches Roam at all. Roam then signs people in itself,
-        # with a token and no cookie, by the owner link or an invite.
+        # Kept in front of Roam's own Kanidm sign-in: that one is checked once and then lasts
+        # until it goes unused for 400 days, so only the gate notices a Kanidm account that lost access.
         services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
+
+        # Public: Roam's agents run as the user that would hold a secret, so it would keep nothing
+        # from them. The plugin uses PKCE, and lets in `username` alone.
+        services.kanidm.provision.systems.oauth2.roam = {
+          public = true;
+          displayName = "Pi Roam";
+          originUrl = callback;
+          originLanding = "https://${domain}";
+          # The plugin compares preferred_username: "nickolaj", not "nickolaj@idm.…".
+          preferShortUsername = true;
+          scopeMaps.homelab-admins = ["openid" "profile"];
+        };
+        home-manager.users.${username} = {
+          xdg.configFile."pi/server/default/plugins/fireproof-sign-in".source = signInPlugin;
+          # Plugins are read at the start only.
+          systemd.user.services.pi-roam.Unit.X-Restart-Triggers = ["${signInPlugin}"];
+        };
 
         # Sessions, sign-ins and the key vault with its keys, which sit beside each Pi's folder.
         services.restic.backups.homelab.paths = ["${user.home}/.local/share/pi/pis"];
