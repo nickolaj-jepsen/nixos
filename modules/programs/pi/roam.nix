@@ -64,6 +64,10 @@ in {
     domain = "roam.${cfg.domain}";
     inherit (config.fireproof) username;
     user = config.users.users.${username};
+    # Roam's roles, each with the Kanidm group that grants it. Whoever is in one also needs
+    # homelab-users, for the gate. From participant up they can have the agents run commands
+    # as `username`, who has passwordless sudo here: that is root.
+    roleGroups = lib.genAttrs ["owner" "editor" "participant" "viewer"] (role: "homelab-roam-${role}");
     # The plugin's own route, after its provider's name.
     callback = "https://${domain}/_pi-roam/sign-in/kanidm/";
     # Its build runs the plugin's tests in this very Roam, so an update that breaks sign-in
@@ -84,12 +88,13 @@ in {
           inherit port;
           websockets = true;
         };
-        # Kept in front of Roam's own Kanidm sign-in: that one is checked once and then lasts
-        # until it goes unused for 400 days, so only the gate notices a Kanidm account that lost access.
+        # Kept in front of Roam's own Kanidm sign-in: the owner's is checked once and then lasts
+        # until it goes unused for 400 days, and the others' for a week, so only the gate notices
+        # sooner that a Kanidm account lost access.
         services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
 
         # Public: Roam's agents run as the user that would hold a secret, so it would keep nothing
-        # from them. The plugin uses PKCE, and lets in `username` alone.
+        # from them. The plugin uses PKCE.
         services.kanidm.provision.systems.oauth2.roam = {
           public = true;
           displayName = "Pi Roam";
@@ -97,8 +102,12 @@ in {
           originLanding = "https://${domain}";
           # The plugin compares preferred_username: "nickolaj", not "nickolaj@idm.…".
           preferShortUsername = true;
-          scopeMaps.homelab-admins = ["openid" "profile"];
+          scopeMaps = lib.genAttrs (["homelab-admins"] ++ lib.attrValues roleGroups) (_: ["openid" "profile"]);
+          # Not the `groups` scope: Kanidm then overwrites this claim with group UUIDs and SPNs.
+          claimMaps.groups.valuesByGroup = lib.genAttrs (lib.attrValues roleGroups) (group: [group]);
         };
+        # Empty until a person in sso/kanidm.nix names one.
+        services.kanidm.provision.groups = lib.genAttrs (lib.attrValues roleGroups) (_: {});
         home-manager.users.${username} = {
           xdg.configFile."pi/server/default/plugins/agents".source = plugins;
           # Read live. `pi-roam config check` says whether the provider is offered.
@@ -111,6 +120,10 @@ in {
               owner = {
                 claim = "preferred_username";
                 value = username;
+              };
+              people = {
+                claim = "groups";
+                roles = lib.mapAttrs (_: group: [group]) roleGroups;
               };
               autoRedirect = true;
             };
