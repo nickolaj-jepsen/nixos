@@ -257,6 +257,7 @@ let
       desktop = {
         autologin.enable = lib.mkEnableOption "signing in without a greeter even when no LUKS passphrase was typed at boot. Only for hosts where every disk unlock needs a human (no TPM-only slot)";
         boot-splash.enable = lib.mkEnableOption "the themed boot chain: the Plymouth hex dump and a handoff into the greeter or umbriel with no text console in between";
+        sunshine.enable = lib.mkEnableOption "Sunshine, which streams this desktop and its games to Moonlight clients on the tailnet";
       };
 
       networkd.enable = lib.mkEnableOption "systemd-networkd wired networking";

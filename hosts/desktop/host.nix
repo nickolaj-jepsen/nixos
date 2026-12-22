@@ -16,6 +16,13 @@
     # enroll a TPM slot without a PIN.
     fireproof.desktop.autologin.enable = true;
     fireproof.desktop.boot-splash.enable = true;
+    fireproof.desktop.sunshine.enable = true;
+    services.sunshine.applications.apps = [
+      {
+        name = "VODKA";
+        detached = ["umbriel msg spawn vodka"];
+      }
+    ];
     services.mullvad-vpn = {
       enable = true;
       gui.enable = true;
