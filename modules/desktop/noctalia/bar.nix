@@ -55,7 +55,7 @@
           capsule_thickness = 0.78;
 
           start =
-            ["launcher" "clock" "workspaces" "dynamic-workspaces"]
+            ["launcher" "clock" "static-workspaces" "dynamic-workspaces"]
             ++ lib.optional (scratchpads != []) "group:scratchpads"
             ++ ["taskbar"];
           center = ["active_window"];
@@ -88,25 +88,14 @@
           clock.format = "{:%H:%M  ·  %Y-%m-%d}";
 
           # DMS's switcher: unlabeled pills, the active one wide in the accent, the others shorter
-          # in the foreground at 30% (#5D5C59 on the pill), empty ones fainter still.
+          # in the foreground at 30% (#5D5C59 on the pill), empty ones fainter still. Only on the
+          # secondary monitors; workspaces/plugin draws the same pills on the primary.
           workspaces = {
             show_labels = false;
             pill_scale = 0.9;
             inactive_pill_size = 1.4;
             occupied_color = "#${c.fg}4D";
             empty_color = "#${c.fg}26";
-          };
-
-          # niri-dynamic-workspaces' three verbs on one button.
-          dynamic-workspaces = {
-            type = "custom_button";
-            glyph = "layout-dashboard";
-            tooltip = "Dynamic workspaces";
-            actions = {
-              left = "exec niri-dynamic-workspaces switch";
-              middle = "exec niri-dynamic-workspaces move-window";
-              right = "exec niri-dynamic-workspaces delete";
-            };
           };
 
           # The flat strip can't group by app; one workspace group with one tile per app can.

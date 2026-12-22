@@ -1,0 +1,38 @@
+# The workspaces of one umbriel output as pills: the dynamic ones niri-dynamic-workspaces makes,
+# or all the others. The built-in widget cannot tell them apart.
+
+id = "fireproof/workspaces"
+name = "Split workspaces"
+version = "1.0.0"
+# noctalia.compositor.subscribe is level 54.
+plugin_api = 54
+author = "fireproof"
+license = "MIT"
+icon = "layout-dashboard"
+description = "Dynamic and static umbriel workspaces as separate bar widgets."
+dependencies = ["umbriel"]
+
+[[widget]]
+id = "pills"
+entry = "pills.luau"
+# Each pill draws its own.
+hover_highlight = false
+
+  # As the built-in widget.
+  [widget.actions]
+  scroll_up = "workspace-switch prev"
+  scroll_down = "workspace-switch next"
+
+  [[widget.setting]]
+  key = "dynamic"
+  type = "bool"
+  label_key = "settings.dynamic.label"
+  description_key = "settings.dynamic.description"
+  default = false
+
+  [[widget.setting]]
+  key = "titles"
+  type = "string"
+  label_key = "settings.titles.label"
+  description_key = "settings.titles.description"
+  default = ""

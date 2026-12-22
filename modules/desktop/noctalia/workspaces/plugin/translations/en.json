@@ -1,0 +1,7 @@
+{
+  "settings.dynamic.label": "Dynamic workspaces",
+  "settings.dynamic.description": "Show the dynamic workspaces, labeled, instead of the others.",
+  "settings.titles.label": "Titles file",
+  "settings.titles.description": "The umbriel include niri-dynamic-workspaces writes, relative to XDG_RUNTIME_DIR.",
+  "switcher": "Dynamic workspaces"
+}
