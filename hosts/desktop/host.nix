@@ -24,7 +24,21 @@
 
   homeManager = {pkgs, ...}: {
     home.packages = [
-      pkgs.unstable.bambu-studio
+      # The 3D viewport stays blank on NVIDIA's GL, so render through Mesa's zink.
+      # Same variables as nixpkgs' withNvidiaGLWorkaround, which misses the binary cache.
+      # https://github.com/NixOS/nixpkgs/issues/498311
+      (pkgs.symlinkJoin {
+        name = "${pkgs.unstable.bambu-studio.name}-zink";
+        paths = [pkgs.unstable.bambu-studio];
+        nativeBuildInputs = [pkgs.makeWrapper];
+        postBuild = ''
+          wrapProgram $out/bin/bambu-studio \
+            --set __GLX_VENDOR_LIBRARY_NAME mesa \
+            --set __EGL_VENDOR_LIBRARY_FILENAMES /run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json \
+            --set MESA_LOADER_DRIVER_OVERRIDE zink \
+            --set GALLIUM_DRIVER zink
+        '';
+      })
       pkgs.jellyfin-media-player
       pkgs.vodka
     ];
