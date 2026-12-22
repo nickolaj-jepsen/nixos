@@ -998,11 +998,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797782887,
-        "narHash": "sha256-EyZ55IauRYPla3rxrpBlQa6AaujGb+GDvIlvRcKQqsI=",
+        "lastModified": 1797961259,
+        "narHash": "sha256-lYJUGmaIxT3YZzt8HBP1gMVSKtgkTURf17h/cWusPwA=",
         "owner": "nickolaj-jepsen",
         "repo": "proofread",
-        "rev": "70b3d193e0a9f7ccc8b77df9598672d57b30fa60",
+        "rev": "621bcbfbc1207d15ebbd237a8548e556a772f250",
         "type": "github"
       },
       "original": {
