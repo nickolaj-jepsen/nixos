@@ -24,6 +24,23 @@
     scratchFile = "${config.xdg.dataHome}/scratch/scratch.md";
     smerge = lib.getExe' pkgs.unstable.sublime-merge "smerge";
     proofread = lib.getExe config.programs.proofread.package;
+    revealing = {
+      name,
+      command,
+      appId,
+      scratchpad,
+      when,
+    }:
+      pkgs.writeTextFile {
+        name = "${name}-umbriel";
+        executable = true;
+        destination = "/bin/${name}";
+        text =
+          lib.replaceStrings
+          ["@shell@" "@jq@" "@command@" "@appId@" "@scratchpad@" "@when@"]
+          [pkgs.runtimeShell (lib.getExe pkgs.jq) command appId scratchpad when]
+          (builtins.readFile ./scripts/reveal-scratchpad.sh);
+      };
     openScratch = lib.getExe (pkgs.writeShellScriptBin "umbriel-scratch" (lib.replaceStrings
       ["@scratchDir@" "@scratchFile@"]
       [(lib.escapeShellArg (dirOf scratchFile)) (lib.escapeShellArg scratchFile)]
@@ -427,17 +444,23 @@
       };
 
       # hiPrio, not ~/.local/bin: Herdr and login shells put the profile first on PATH,
-      # and the plain smerge leaves a hidden scratchpad window hidden.
-      home.packages = lib.optional config.fireproof.dev.enable (lib.hiPrio (pkgs.writeTextFile {
-        name = "smerge-umbriel";
-        executable = true;
-        destination = "/bin/smerge";
-        text =
-          lib.replaceStrings
-          ["@shell@" "@jq@" "@smerge@"]
-          [pkgs.runtimeShell (lib.getExe pkgs.jq) smerge]
-          (builtins.readFile ./scripts/smerge.sh);
-      }));
+      # and the plain commands leave a hidden scratchpad window hidden.
+      home.packages = lib.optionals config.fireproof.dev.enable (map lib.hiPrio [
+        (revealing {
+          name = "smerge";
+          command = smerge;
+          appId = "sublime_merge";
+          scratchpad = "sublime-merge";
+          when = "$# == 1 && $1 != -* && -d $1";
+        })
+        (revealing {
+          name = "proofread";
+          command = proofread;
+          appId = "dev.proofread.Proofread";
+          scratchpad = "proofread";
+          when = "$# -le 1 && \${1-} != -*";
+        })
+      ]);
 
       xdg.configFile."umbriel/config.toml".source = validated;
     };
