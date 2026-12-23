@@ -71,6 +71,24 @@
       };
 
       dock = {
+        # The pinned icons, left to right; dragged changes last until the next switch.
+        # Outlook and Teams come from the employer's MDM: a missing app shows as "?".
+        persistent-apps = let
+          gap.spacer.small = true;
+        in [
+          "/Applications/Safari.app"
+          "/Applications/Ghostty.app"
+          "/Users/${config.fireproof.username}/Applications/Home Manager Apps/Herdr.app"
+          "/Applications/Zed.app"
+          "/Applications/Obsidian.app"
+          gap
+          "/Applications/Microsoft Outlook.app"
+          "/Applications/Microsoft Teams.app"
+          "/Applications/Slack.app"
+          gap # running apps that aren't pinned follow
+        ];
+        persistent-others = [];
+        static-only = false; # true hides every pinned app that isn't running
         autohide = true;
         autohide-delay = 0.0;
         autohide-time-modifier = 0.2;
