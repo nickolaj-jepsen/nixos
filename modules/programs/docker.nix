@@ -38,6 +38,7 @@
     ...
   }: let
     inherit (config.fireproof) username;
+    cfg = config.fireproof.docker.colima;
   in {
     config = lib.mkIf (config.fireproof.dev.enable && config.fireproof.docker.enable) {
       environment.systemPackages = [
@@ -49,9 +50,9 @@
       # `--foreground` keeps colima attached so launchd's KeepAlive owns the VM
       # lifecycle; `colima start` registers and activates the `colima` docker
       # context, so the plain docker CLI finds the socket with no DOCKER_HOST.
-      launchd.user.agents.colima = {
+      launchd.user.agents.colima = lib.mkIf cfg.autoStart {
         # Flags win over the VM's saved colima.yaml on every start, so these are the source of truth.
-        command = "${pkgs.colima}/bin/colima start --foreground --cpus 8 --memory 8 --vm-type vz --vz-rosetta --mount-inotify";
+        command = "${pkgs.colima}/bin/colima start --foreground --cpus ${toString cfg.cpus} --memory ${toString cfg.memory} --vm-type vz${lib.optionalString cfg.rosetta " --vz-rosetta"} --mount-inotify";
         # colima shells out to the docker CLI (context setup) and to base macOS
         # tools; lima/qemu are already baked into the colima wrapper's own PATH.
         path = [pkgs.colima pkgs.docker-client "/usr/bin" "/bin" "/usr/sbin" "/sbin"];

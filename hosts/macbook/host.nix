@@ -3,11 +3,13 @@
 # `nix run nix-darwin/nix-darwin-26.11#darwin-rebuild -- switch --flake .#macbook`.
 # Review homebrew.onActivation.cleanup first. Enable Remote Login with
 # `sudo systemsetup -setremotelogin on`; Nix only manages sshd's config.
+# Colima uses --vz-rosetta: install Rosetta 2 once with `softwareupdate --install-rosetta`.
 {
   class = "darwin";
 
   shared = {
     fireproof.trusted = true;
+    fireproof.hardware.laptop = true;
 
     # One toggle, like a Linux desktop: pulls in the full GUI roster plus the
     # Mac-only casks; the Linux-only DE is isLinux-gated out. Tailscale rides the

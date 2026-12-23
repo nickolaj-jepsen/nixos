@@ -102,6 +102,11 @@
         TrackpadThreeFingerDrag = true;
       };
 
+      screensaver = {
+        askForPassword = true;
+        askForPasswordDelay = 0;
+      };
+
       CustomUserPreferences = {
         "com.apple.desktopservices" = {
           DSDontWriteNetworkStores = true; # no .DS_Store litter on network/USB shares
@@ -134,6 +139,13 @@
           AppleMiniaturizeOnDoubleClick = false;
         };
       };
+    };
+
+    networking.applicationFirewall = {
+      enable = true;
+      enableStealthMode = true;
+      allowSigned = true;
+      allowSignedApp = true;
     };
 
     # Touch ID (and Apple Watch) for sudo; reattach makes it work inside tmux/zellij too.

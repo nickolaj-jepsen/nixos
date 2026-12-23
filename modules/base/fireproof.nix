@@ -152,10 +152,34 @@ let
         Defaults to dev.enable; override off to keep the editor lean.
       '';
 
-      docker.enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Docker engine and CLI (Colima on darwin, which also needs dev.enable); homelab's oci-containers run on it";
+      docker = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Docker engine and CLI (Colima on darwin, which also needs dev.enable); homelab's oci-containers run on it";
+        };
+        colima = {
+          autoStart = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Start the Colima VM automatically at login on darwin.";
+          };
+          cpus = lib.mkOption {
+            type = lib.types.int;
+            default = 8;
+            description = "Number of CPUs allocated to the Colima VM on darwin.";
+          };
+          memory = lib.mkOption {
+            type = lib.types.int;
+            default = 8;
+            description = "Memory in GiB allocated to the Colima VM on darwin.";
+          };
+          rosetta = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Enable Rosetta 2 x86_64 emulation inside the Colima vz VM on darwin.";
+          };
+        };
       };
       wsl.enable = lib.mkEnableOption "WSL configuration";
 

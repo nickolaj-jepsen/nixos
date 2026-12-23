@@ -24,6 +24,7 @@
   # uid > 501, so the primary user can never be removed by a config change.
   flake.modules.darwin.fish = {
     config,
+    lib,
     pkgs,
     ...
   }: let
@@ -36,7 +37,7 @@
       };
       users.knownUsers = [username];
       users.users.${username} = {
-        uid = 501;
+        uid = lib.mkDefault 501;
         shell = pkgs.fish;
       };
     };

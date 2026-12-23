@@ -83,7 +83,7 @@
     inputs.nix-darwin.lib.darwinSystem {
       modules =
         [
-          {nixpkgs.hostPlatform = "aarch64-darwin";}
+          {nixpkgs.hostPlatform = lib.mkDefault "aarch64-darwin";}
           inputs.home-manager.darwinModules.home-manager
           inputs.self.darwinModules.overlays
           (embeddedHome (homeManagerModules ++ shared))
