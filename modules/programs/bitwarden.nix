@@ -8,6 +8,7 @@
   }: {
     config = lib.mkIf config.fireproof.desktop.enable {
       homebrew.casks = ["bitwarden"];
+      fireproof.desktop.autostart = ["Bitwarden"];
     };
   };
   flake.modules.homeManager.bitwarden = {

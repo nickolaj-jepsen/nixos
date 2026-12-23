@@ -52,6 +52,7 @@
   }: {
     config = lib.mkIf config.fireproof.tailscale.enable {
       homebrew.casks = ["tailscale-app"];
+      fireproof.desktop.autostart = ["Tailscale"];
     };
   };
 
