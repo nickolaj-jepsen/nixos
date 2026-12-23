@@ -50,7 +50,8 @@
       # lifecycle; `colima start` registers and activates the `colima` docker
       # context, so the plain docker CLI finds the socket with no DOCKER_HOST.
       launchd.user.agents.colima = {
-        command = "${pkgs.colima}/bin/colima start --foreground";
+        # Flags win over the VM's saved colima.yaml on every start, so these are the source of truth.
+        command = "${pkgs.colima}/bin/colima start --foreground --cpus 8 --memory 8 --vm-type vz --vz-rosetta --mount-inotify";
         # colima shells out to the docker CLI (context setup) and to base macOS
         # tools; lima/qemu are already baked into the colima wrapper's own PATH.
         path = [pkgs.colima pkgs.docker-client "/usr/bin" "/bin" "/usr/sbin" "/sbin"];
