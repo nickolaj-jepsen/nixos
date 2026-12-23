@@ -337,6 +337,17 @@ gc days='7':
 clean:
     rm -rf result result-*
 
+[doc('How this machine differs from the repo: settings, login items, apps, edited app configs, pending switch or reboot; changes nothing')]
+[group('maintenance')]
+[script]
+drift:
+    meta=$(just _meta)
+    read -r _ _ _ _ _ root _ <<<"$meta"
+    manifest=$(mktemp)
+    trap 'rm -f "$manifest"' EXIT
+    {{ nixcmd }} eval --json ".#$root.fireproof.drift.manifest" >"$manifest"
+    {{ nixcmd }} run .#drift -- "$manifest"
+
 [doc('What fills the disk, biggest first, with the command that clears each; deletes nothing')]
 [group('maintenance')]
 disk:

@@ -8,6 +8,7 @@ root = [
   ".github/scripts",
   "modules/base/secrets/_cli",
   "pkgs/ai-usage",
+  "pkgs/drift",
   "pkgs/media-integrity",
   "pkgs/wt",
 ]

@@ -23,7 +23,15 @@
     fireproof.desktop.chromium.enable = false;
   };
 
-  darwin.system.stateVersion = 7;
+  darwin = {
+    system.stateVersion = 7;
+
+    # Not ours to declare: the employer's MDM installs these, and Chrome its updater.
+    fireproof.drift.ignore = {
+      apps = ["Company Portal" "HP Secure Print" "Microsoft *" "OneDrive" "Recordly" "TeamViewerHost" "Trace"];
+      loginItems = ["HP Secure Print" "OneDrive*" "com.google.*" "com.microsoft.*" "com.pharos.*" "com.teamviewer.*"];
+    };
+  };
   homeManager = {lib, ...}: let
     # bastion.ao's public IP doesn't answer SSH from here, so reach each box
     # straight over the work tailnet. The alias keeps the known_hosts entry of
