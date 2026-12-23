@@ -13,6 +13,11 @@
     };
     harperDictionary = pkgs.writeText "harper-dictionary.txt" (lib.concatLines (import ../_spell-words.nix));
     bufferFontSize = 14;
+    # Karabiner maps Ctrl+Shift+P -> Cmd+Shift+P in Zed on macOS.
+    formatKey =
+      if pkgs.stdenv.hostPlatform.isDarwin
+      then "cmd-shift-p"
+      else "ctrl-shift-p";
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable) {
       # Writable for the settings UI, but reset to exactly this on activation
@@ -249,7 +254,7 @@
           {
             context = "Editor";
             bindings = {
-              "ctrl-shift-p" = "editor::Format";
+              "${formatKey}" = "editor::Format";
             };
           }
           # The JetBrains base keymap puts double-shift on the command palette; this

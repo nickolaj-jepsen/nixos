@@ -33,7 +33,7 @@
     };
   in {
     home.stateVersion = "24.11";
-    # Real app copies Spotlight indexes (vscode); the default only from stateVersion 25.11.
+    # Real app copies Spotlight indexes (herdr-desktop); the default only from stateVersion 25.11.
     targets.darwin.copyApps.enable = true;
     targets.darwin.linkApps.enable = false;
 

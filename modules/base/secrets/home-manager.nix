@@ -58,8 +58,8 @@ in {
           RunAtLoad = true;
           KeepAlive.SuccessfulExit = false;
           ProcessType = "Background";
-          StandardOutPath = "${config.home.homeDirectory}/Library/Logs/age-secrets/stdout";
-          StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/age-secrets/stderr";
+          StandardOutPath = "${config.home.homeDirectory}/Library/Logs/age-secrets.out.log";
+          StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/age-secrets.err.log";
         };
       };
     };

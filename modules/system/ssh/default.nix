@@ -143,17 +143,24 @@ in {
       enableDefaultConfig = false;
       settings =
         {
-          "*" = {
-            IdentityFile = identityFile;
-            # Load keys into the agent on first use — covers darwin, which has no
-            # systemd add-ssh-keys service (below).
-            AddKeysToAgent = "yes";
-            ServerAliveInterval = 60;
-            ServerAliveCountMax = 10;
-            ControlMaster = "auto";
-            ControlPath = "~/.ssh/control-%C";
-            ControlPersist = "10m";
-          };
+          "*" =
+            {
+              IdentityFile = identityFile;
+              # Load keys into the agent on first use — covers darwin, which has no
+              # systemd add-ssh-keys service (below).
+              AddKeysToAgent = "yes";
+              ServerAliveInterval = 60;
+              ServerAliveCountMax = 10;
+              ControlMaster = "auto";
+              ControlPath = "~/.ssh/control-%C";
+              ControlPersist = "10m";
+            }
+            // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+              # IgnoreUnknown keeps upstream pkgs.openssh (used by git/scripts) from
+              # rejecting Apple's UseKeychain directive.
+              IgnoreUnknown = "UseKeychain";
+              UseKeychain = "yes";
+            };
         }
         // lib.optionalAttrs config.fireproof.trusted {
           homelab = {
@@ -227,10 +234,10 @@ in {
         };
     };
 
-    # The agent itself, ungated so every
-    # host/user gets one, including the standalone home host. Same %t/ssh-agent
-    # socket; sets home.sessionVariables.SSH_AUTH_SOCK for shells.
-    services.ssh-agent.enable = true;
+    # Linux gets a home-manager ssh-agent on %t/ssh-agent (sets SSH_AUTH_SOCK for
+    # shells). macOS keeps its native com.openssh.ssh-agent so shells and GUI apps
+    # share one agent instead of splitting across two sockets.
+    services.ssh-agent.enable = pkgs.stdenv.hostPlatform.isLinux;
 
     # GUI apps (e.g. VS Code under umbriel.service) inherit the user manager's
     # environment, not shell session vars; environment.d expands the variable.

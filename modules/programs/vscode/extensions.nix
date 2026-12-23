@@ -1,11 +1,21 @@
-{
+{fpLib, ...}: {
+  flake.modules.darwin.vscode = {
+    config,
+    lib,
+    ...
+  }: {
+    config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable) {
+      homebrew.casks = ["visual-studio-code"];
+    };
+  };
+
   flake.modules.homeManager.vscode-extensions = {
     config,
     lib,
     pkgs,
     ...
   }: let
-    vscodePackage = pkgs.unstable.vscode;
+    vscodePackage = fpLib.mkDarwinGuiPackage pkgs pkgs.unstable.vscode;
     marketplaceReleases = pkgs.vscode-marketplace-release;
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable) {

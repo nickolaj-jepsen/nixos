@@ -35,6 +35,7 @@
     download-attempts = 3;
     # The default 15 s per connection is what every build waits out while attic is down.
     connect-timeout = 5;
+    warn-dirty = false;
   };
 
   mkSettings = config:
@@ -55,7 +56,6 @@
       allowed-users = ["@wheel"];
 
       experimental-features = ["nix-command" "flakes"];
-      warn-dirty = false;
     };
 in {
   flake.modules.nixos.nix = {config, ...}: let
@@ -134,11 +134,16 @@ in {
         extra-trusted-users = [config.fireproof.username];
       }
       // tuning;
+    formatValue = v:
+      if builtins.isBool v
+      then lib.boolToString v
+      else if builtins.isList v
+      then lib.concatStringsSep " " v
+      else toString v;
   in {
     nixpkgs.config.allowUnfree = true;
     nix.enable = false;
-    # toString joins lists with spaces, matching nix.conf's list syntax.
     environment.etc."nix/nix.custom.conf".text =
-      lib.concatStrings (lib.mapAttrsToList (k: v: "${k} = ${toString v}\n") conf);
+      lib.concatStrings (lib.mapAttrsToList (k: v: "${k} = ${formatValue v}\n") conf);
   };
 }

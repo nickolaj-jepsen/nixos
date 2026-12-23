@@ -28,7 +28,11 @@
         enableExtensionUpdateCheck = true;
         keybindings = [
           {
-            "key" = "ctrl+shift+p";
+            # Karabiner maps Ctrl+Shift+P -> Cmd+Shift+P in VS Code on macOS.
+            "key" =
+              if pkgs.stdenv.hostPlatform.isDarwin
+              then "cmd+shift+p"
+              else "ctrl+shift+p";
             "command" = "editor.action.formatDocument";
           }
         ];
@@ -37,7 +41,11 @@
             # General
             "extensions.ignoreRecommendations" = true;
             "telemetry.telemetryLevel" = "off";
-            "update.mode" = "none"; # Managed by Nix
+            # nixpkgs pins the Linux build; the darwin cask updates itself.
+            "update.mode" =
+              if pkgs.stdenv.hostPlatform.isDarwin
+              then "default"
+              else "none";
 
             # Editor
             "editor.linkedEditing" = true;
@@ -108,6 +116,7 @@
 
             # Terminal
             "terminal.integrated.defaultProfile.linux" = "fish";
+            "terminal.integrated.defaultProfile.osx" = "fish";
             "terminal.integrated.smoothScrolling" = true;
             "terminal.integrated.cursorBlinking" = true;
             "terminal.integrated.fontFamily" = "'${config.fireproof.theme.font.monoFamily}', monospace";

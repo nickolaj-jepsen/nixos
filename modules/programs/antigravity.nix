@@ -66,6 +66,9 @@
               # Mounts the store in the terminal sandbox. Without it agy cannot find its own
               # loader there and every command fails with "connecting to sandbox server".
               "read_file(/nix/store)"
+              # nix-darwin's system shell lives at /run/current-system/sw/bin/zsh; macOS
+              # sandbox-exec denies traversing /run/current-system without this rule.
+              "read_file(/run/current-system)"
               "write_file(${config.xdg.dataHome}/agents/store)"
               # Git — write verbs only (not `git checkout`, which also discards edits).
               "command(git add)"
