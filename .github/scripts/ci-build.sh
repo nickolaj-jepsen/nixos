@@ -13,7 +13,11 @@ fi
 attr=$1
 limit=${BUILD_TIMEOUT:-100m}
 
-tools=(nixpkgs#coreutils)
+tools=()
+if ! command -v timeout >/dev/null 2>&1; then
+  # macOS runners have no GNU timeout.
+  tools+=(nixpkgs#coreutils)
+fi
 if [ -n "$fast_build" ]; then
   tools+=(nixpkgs#nix-fast-build)
   builder=(nix-fast-build --skip-cached --no-nom --no-link --eval-workers 1 --flake "$attr")
@@ -21,7 +25,8 @@ else
   builder=(nix build --no-link "$attr")
 fi
 
-# nix shell for coreutils: macOS runners have no GNU timeout.
-exec nix shell --inputs-from . "${tools[@]}" --command \
-  timeout --signal=INT --kill-after=2m "$limit" \
-  "${builder[@]}"
+cmd=(timeout --signal=INT --kill-after=2m "$limit" "${builder[@]}")
+if [ "${#tools[@]}" -gt 0 ]; then
+  exec nix shell --inputs-from . "${tools[@]}" --command "${cmd[@]}"
+fi
+exec "${cmd[@]}"

@@ -20,20 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: ./.github/actions/setup-nix
-        with:
-          python: HEAD
       - name: Check formatting
         run: nix fmt -- --fail-on-change
 
   # What `nix flake check` covers minus the real hosts, which the build jobs
-  # evaluate, plus the plan for that matrix: a configuration whose toplevel the
-  # attic cache can serve was built by an earlier run, so the matrix only
-  # carries the hosts this commit actually changes.
-  plan:
+  # evaluate and build. Runs alongside `plan` and `build`.
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: ./.github/actions/setup-nix
@@ -46,7 +40,7 @@ jobs:
       - name: Check secrets
         run: nix run .#age-secrets -- check
       # shell: bash for pipefail; --no-eval-cache: parallel evals otherwise stall on its SQLite lock.
-      - name: Evaluate the installer image, packages and dev shells
+      - name: Evaluate the installer image, darwin hosts, packages and dev shells
         shell: bash
         run: |
           nix eval --json .#nixosConfigurations --apply builtins.attrNames \
@@ -59,11 +53,6 @@ jobs:
           nix eval --json .#devShells.x86_64-linux --apply 'builtins.mapAttrs (_: p: p.drvPath)'
           nix eval --json .#packages.aarch64-darwin --apply 'builtins.mapAttrs (_: p: p.drvPath)'
           nix eval --json .#devShells.aarch64-darwin --apply 'builtins.mapAttrs (_: p: p.drvPath)'
-      - id: plan
-        name: Plan the build matrix
-        env:
-          ATTIC: https://attic.${{ secrets.HOMELAB_DOMAIN }}/nixos
-        run: .github/scripts/ci-plan.sh nixos
       # Last, and allowed to fail: it only helps later runs.
       - name: Cache the inputs from plain git hosts
         continue-on-error: true
@@ -71,6 +60,30 @@ jobs:
           ATTIC: https://attic.${{ secrets.HOMELAB_DOMAIN }}/nixos
           ATTIC_CACHE: nixos
         run: .github/scripts/push-inputs.sh
+
+  # Pre-build shared packages once before the host matrix fans out, and plan
+  # the matrix: a configuration whose toplevel the attic cache can serve was
+  # built by an earlier run, so the matrix only carries the hosts this commit
+  # actually changes.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-nix
+        with:
+          attic-endpoint: https://attic.${{ secrets.HOMELAB_DOMAIN }}/
+          attic-cache: nixos
+          attic-token: ${{ secrets.ATTIC_TOKEN }}
+      - name: Build shared packages
+        run: .github/scripts/ci-build.sh ".#legacyPackages.x86_64-linux.ciPackages"
+      - id: plan
+        name: Plan the build matrix
+        env:
+          ATTIC: https://attic.${{ secrets.HOMELAB_DOMAIN }}/nixos
+        run: .github/scripts/ci-plan.sh nixos
 
   # `if` on the outputs, not on `needs.plan.result`: a plan that fails leaves the
   # outputs empty, and an empty matrix errors instead of skipping.
@@ -101,17 +114,18 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [fmt, plan, build]
+    needs: [fmt, checks, plan, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every job to have succeeded
         env:
           FMT: ${{ needs.fmt.result }}
+          CHECKS: ${{ needs.checks.result }}
           PLAN: ${{ needs.plan.result }}
           BUILD: ${{ needs.build.result }}
         run: |
-          echo "fmt=$FMT plan=$PLAN build=$BUILD"
+          echo "fmt=$FMT checks=$CHECKS plan=$PLAN build=$BUILD"
           failed=0
           require() {
             [ "$2" = success ] && return
@@ -124,6 +138,7 @@ jobs:
             failed=1
           }
           require fmt "$FMT"
+          require checks "$CHECKS"
           require plan "$PLAN"
           # The plan only carries hosts it can prove changed, so it may be skipped.
           skipped_ok build "$BUILD"

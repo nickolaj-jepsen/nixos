@@ -45,7 +45,11 @@ in {
     nixpkgs.overlays = overlayList;
   };
 
-  perSystem = {system, ...}: let
+  perSystem = {
+    config,
+    system,
+    ...
+  }: let
     pkgs = import inputs.nixpkgs {
       inherit system;
       config.allowUnfree = true;
@@ -54,5 +58,8 @@ in {
   in {
     _module.args.pkgs = pkgs;
     packages = lib.filterAttrs (_: lib.meta.availableOn pkgs.stdenv.hostPlatform) (lib.genAttrs names (name: pkgs.${name}));
+    # Pre-built once by CI before the host matrix fans out; llama-cpp-cuda substitutes from
+    # cache.nixos-cuda.org and must not risk a CUDA source compile on the plan runner.
+    legacyPackages.ciPackages = builtins.removeAttrs config.packages ["llama-cpp-cuda"];
   };
 }

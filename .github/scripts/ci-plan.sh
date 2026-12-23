@@ -31,17 +31,27 @@ if [ "${#hosts[@]}" -eq 0 ]; then
   exit 1
 fi
 
+plan_host() {
+  local host=$1 json out cached=false
+  json=$(nix eval --no-eval-cache --json ".#$configurations.$host" \
+    --apply "c: let out = builtins.tryEval c.$toplevel.outPath; in { system = c.config.nixpkgs.hostPlatform.system; out = if out.success then out.value else \"\"; }" \
+    2>/dev/null) || return 0
+  out=$(jq -r '.out // empty' <<<"$json" 2>/dev/null)
+  if [ -n "$out" ] && nix path-info --store "$ATTIC" "$out" >/dev/null 2>&1; then
+    cached=true
+  fi
+  jq -nc --argjson info "$json" --argjson cached "$cached" '$info + {cached: $cached}' >"$dir/$host.json"
+}
+export -f plan_host
+export dir configurations toplevel ATTIC
+
 # One process per host, no eval cache: parallel evals otherwise stall on its SQLite lock.
-# shellcheck disable=SC2016 # the substitutions belong to the subshell xargs fills in
-printf '%s\n' "${hosts[@]}" | xargs -P 4 -I{} bash -c '
-  nix eval --no-eval-cache --raw ".#$3.$1.config.nixpkgs.hostPlatform.system" >"$2/$1.system" 2>/dev/null
-  out=$(nix eval --no-eval-cache --raw ".#$3.$1.$4.outPath" 2>/dev/null) || exit 0
-  printf "%s\n" "$out" >"$2/$1"
-' _ {} "$dir" "$configurations" "$toplevel"
+# shellcheck disable=SC2016 # $1 belongs to the subshell xargs invokes
+printf '%s\n' "${hosts[@]}" | xargs -P 4 -I{} bash -c 'plan_host "$1"' _ {}
 
 # A host builds natively: the runners don't emulate other architectures.
 runner() {
-  case $(cat "$dir/$1.system" 2>/dev/null) in
+  case $1 in
   aarch64-linux) echo ubuntu-24.04-arm ;;
   *-darwin) echo macos-latest ;;
   *) if [ "$configurations" = darwinConfigurations ]; then echo macos-latest; else echo ubuntu-latest; fi ;;
@@ -51,16 +61,19 @@ runner() {
 build=()
 rows=()
 for host in "${hosts[@]}"; do
-  out=$(cat "$dir/$host" 2>/dev/null)
+  sys="" out="" cached="false"
+  if [ -s "$dir/$host.json" ]; then
+    IFS='|' read -r sys out cached < <(jq -r '[.system // "", .out // "", (.cached | tostring)] | join("|")' "$dir/$host.json")
+  fi
   if [ -z "$out" ]; then
     reason="evaluating it failed"
-  elif nix path-info --store "$ATTIC" "$out" >/dev/null 2>&1; then
+  elif [ "$cached" = true ]; then
     rows+=("| $host | no | already in the cache |")
     continue
   else
     reason="not in the cache"
   fi
-  build+=("$(jq -nc --arg host "$host" --arg runner "$(runner "$host")" '{$host, $runner}')")
+  build+=("$(jq -nc --arg host "$host" --arg runner "$(runner "$sys")" '{$host, $runner}')")
   rows+=("| $host | yes | $reason |")
 done
 
