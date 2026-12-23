@@ -41,6 +41,18 @@
           };
         };
       })
+      # `result` links are GC roots too, and each keeps a whole system closure. Determinate does the
+      # collecting; --no-direnv because nh otherwise drops the dev shells of idle projects.
+      (lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+        programs.nh = {
+          enable = true;
+          clean = {
+            enable = true;
+            dates = "daily";
+            extraArgs = ["--keep-since" "7d" "--no-gc" "--no-direnv"];
+          };
+        };
+      })
       # Nothing cleans build dirs or tool caches on a timer: `disk-report` lists
       # what is big, with the command that clears each, and kondo picks build dirs.
       (lib.mkIf config.fireproof.dev.enable {
