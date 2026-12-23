@@ -34,12 +34,7 @@
       "/var/lib/docker" = btrfs "@docker" [];
       # The btrfs top level, for managing subvolumes by hand.
       "/mnt/btrfs" = btrfs "/" ["noauto" "x-systemd.automount" "x-systemd.idle-timeout=10min"];
-      # SanDisk 240 GB SSD (/dev/sdb1); holds the GTA VI install at /mnt/games.
-      "/mnt/games" = {
-        device = "/dev/disk/by-uuid/ef40fb03-d8d3-428d-8ee7-a7354dad1219";
-        fsType = "ext4";
-        options = ["noatime" "nofail"];
-      };
+      "/mnt/games" = btrfs "@games" ["nofail"];
       # Also holds Windows' boot files: systemd-boot only lists systems on its own ESP.
       "/boot" = {
         device = "/dev/disk/by-partuuid/811a3c22-daaf-47d8-9b19-94adf986df12";
