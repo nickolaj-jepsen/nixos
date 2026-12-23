@@ -111,6 +111,7 @@ switch hostname='' target='' *ARGS="":
     if [ "$root" = 1 ]; then sudo="sudo"; else sudo=""; fi
     $sudo $tool switch --flake ".#$name" {{ ARGS }}
     if [ "$class" = nixos ]; then just _failed-units; fi
+    if [ "$class" = darwin ]; then just _failed-launchd; fi
 
 [doc('Build + activate a host at next boot (nixos hosts only)')]
 [group('host')]
@@ -142,6 +143,26 @@ try app *ARGS:
     gen=$(nix-build --no-out-link "$drv")
     # "$@" rather than ARGS, which would split a quoted prompt into words.
     exec '{{ justfile_directory() }}/scripts/try.sh' "$gen" "$@"
+
+# Surface launchd jobs owned by nix-darwin or home-manager that exited non-zero.
+[private]
+[script]
+_failed-launchd:
+    for scope in user system; do
+        if [ "$scope" = system ]; then
+            out=$(sudo -n launchctl list 2>/dev/null || true)
+            target=system
+        else
+            out=$(launchctl list 2>/dev/null || true)
+            target="gui/$(id -u)"
+        fi
+        failed=$(awk 'NR > 1 && $2 ~ /^[1-9][0-9]*$/ && ($3 ~ /^org\.nixos\./ || $3 ~ /^org\.nix-community\.home\./) { print $3 " (exit " $2 ")" }' <<<"$out")
+        if [ -n "$failed" ]; then
+            echo "⚠ failed launchd jobs ($scope):"
+            echo "$failed" | sed 's/^/  /'
+            echo "  inspect: launchctl print $target/<label>  (logs in ~/Library/Logs)"
+        fi
+    done
 
 # Activation can succeed while units fail; surface them instead of leaving them to be found later.
 [private]
@@ -185,20 +206,27 @@ tree hostname='' *ARGS="":
     nix-tree --derivation ".#$activation" {{ ARGS }}
 
 [arg('package', pattern='[a-zA-Z0-9._+-]+')]
-[doc('Show why a package is in a nixos host closure (this machine by default)')]
+[doc('Show why a package is in a host closure (this machine by default)')]
 [group('host')]
 [script]
 why-depends package hostname='':
-    meta=$(just _require-nixos '{{ hostname }}' why-depends)
-    read -r name _ _ _ activation _ <<<"$meta"
-    {{ nixcmd }} why-depends --all ".#$activation" ".#nixosConfigurations.$name.pkgs.{{ package }}"
+    meta=$(just _meta '{{ hostname }}')
+    read -r name _ class _ activation _ <<<"$meta"
+    case "$class" in
+        nixos) pkgs_attr="nixosConfigurations.$name.pkgs" ;;
+        darwin) pkgs_attr="darwinConfigurations.$name.pkgs" ;;
+        home) pkgs_attr="homeConfigurations.$name.pkgs" ;;
+        *) echo "Unknown host class '$class'." >&2; exit 1 ;;
+    esac
+    {{ nixcmd }} why-depends --all ".#$activation" ".#$pkgs_attr.{{ package }}"
 
+[arg('class', pattern='nixos|darwin|home')]
 [arg('hostname', pattern='[a-zA-Z0-9._-]+')]
 [arg('username', pattern='[a-z_][a-z0-9_-]*')]
 [doc('Create the host card for a new host; deploy-remote or `secret enrol` gives it keys')]
 [group('install')]
-new-host hostname username:
-    scripts/new-host.sh {{ hostname }} {{ username }}
+new-host hostname username class='nixos':
+    scripts/new-host.sh {{ hostname }} {{ username }} {{ class }}
 
 [arg('hostname', pattern='[a-zA-Z0-9._-]+')]
 [arg('target', pattern='[a-zA-Z0-9._@:+-]+')]
@@ -291,8 +319,18 @@ check:
 [group('maintenance')]
 [script]
 gc days='7':
-    sudo nix-collect-garbage --delete-older-than {{ days }}d
-    sudo nix-store --optimise
+    if [ "$(uname -s)" = Darwin ]; then
+        nix_env=/nix/var/nix/profiles/default/bin/nix-env
+        [ -x "$nix_env" ] || nix_env=nix-env
+        sudo "$nix_env" -p /nix/var/nix/profiles/system --delete-generations {{ days }}d
+        if command -v nh >/dev/null; then
+            nh clean user --keep-since {{ days }}d --no-gc --no-direnv
+        fi
+        sudo nix-collect-garbage --delete-older-than {{ days }}d
+    else
+        sudo nix-collect-garbage --delete-older-than {{ days }}d
+        sudo nix-store --optimise
+    fi
 
 [doc('Remove build results and temporary files')]
 [group('maintenance')]

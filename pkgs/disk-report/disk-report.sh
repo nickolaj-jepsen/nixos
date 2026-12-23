@@ -23,6 +23,9 @@ set +e
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
+is_darwin=0
+[ "$(uname -s)" = Darwin ] && is_darwin=1
+
 # Bytes in the given paths, 0 when none exist. With one_fs=1 compsize skips what is mounted
 # below them, nested subvolumes too.
 bytes() {
@@ -75,6 +78,9 @@ claimed=(
   "$HOME"/{.claude,.claude-work}/projects "$HOME"/.pi/{agent,work}/sessions
   "$HOME"/{dev,nixos,models,vms,Downloads} "$worktree_root"
 )
+if [ "$is_darwin" = 1 ]; then
+  claimed+=("$HOME/.Trash" "$HOME/.colima" "$HOME/.lima" "$HOME/Library" "$HOME/Library/Caches" "$HOME/Library/Caches/Homebrew")
+fi
 
 # What no entry claims in a directory, NUL-separated: its entries, opening up only those
 # with a claimed path inside.
@@ -137,10 +143,10 @@ check_nix_cache() {
 check_tmp() {
   local scope="readable part; " nested=0
   [ -n "$compsize" ] && scope=
-  [ "$(stat -f -c %T /tmp)" = tmpfs ] && nested=1
-  emit tmp "$(bytes /tmp)" "/tmp" "${scope}biggest: $(top /tmp)" \
-    "sudo systemd-tmpfiles --clean     # entries older than 10 days" \
-    "rm -rf /tmp/<name>"
+  [ "$is_darwin" = 0 ] && [ "$(stat -f -c %T /tmp)" = tmpfs ] && nested=1
+  local cmds=("rm -rf /tmp/<name>")
+  [ "$is_darwin" = 0 ] && cmds=("sudo systemd-tmpfiles --clean     # entries older than 10 days" "${cmds[@]}")
+  emit tmp "$(bytes /tmp)" "/tmp" "${scope}biggest: $(top /tmp)" "${cmds[@]}"
 }
 
 # Docker's own sizes are before compression and count shared layers more than once, so the
@@ -149,7 +155,9 @@ check_docker() {
   command -v docker >/dev/null || return 0
   [ -n "$docker_root" ] || return 0
   # Docker prints decimal units ("3.312GB", "189MB (100%)").
-  local type size reclaim name cmd total=0 stored=0 parts=() cmds=()
+  local type size reclaim name cmd total=0 stored=0 nested=0 parts=() cmds=()
+  # On macOS Docker's disk lives inside the Colima/Lima VM, counted by check_colima.
+  [ "$is_darwin" = 1 ] && nested=1
   while IFS=$'\t' read -r type size reclaim; do
     case $type in
       Images) name=images cmd="docker image prune -a            # every image no container uses" ;;
@@ -273,8 +281,33 @@ check_journal() {
 }
 
 check_trash() {
-  emit trash "$(bytes "$data_home/Trash")" "trash" "~/.local/share/Trash" \
-    "rm -rf ~/.local/share/Trash/{files,info,expunged}"
+  if [ "$is_darwin" = 1 ]; then
+    emit trash "$(bytes "$HOME/.Trash")" "trash" "~/.Trash" \
+      "rm -rf ~/.Trash/*"
+  else
+    emit trash "$(bytes "$data_home/Trash")" "trash" "~/.local/share/Trash" \
+      "rm -rf ~/.local/share/Trash/{files,info,expunged}"
+  fi
+}
+
+check_homebrew() {
+  emit homebrew "$(bytes "$HOME/Library/Caches/Homebrew")" "Homebrew cache" "~/Library/Caches/Homebrew" \
+    "brew cleanup --prune=all"
+}
+
+check_colima() {
+  emit colima "$(bytes "$HOME/.colima" "$HOME/.lima")" "Colima/Lima VMs" "~/.colima and ~/.lima" \
+    "colima stop && docker system prune -a"
+}
+
+check_library_caches() {
+  emit_rest library-caches "$HOME/Library/Caches" "other ~/Library/Caches" \
+    "dust -d 2 ~/Library/Caches"
+}
+
+check_library_other() {
+  emit_rest library-other "$HOME/Library" "other ~/Library" \
+    "dust -d 2 ~/Library"
 }
 
 check_transcripts() {
@@ -324,14 +357,19 @@ checks=(
   check_nix_store check_nix_cache check_tmp check_docker
   check_uv check_pnpm check_npm check_pip check_go check_cargo check_gradle
   check_cache_other check_local_other check_app_profiles check_projects
-  check_home_other check_system check_build_dirs check_worktrees check_journal check_trash
+  check_home_other check_build_dirs check_worktrees check_trash
   check_transcripts check_models check_vms check_steam check_downloads
-  check_btrfs_metadata
 )
+if [ "$is_darwin" = 1 ]; then
+  checks+=(check_homebrew check_colima check_library_caches check_library_other)
+else
+  # Walking / on APFS double-counts firmlinks and hits SIP; journal/btrfs are Linux-only.
+  checks+=(check_system check_journal check_btrfs_metadata)
+fi
 
 # The checks inherit this; empty unless / is btrfs.
 btrfs_usage=
-if [ "$(stat -f -c %T /)" = btrfs ] && command -v btrfs >/dev/null; then
+if [ "$is_darwin" = 0 ] && [ "$(stat -f -c %T /)" = btrfs ] && command -v btrfs >/dev/null; then
   btrfs_usage=$(btrfs filesystem usage -b / 2>/dev/null)
 fi
 
@@ -343,14 +381,16 @@ if [ -n "$btrfs_usage" ] && sudo -n true 2>/dev/null; then compsize=$(command -v
 # Docker's directory is its own entry, or part of the system's when it does not answer.
 docker_root=
 command -v docker >/dev/null && docker_root=$(timeout 10 docker info -f '{{.DockerRootDir}}' 2>/dev/null)
-[ -n "$docker_root" ] && claimed+=("$docker_root")
+[ "$is_darwin" = 0 ] && [ -n "$docker_root" ] && claimed+=("$docker_root")
 
 # Other filesystems are not part of /, and /mnt may hold / again by its top-level subvolume.
-claimed+=(/mnt)
-root_source=$(findmnt -rno SOURCE / | sed 's/\[.*//')
-while read -r target source; do
-  [ "${source%%\[*}" = "$root_source" ] || claimed+=("$target")
-done < <(findmnt -rno TARGET,SOURCE)
+if [ "$is_darwin" = 0 ]; then
+  claimed+=(/mnt)
+  root_source=$(findmnt -rno SOURCE / | sed 's/\[.*//')
+  while read -r target source; do
+    [ "${source%%\[*}" = "$root_source" ] || claimed+=("$target")
+  done < <(findmnt -rno TARGET,SOURCE)
+fi
 
 echo "measuring ${#checks[@]} places, the nix store takes longest..." >&2
 for c in "${checks[@]}"; do "$c" & done

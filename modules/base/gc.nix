@@ -56,7 +56,7 @@
       # Nothing cleans build dirs or tool caches on a timer: `disk-report` lists
       # what is big, with the command that clears each, and kondo picks build dirs.
       (lib.mkIf config.fireproof.dev.enable {
-        home.packages = [pkgs.kondo] ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.disk-report;
+        home.packages = [pkgs.kondo pkgs.disk-report];
       })
     ];
   };
