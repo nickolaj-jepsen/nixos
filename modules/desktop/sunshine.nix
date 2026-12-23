@@ -45,6 +45,10 @@
           };
       };
 
+      # Virtual controllers need /dev/uhid, whose udev rule applies only once the module is loaded.
+      # The package lists it in modules-load.d, which NixOS doesn't read from there.
+      boot.kernelModules = ["uhid"];
+
       # The module turns on Avahi for discovery, which opens mDNS on the LAN and can't cross Tailscale.
       services.avahi.enable = false;
     };
