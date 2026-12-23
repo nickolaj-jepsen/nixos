@@ -1,4 +1,4 @@
-# The 970 EVO Plus, partitioned by hand; Windows and its own ESP are on the SN7100.
+# The 970 EVO Plus, partitioned by hand; Windows is on the SN7100, except for its boot files.
 # hosts/_templates/disko/btrfs-luks.nix is the layout for a fresh disk.
 {
   nixos = {
@@ -40,6 +40,7 @@
         fsType = "ext4";
         options = ["noatime" "nofail"];
       };
+      # Also holds Windows' boot files: systemd-boot only lists systems on its own ESP.
       "/boot" = {
         device = "/dev/disk/by-partuuid/811a3c22-daaf-47d8-9b19-94adf986df12";
         fsType = "vfat";
