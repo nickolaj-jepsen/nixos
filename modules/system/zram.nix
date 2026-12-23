@@ -5,7 +5,7 @@
     ...
   }: {
     config = lib.mkIf config.fireproof.hardware.zram {
-      # No disk swap on these hosts; zram restores oomd's PSI handling without writing to the (often full) SSD.
+      # No disk swap on these hosts; zram restores oomd's PSI handling without writing to the SSD.
       zramSwap = {
         enable = true;
         algorithm = "zstd";
