@@ -9,7 +9,7 @@ keep=50
 usage() {
   cat >&2 <<'EOF'
 config-reset [NAME...]        apply (all by default)
-config-reset diff [NAME...]   what changed since the last reset, without resetting (reset-mode only)
+config-reset diff [NAME...]   what the next reset or merge would undo, without doing it
 config-reset log [NAME...]    saved changes, newest first (reset-mode only)
 config-reset show NAME [N]    the Nth newest saved change (default 1)
 EOF
@@ -54,8 +54,9 @@ changes() {
   diff -u --label "$name (nix)" --label "$name (live)" <(normalize "$base") <(normalize "$path")
 }
 
-merge_json() {
-  local path=$1 source=$2 mode=$3 prune=$4 permissions=$5 old expr tmp
+# The JSON a merge leaves in the live file.
+merged() {
+  local path=$1 source=$2 mode=$3 prune=$4 old expr
   if [[ -f $path && ! -L $path ]]; then
     old=$(jq -c . "$path" 2>/dev/null) || old=null
     [[ -n $old ]] || old=null
@@ -67,9 +68,14 @@ merge_json() {
   else
     expr="((.[0] | if type == \"object\" then $prune else . end) as \$old | .[1] | if type == \"object\" and (\$old | type) == \"object\" then \$old * . else . end)"
   fi
+  printf '%s\n' "$old" | jq -s "$expr" - "$source"
+}
+
+merge_json() {
+  local path=$1 source=$2 mode=$3 prune=$4 permissions=$5 tmp
   mkdir -p "$(dirname "$path")"
   tmp=$(mktemp "$path.XXXXXX")
-  if ! printf '%s\n' "$old" | jq -s "$expr" - "$source" >"$tmp"; then
+  if ! merged "$path" "$source" "$mode" "$prune" >"$tmp"; then
     rm -f "$tmp"
     return 1
   fi
@@ -129,8 +135,19 @@ diff_cmd() {
   local list
   list=$(entries "$@")
   while IFS=$'\t' read -r name path source mode prune permissions; do
-    [[ -n $name && $mode == reset ]] || continue
-    changes "$name" "$path" "$source" || any=1
+    if [[ -n $name && ! -e $path ]]; then
+      diff -u --label "$name (nix)" --label "$name (live)" <(normalize "$source") /dev/null || any=1
+      continue
+    fi
+    case $mode in
+    reset) changes "$name" "$path" "$source" || any=1 ;;
+    # `defaults` never overrides the app, so only `merge` can undo something.
+    merge)
+      [[ -f $path && ! -L $path ]] || continue
+      diff -u --label "$name (nix)" --label "$name (live)" \
+        <(merged "$path" "$source" "$mode" "$prune" | jq -S .) <(normalize "$path") || any=1
+      ;;
+    esac
   done <<<"$list"
   [[ -n $any ]] || echo "no changes since the last reset" >&2
 }
