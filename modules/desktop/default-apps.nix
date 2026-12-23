@@ -160,6 +160,55 @@
         # instead of failing activation, so the declared defaults stay authoritative.
         xdg.configFile."mimeapps.list".force = true;
       })
+      (lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable && pkgs.stdenv.hostPlatform.isDarwin) (let
+        darwinEditors = {
+          zed = {
+            bundleId = "dev.zed.Zed";
+            appPath = "/Applications/Zed.app";
+          };
+          vscode = {
+            bundleId = "com.microsoft.VSCode";
+            appPath = "/Applications/Visual Studio Code.app";
+          };
+        };
+        chosen = darwinEditors.${config.fireproof.desktop.editor};
+        targets = [
+          "public.plain-text"
+          "public.source-code"
+          "public.shell-script"
+          "public.json"
+          "public.yaml"
+          "public.xml"
+          ".md"
+          ".nix"
+          ".toml"
+          ".ts"
+          ".tsx"
+          ".js"
+          ".jsx"
+          ".py"
+          ".rs"
+          ".go"
+          ".fish"
+          ".just"
+          ".css"
+          ".scss"
+          ".sql"
+          ".csv"
+          ".log"
+        ];
+        duti = lib.getExe pkgs.duti;
+      in {
+        # Bind code/text UTIs and extensions to the chosen editor. Deliberately skip
+        # http/https: macOS prompts with a confirmation dialog on every switch.
+        home.activation.darwinDefaultApps = lib.hm.dag.entryAfter ["writeBoundary"] ''
+          if [ -d ${lib.escapeShellArg chosen.appPath} ]; then
+            for target in ${lib.escapeShellArgs targets}; do
+              $DRY_RUN_CMD ${duti} -s ${lib.escapeShellArg chosen.bundleId} "$target" all 2>/dev/null || true
+            done
+          fi
+        '';
+      }))
     ];
   };
 }

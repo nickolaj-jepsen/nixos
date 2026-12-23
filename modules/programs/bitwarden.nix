@@ -17,15 +17,61 @@
     ...
   }: let
     bw = lib.getExe pkgs.bitwarden-cli;
-    # On Linux `unlock` caches the session key in the kernel user keyring:
-    # RAM-only, gone on reboot, and expired after 8h, so one unlock serves
-    # every terminal. Other commands only pick up a cached key.
+    # Cache the session key for 8 hours so one unlock serves every terminal:
+    # kernel user keyring (RAM-only, gone on reboot) on Linux, macOS Keychain
+    # on darwin. Other commands only pick up a cached, unexpired key.
+    storage = profile:
+      if pkgs.stdenv.hostPlatform.isLinux
+      then ''
+        key=bw:${profile}
+        store_session() {
+          local id
+          id=$(printf %s "$1" | keyctl padd user "$key" @u)
+          keyctl timeout "$id" 28800
+        }
+        load_session() {
+          local id
+          if id=$(keyctl search @u user "$key" 2>/dev/null); then
+            keyctl pipe "$id"
+            return 0
+          fi
+          return 1
+        }
+        clear_session() {
+          local id
+          if id=$(keyctl search @u user "$key" 2>/dev/null); then
+            keyctl unlink "$id" @u >/dev/null
+          fi
+        }
+      ''
+      else ''
+        account=${profile}
+        store_session() {
+          local expiry
+          expiry=$(($(date +%s) + 28800))
+          /usr/bin/security add-generic-password -U -s fireproof.bw -a "$account" -T /usr/bin/security -w "''${expiry}:$1" >/dev/null
+        }
+        load_session() {
+          local raw expiry now
+          raw=$(/usr/bin/security find-generic-password -s fireproof.bw -a "$account" -w 2>/dev/null) || return 1
+          expiry=''${raw%%:*}
+          now=$(date +%s)
+          if [[ "$expiry" =~ ^[0-9]+$ ]] && [ "$now" -lt "$expiry" ]; then
+            printf %s "''${raw#*:}"
+            return 0
+          fi
+          /usr/bin/security delete-generic-password -s fireproof.bw -a "$account" >/dev/null 2>&1 || true
+          return 1
+        }
+        clear_session() {
+          /usr/bin/security delete-generic-password -s fireproof.bw -a "$account" >/dev/null 2>&1 || true
+        }
+      '';
     keyring = {
       profile,
       afterUnlock,
     }: ''
-      key=bw:${profile}
-      stored() { keyctl search @u user "$key" 2>/dev/null; }
+      ${storage profile}
       raw=false check=false
       for arg in "$@"; do
         case "$arg" in
@@ -34,23 +80,22 @@
         esac
       done
       if [ "''${1:-}" = unlock ] && ! $check; then
-        # padd replaces the cached key, which this unlock just invalidated.
+        # Replacing the cached key invalidates the previous unlock's session.
         if $raw; then BW_SESSION=$(${bw} "$@"); else BW_SESSION=$(${bw} "$@" --raw); fi
         # Without a tty the prompt yields nothing yet still exits 0.
         [ -n "$BW_SESSION" ] || exit 1
-        id=$(printf %s "$BW_SESSION" | keyctl padd user "$key" @u)
-        keyctl timeout "$id" 28800
+        store_session "$BW_SESSION"
         ${afterUnlock}
         if $raw; then printf %s "$BW_SESSION"; else echo "Vault unlocked for 8 hours." >&2; fi
         exit 0
       fi
       case "''${1:-}" in
         lock | logout)
-          if id=$(stored); then keyctl unlink "$id" @u >/dev/null; fi
+          clear_session
           ;;
         *)
-          if [ -z "''${BW_SESSION:-}" ] && id=$(stored); then
-            BW_SESSION=$(keyctl pipe "$id")
+          if [ -z "''${BW_SESSION:-}" ] && cached=$(load_session); then
+            BW_SESSION="$cached"
             export BW_SESSION
           fi
           ;;
@@ -67,11 +112,14 @@
     }:
       pkgs.writeShellApplication {
         inherit name;
-        runtimeInputs = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.keyutils;
+        runtimeInputs =
+          if pkgs.stdenv.hostPlatform.isLinux
+          then [pkgs.keyutils]
+          else [pkgs.coreutils];
         text = ''
           ${env}
           if [ "''${1:-}" = login ]; then ${bw} config server ${server} >/dev/null; fi
-          ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux (keyring {inherit profile afterUnlock;})}
+          ${keyring {inherit profile afterUnlock;}}
           exec ${bw} "$@"
         '';
       };

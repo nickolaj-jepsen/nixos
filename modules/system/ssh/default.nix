@@ -181,10 +181,11 @@ in {
             HostName = "10.0.2.101";
             User = "nickolaj";
           };
-          # tailscaled resolves the tailnet name though MagicDNS is off; the Mac's CLI isn't on PATH.
-          phone-vm =
-            {User = "nickolaj";}
-            // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {ProxyCommand = "tailscale nc %h %p";};
+          # Tailscale resolves the tailnet name even with MagicDNS off (macOS uses the CLI shim from tailscale.nix).
+          phone-vm = {
+            User = "nickolaj";
+            ProxyCommand = "tailscale nc %h %p";
+          };
         }
         // lib.optionalAttrs workEnabled {
           "bastion.ao" =

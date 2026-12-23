@@ -30,7 +30,7 @@
         builtins.replaceStrings ["@bridgeHosts@"] [(lib.concatStringsSep " " bridgeHosts)]
         (builtins.readFile ./editor-open-bridge.bash);
     };
-    kittyEditorLinks = config.fireproof.desktop.enable && config.fireproof.dev.enable && pkgs.stdenv.hostPlatform.isLinux;
+    kittyEditorLinks = config.fireproof.desktop.enable && config.fireproof.dev.enable;
     # The apps the agents' `open` and `notes` plugins get beyond their built-in table
     # (apps/open/README.md): a note goes to the desktop's editor through editor-open, so a
     # remote session reaches it over the ssh forward, and the editor is the folder default
@@ -57,7 +57,7 @@
       action launch --type=background -- ${opener} ''${FILE_PATH}
     '';
     # The editor answering another host's ssh connection is a GUI host's job too.
-    editorBridge = config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux;
+    editorBridge = config.fireproof.desktop.enable;
     # One request in, one editor out; a request that says nothing dies after a few seconds.
     bridgePort = 47110;
     # The hosts whose ssh sessions may ask this machine's editor to open a path, by the name
@@ -68,8 +68,8 @@
       lib.optionals config.fireproof.trusted ["homelab" "minilab" "desktop" "macbook" "phone-vm"]
       ++ lib.optionals config.fireproof.work.enable ["dev.ao"];
     # Nothing forwards to a host that runs the socket itself: sshd on the far end
-    # could not bind the port under its local editor-open-bridge.socket.
-    forwardHosts = lib.subtractLists [config.fireproof.hostname "desktop" "laptop" "work"] bridgeHosts;
+    # could not bind the port under its local editor-open-bridge socket.
+    forwardHosts = lib.subtractLists [config.fireproof.hostname "desktop" "laptop" "work" "macbook"] bridgeHosts;
   in {
     xdg.configFile."agents/open.json" = lib.mkIf config.fireproof.dev.enable {
       text = builtins.toJSON {apps = openApps;};
@@ -90,7 +90,7 @@
 
     # The bridge on the GUI end: sshd on the remote forwards one connection here, and this
     # socket hands it to editor-open-bridge. The forward itself is declared below, per host.
-    systemd.user.sockets = lib.mkIf editorBridge {
+    systemd.user.sockets = lib.mkIf (editorBridge && pkgs.stdenv.hostPlatform.isLinux) {
       editor-open-bridge = {
         Unit.Description = "editor-open requests forwarded from another host's ssh connection";
         Socket = {
@@ -100,7 +100,7 @@
         Install.WantedBy = ["sockets.target"];
       };
     };
-    systemd.user.services = lib.mkIf editorBridge {
+    systemd.user.services = lib.mkIf (editorBridge && pkgs.stdenv.hostPlatform.isLinux) {
       "editor-open-bridge@" = {
         Unit.Description = "Open the path an ssh session on another host asked for";
         Service = {
@@ -110,6 +110,25 @@
           StandardOutput = "socket";
           StandardError = "journal";
         };
+      };
+    };
+    launchd.agents.editor-open-bridge = lib.mkIf (editorBridge && pkgs.stdenv.hostPlatform.isDarwin) {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "${pkgs.writeShellScript "editor-open-bridge-darwin" ''
+            export PATH="/opt/homebrew/bin:/run/current-system/sw/bin:${config.home.profileDirectory}/bin:/usr/bin:/bin"
+            exec ${lib.getExe editor-open-bridge}
+          ''}"
+        ];
+        inetdCompatibility.Wait = false;
+        Sockets.Listeners = {
+          SockNodeName = "127.0.0.1";
+          SockServiceName = toString bridgePort;
+          SockType = "stream";
+          SockFamily = "IPv4";
+        };
+        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/editor-open-bridge.err.log";
       };
     };
     # The remote end needs SetEnv to reach it (sshd's AcceptEnv in modules/system/ssh/default.nix) and

@@ -54,4 +54,20 @@
       homebrew.casks = ["tailscale-app"];
     };
   };
+
+  # Expose the standalone app's CLI on PATH (mirrors obsidian-cli).
+  flake.modules.homeManager.tailscale = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: {
+    config = lib.mkIf (config.fireproof.tailscale.enable && pkgs.stdenv.hostPlatform.isDarwin) {
+      home.packages = [
+        (pkgs.writeShellScriptBin "tailscale" ''
+          exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
+        '')
+      ];
+    };
+  };
 }
