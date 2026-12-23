@@ -52,8 +52,13 @@ jobs:
           nix eval --json .#nixosConfigurations --apply builtins.attrNames \
             | jq -r '.[] | select(startswith("bootstrap"))' \
             | xargs -P 4 -I{} nix eval --no-eval-cache ".#nixosConfigurations.{}.config.system.build.isoImage.drvPath"
+          nix eval --json .#darwinConfigurations --apply builtins.attrNames \
+            | jq -r '.[]' \
+            | xargs -P 4 -I{} nix eval --no-eval-cache ".#darwinConfigurations.{}.system.drvPath"
           nix eval --json .#packages.x86_64-linux --apply 'builtins.mapAttrs (_: p: p.drvPath)'
           nix eval --json .#devShells.x86_64-linux --apply 'builtins.mapAttrs (_: p: p.drvPath)'
+          nix eval --json .#packages.aarch64-darwin --apply 'builtins.mapAttrs (_: p: p.drvPath)'
+          nix eval --json .#devShells.aarch64-darwin --apply 'builtins.mapAttrs (_: p: p.drvPath)'
       - id: plan
         name: Plan the build matrix
         env:

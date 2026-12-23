@@ -88,13 +88,16 @@ in {
   in {
     packages.age-secrets = cli;
 
-    checks = lib.optionalAttrs (system == "x86_64-linux") {
-      age-secrets = import ./_test {
-        inherit pkgs inputs;
-        inherit (config.flake) modules;
+    checks =
+      {
+        # The VM exercises the module halves, not the CLI package or its unit tests.
+        age-secrets-cli = cli;
+      }
+      // lib.optionalAttrs (system == "x86_64-linux") {
+        age-secrets = import ./_test {
+          inherit pkgs inputs;
+          inherit (config.flake) modules;
+        };
       };
-      # The VM exercises the module halves, not the CLI package or its unit tests.
-      age-secrets-cli = cli;
-    };
   };
 }
