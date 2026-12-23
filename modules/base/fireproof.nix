@@ -59,6 +59,7 @@ let
       };
 
       herdr-core.enable = c config.fireproof.desktop.enable "herdr-core and its `hc` CLI, so agents run in terminals that outlive the client and Herdr can reach this host as a machine";
+      herdr-core.mobile.enable = c config.fireproof.desktop.enable "SSH logins with the key of Herdr's phone app, which reaches this host as a machine";
       herdr-core.windowsHome = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;

@@ -6,6 +6,7 @@
     # headless: skip the heavy editor layer
     fireproof.neovim.full.enable = false;
     fireproof.herdr-core.enable = true; # reachable from Herdr as a machine
+    fireproof.herdr-core.mobile.enable = true;
     fireproof.dev.pi.roam.enable = true;
   };
 

@@ -13,12 +13,12 @@
   # Break-glass key; private half lives only in Bitwarden, not in this repo.
   backupKey = builtins.readFile ./keys/backup.pub;
   # Herdr's mobile client key. Unlike the one above it is not in the fleet-wide list:
-  # it only lands on hosts running the desktop, where Herdr's chat host listens.
+  # it only lands on hosts with fireproof.herdr-core.mobile.enable.
   mobileKey = builtins.readFile ./keys/herdr-mobile.pub;
   # builtins-only so the list is shared across all three module halves without lib at this scope.
   publicKeys = [backupKey] ++ map (h: builtins.readFile (hostKey h)) trustedHosts;
   # Each .pub already ends in "\n"; strip it so the joined file is one key per line, no blanks.
-  authorizedKeysText = builtins.concatStringsSep "\n" (map (k: builtins.replaceStrings ["\n"] [""] k) publicKeys) + "\n";
+  authorizedKeysText = keys: builtins.concatStringsSep "\n" (map (k: builtins.replaceStrings ["\n"] [""] k) keys) + "\n";
   # flake.trustedHosts only sees a literal in the card's `shared`, so catch a flag set any other way.
   trustedHostsAgree = fireproof: {
     assertion = fireproof.trusted == builtins.elem fireproof.hostname trustedHosts;
@@ -76,7 +76,7 @@ in {
 
     users.users.${username}.openssh.authorizedKeys.keys =
       publicKeys
-      ++ lib.optional config.fireproof.desktop.enable mobileKey;
+      ++ lib.optional config.fireproof.herdr-core.mobile.enable mobileKey;
   };
 
   # darwin: harden the native macOS sshd. Remote Login itself is enabled once by hand
@@ -128,13 +128,13 @@ in {
 
     # darwin sshd reads authorized_keys with StrictModes on, and a symlink into the
     # group-writable /nix/store would be rejected — so write a real file as the user
-    # (mode 600) from the shared trusted-host pubkey list. NixOS does this via
+    # (mode 600) from the same keys as a NixOS host. NixOS does this via
     # users.users.<user>.openssh.authorizedKeys, hence darwin-only here.
     home.activation.darwinAuthorizedKeys = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
       lib.hm.dag.entryAfter ["writeBoundary"] ''
         run mkdir -p "$HOME/.ssh"
         run chmod 700 "$HOME/.ssh"
-        run install -m 600 ${pkgs.writeText "authorized_keys" authorizedKeysText} "$HOME/.ssh/authorized_keys"
+        run install -m 600 ${pkgs.writeText "authorized_keys" (authorizedKeysText (publicKeys ++ lib.optional config.fireproof.herdr-core.mobile.enable mobileKey))} "$HOME/.ssh/authorized_keys"
       ''
     );
 
