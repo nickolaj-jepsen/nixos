@@ -42,6 +42,8 @@
     fi
   '';
 in {
+  flake.sshPublicKeys = publicKeys;
+
   flake.modules.nixos.ssh = {
     config,
     lib,

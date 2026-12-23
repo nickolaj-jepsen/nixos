@@ -25,7 +25,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 
 mapfile -t hosts < <(nix eval --json ".#$configurations" --apply builtins.attrNames |
-  jq -r '.[] | select(startswith("bootstrap") | not)')
+  jq -r '.[]')
 if [ "${#hosts[@]}" -eq 0 ]; then
   echo "::error::no $configurations to plan; refusing to skip the build"
   exit 1

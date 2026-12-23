@@ -221,6 +221,28 @@ provision hostname *ARGS="":
 factor hostname=`just _this-host` target='':
     scripts/factor.sh {{ hostname }} '{{ target }}'
 
+[doc('Build the recovery/installer ISO image')]
+[exit-message]
+[group('install')]
+[script]
+iso *ARGS="":
+    if ! command -v nom >/dev/null; then
+        exec {{ nixcmd }} build .#nixosConfigurations.bootstrap.config.system.build.isoImage {{ ARGS }}
+    fi
+    { {{ nixcmd }} build .#nixosConfigurations.bootstrap.config.system.build.isoImage --log-format internal-json -v {{ ARGS }} 2>&1 1>&3 \
+        | nom --json; } 3>&1
+
+[arg('device', pattern='[a-zA-Z0-9/_.:-]*')]
+[doc('Build the recovery/installer ISO and flash it to a removable USB disk (lists drives if omitted)')]
+[group('install')]
+flash-iso device='':
+    scripts/flash-iso.sh '{{ device }}'
+
+[doc('Build the recovery/installer ISO and boot it in QEMU/OVMF for testing (--headless for serial console)')]
+[group('install')]
+iso-vm *ARGS="":
+    scripts/iso-vm.sh {{ ARGS }}
+
 [arg('input', pattern='[a-zA-Z0-9._-]*')]
 [doc('Update flake.lock')]
 [exit-message]

@@ -49,6 +49,10 @@ in {
         echo "Run it as '${username}', not as root." >&2
         exit 1
       fi
+      if [ "''${1:-}" = "--software" ]; then
+        export LIBGL_ALWAYS_SOFTWARE=1
+        export GALLIUM_DRIVER=llvmpipe
+      fi
       exec start-umbriel
     '')
     gparted
@@ -62,9 +66,9 @@ in {
 
   home-manager.users.${username} = {
     imports = with modules.homeManager; [
+      clipboard
       gtk
       kitty
-      firefox-extensions
       firefox-search
       firefox-settings
       umbriel-settings
@@ -73,6 +77,7 @@ in {
       noctalia
       noctalia-bar
       noctalia-theme
+      noctalia-workspaces
     ];
     fireproof.desktop.enable = true;
     programs.noctalia.settings = {
@@ -81,10 +86,18 @@ in {
       weather.enabled = lib.mkForce false;
     };
     # Every boot is a first run.
-    programs.firefox.profiles.default.settings = {
-      "browser.aboutwelcome.enabled" = false;
-      # Otherwise each extension waits to be approved by hand.
-      "extensions.autoDisableScopes" = 0;
+    programs.firefox.profiles.default = {
+      extensions.packages = with pkgs.firefox-addons; [
+        bitwarden
+        ublock-origin
+        kagi-search
+      ];
+      settings = {
+        "browser.startup.homepage" = lib.mkForce "about:blank";
+        "browser.aboutwelcome.enabled" = false;
+        # Otherwise each extension waits to be approved by hand.
+        "extensions.autoDisableScopes" = 0;
+      };
     };
   };
 }
