@@ -124,7 +124,7 @@
         # Colour 0 is the console background, so any console that does show is the same Flexoki.
         console.colors = [c.bg c.red c.green c.yellow c.blue c.magenta c.cyan c.fg c.muted c.red c.green c.yellow c.blue c.magenta c.cyan c.whiteAlt];
 
-        # The second shows the menu, for Windows and older generations; reboot-windows bypasses it via BootNext.
+        # The second shows the menu, for older generations; reboot-windows bypasses it via BootNext.
         boot.loader.timeout = 1;
 
         # GDM's handoff: deactivate before the greeter starts, quit --retain-splash once the

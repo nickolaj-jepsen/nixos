@@ -1,5 +1,5 @@
-# The NVMe it shares with Windows, partitioned by hand: a disko layout here would wipe Windows
-# if ever run. hosts/_templates/disko/btrfs-luks.nix is the layout for a fresh disk.
+# The 970 EVO Plus, partitioned by hand; Windows and its own ESP are on the SN7100.
+# hosts/_templates/disko/btrfs-luks.nix is the layout for a fresh disk.
 {
   nixos = {
     config,
@@ -40,7 +40,6 @@
         fsType = "ext4";
         options = ["noatime" "nofail"];
       };
-      # Shared with Windows' boot manager.
       "/boot" = {
         device = "/dev/disk/by-partuuid/811a3c22-daaf-47d8-9b19-94adf986df12";
         fsType = "vfat";
