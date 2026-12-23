@@ -1,5 +1,6 @@
 # VODKA, an Xbox Series compatibility layer, run through umu and GE-Proton. Upstream ships a
 # prebuilt launcher that calls /usr/bin tools by path, so it runs in the Steam FHS environment.
+# Upstream lives at git.vodka.build; GitHub release downloads return 451.
 {
   lib,
   fetchzip,
@@ -10,11 +11,11 @@
   umu-launcher-unwrapped,
   writeShellScript,
 }: let
-  version = "0.8.1";
+  version = "0.9.1";
 
   release = fetchzip {
-    url = "https://github.com/skuza-oss/vodka/releases/download/v${version}/vodka-linux-x86_64.tar.gz";
-    hash = "sha256-t1F/sjVhFo5QFBngQNnQf8rULoYEbEnzgLyic8R4kJA=";
+    url = "https://git.vodka.build/skuza/vodka/releases/download/v${version}/vodka-linux-x86_64.tar.gz";
+    hash = "sha256-CM07qfZndpBK0jv9Vfy6cziCAbGWcAhZ3gVp+FL1w2k=";
   };
 
   # The launcher reads the GPU from /usr/bin/nvidia-smi, which must match the running driver.
@@ -86,7 +87,7 @@ in
 
     meta = {
       description = "Xbox Series compatibility layer and launcher";
-      homepage = "https://github.com/skuza-oss/vodka";
+      homepage = "https://git.vodka.build/skuza/vodka";
       sourceProvenance = [lib.sourceTypes.binaryNativeCode];
       mainProgram = "vodka";
       platforms = ["x86_64-linux"];
