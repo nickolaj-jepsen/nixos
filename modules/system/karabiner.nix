@@ -18,13 +18,19 @@
     pkgs,
     ...
   }: let
-    # Apps where Ctrl must stay Ctrl (SIGINT/readline). Add VS Code's id
-    # ("^com\\.microsoft\\.VSCode$") if its integrated terminal losing Ctrl+C bites.
-    terminalBundles = ["^net\\.kovidgoyal\\.kitty$" "^com\\.mitchellh\\.ghostty$" "^dev\\.herdr\\.app$"];
-    unlessTerminal = [
+    # Apps where Ctrl must stay Ctrl: terminals (SIGINT/readline), and Moonlight, which
+    # forwards keys to the Linux desktop and has its own Ctrl+Option+Shift hotkeys. Add VS
+    # Code's id ("^com\\.microsoft\\.VSCode$") if its integrated terminal losing Ctrl+C bites.
+    passthroughBundles = [
+      "^net\\.kovidgoyal\\.kitty$"
+      "^com\\.mitchellh\\.ghostty$"
+      "^dev\\.herdr\\.app$"
+      "^com\\.moonlight-stream\\.Moonlight$"
+    ];
+    unlessPassthrough = [
       {
         type = "frontmost_application_unless";
-        bundle_identifiers = terminalBundles;
+        bundle_identifiers = passthroughBundles;
       }
     ];
 
@@ -47,7 +53,7 @@
           modifiers = ["left_command"];
         }
       ];
-      conditions = unlessTerminal;
+      conditions = unlessPassthrough;
     };
 
     # PC-style caret nav: Home/End = line, Ctrl+Home/End = document, Ctrl+arrows =
@@ -73,7 +79,7 @@
           modifiers = toMods;
         }
       ];
-      conditions = unlessTerminal;
+      conditions = unlessPassthrough;
     };
     navRules = [
       (mkNav {
@@ -172,11 +178,11 @@
               ];
             }
             {
-              description = "Ctrl → Cmd for app shortcuts (except terminal)";
+              description = "Ctrl → Cmd for app shortcuts (except terminals, Moonlight)";
               manipulators = map mkCtrlToCmd ctrlToCmdKeys;
             }
             {
-              description = "PC-style Home/End + Ctrl-arrow word nav (except terminal)";
+              description = "PC-style Home/End + Ctrl-arrow word nav (except terminals, Moonlight)";
               manipulators = navRules;
             }
             {
