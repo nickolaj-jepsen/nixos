@@ -387,7 +387,11 @@ in {
               ];
             };
             # The native provider extension supplies Command Code's live model catalog.
-            command-code.apiKey = "!cat ${config.age.secrets.command-code-api-key.path}";
+            command-code = {
+              apiKey = "!cat ${config.age.secrets.command-code-api-key.path}";
+              # The API answers 400 `session_id_required` without one, and the extension leaves it off.
+              compat.sendSessionAffinityHeaders = true;
+            };
             # API credits; a `/login anthropic` OAuth credential would take precedence.
             anthropic.apiKey = "!cat ${config.age.secrets.anthropic-api-key.path}";
             # pi's bundled Mistral catalog predates Mistral 5.
