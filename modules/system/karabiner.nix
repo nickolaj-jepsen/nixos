@@ -20,7 +20,7 @@
   }: let
     # Apps where Ctrl must stay Ctrl (SIGINT/readline). Add VS Code's id
     # ("^com\\.microsoft\\.VSCode$") if its integrated terminal losing Ctrl+C bites.
-    terminalBundles = ["^net\\.kovidgoyal\\.kitty$" "^dev\\.herdr\\.app$"];
+    terminalBundles = ["^net\\.kovidgoyal\\.kitty$" "^com\\.mitchellh\\.ghostty$" "^dev\\.herdr\\.app$"];
     unlessTerminal = [
       {
         type = "frontmost_application_unless";
@@ -215,7 +215,7 @@
         $DRY_RUN_CMD mkdir -p "$HOME/.config/karabiner"
         $DRY_RUN_CMD rm -f "$HOME/.config/karabiner/karabiner.json"
         $DRY_RUN_CMD install -m644 ${configFile} "$HOME/.config/karabiner/karabiner.json"
-        $DRY_RUN_CMD /bin/launchctl kickstart -k "gui/$(/usr/bin/id -u)/org.pqrs.karabiner.karabiner_console_user_server" 2>/dev/null || true
+        $DRY_RUN_CMD /bin/launchctl kickstart -k "gui/$(/usr/bin/id -u)/org.pqrs.service.agent.Karabiner-Console-User-Server-v3" 2>/dev/null || true
       '';
     };
   };
