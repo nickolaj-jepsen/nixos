@@ -218,7 +218,7 @@
     uiMachine = machines:
       json.generate "herdr-ui-machine.json" {
         inherit machines;
-        checkouts = ["nixos" "dev/*" "dev/devenv-tilt/projects/*"];
+        checkouts = ["nixos" "dev/*" "dev/devenv-tilt/projects/*" "Development/*" "Development/devenv-tilt/projects/*"];
         workqueue = {
           workOrg = "Digital-Udvikling";
           agents = {

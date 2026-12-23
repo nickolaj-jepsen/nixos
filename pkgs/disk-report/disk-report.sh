@@ -76,7 +76,7 @@ claimed=(
   "$HOME"/{.npm,.pnpm-store,go/pkg/mod,.cargo/registry,.cargo/git}
   "$data_home"/{pnpm/store,Trash,Steam}
   "$HOME"/{.claude,.claude-work}/projects "$HOME"/.pi/{agent,work}/sessions
-  "$HOME"/{dev,nixos,models,vms,Downloads} "$worktree_root"
+  "$HOME"/{dev,Development,nixos,models,vms,Downloads} "$worktree_root"
 )
 if [ "$is_darwin" = 1 ]; then
   claimed+=("$HOME/.Trash" "$HOME/.colima" "$HOME/.lima" "$HOME/Library" "$HOME/Library/Caches" "$HOME/Library/Caches/Homebrew")
@@ -233,8 +233,8 @@ check_app_profiles() {
 
 check_projects() {
   local paths=() p
-  for p in "$HOME"/dev/*/ "$HOME/nixos"; do [ -d "$p" ] && paths+=("$p"); done
-  emit projects "$(bytes "$HOME/dev" "$HOME/nixos")" "projects" "~/dev and ~/nixos; biggest: $(biggest 4 "$HOME" "${paths[@]}")" \
+  for p in "$HOME"/dev/*/ "$HOME"/Development/*/ "$HOME/nixos"; do [ -d "$p" ] && paths+=("$p"); done
+  emit projects "$(bytes "$HOME/dev" "$HOME/Development" "$HOME/nixos")" "projects" "~/dev, ~/Development and ~/nixos; biggest: $(biggest 4 "$HOME" "${paths[@]}")" \
     "kondo ~/dev                       # build dirs, pick per project"
 }
 
@@ -251,7 +251,7 @@ check_system() {
 
 check_build_dirs() {
   local roots=() r report total projects
-  for r in "$HOME/dev" "$HOME/nixos" "$HOME/worktrees"; do [ -d "$r" ] && roots+=("$r"); done
+  for r in "$HOME/dev" "$HOME/Development" "$HOME/nixos" "$HOME/worktrees"; do [ -d "$r" ] && roots+=("$r"); done
   [ "${#roots[@]}" -eq 0 ] && return 0
   report=$(kondo --dry-run --older 2M "${roots[@]}" 2>/dev/null | tail -1)
   # "Projects cleaned: 0/8, Bytes deleted: 0.0B / 354.9MiB"

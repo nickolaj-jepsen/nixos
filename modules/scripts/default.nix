@@ -48,6 +48,11 @@
           if config.fireproof.desktop.editor == "vscode"
           then "code"
           else "zed";
+      }
+      ++ lib.optional (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isDarwin) {
+        id = "terminal";
+        command = "kitty";
+        dir = ["--directory" "{dir}"];
       };
     # Kitty matches the first rule, so notes come before general text files.
     kittyFileRule = match: opener: ''
