@@ -64,6 +64,11 @@ if (installedDir) {
     /lifecycleSource !== 'pi-agents:state'/,
     "lifecycle-only child spans must not clobber the launch traceparent",
   );
+  assert.doesNotMatch(
+    exportersSource,
+    /finalStatus\.error\??\.message/,
+    "upstream spans must not carry error text",
+  );
   assert.doesNotMatch(extensionSource, /in-process-subagents|subagents:child:session-created/);
   ({ AgentLifecycleTracer } = await import(
     pathToFileURL(join(installedDir, "dist", "agent-lifecycle.js")).href
@@ -156,6 +161,40 @@ test("patch wires the lifecycle tracer and drops the old in-process registry", (
   assert.doesNotMatch(added, /agentNameFromPrompt/);
   assert.doesNotMatch(added, /PI_SUBAGENT_CHILD_AGENT/);
 });
+
+test(
+  "a failed upstream span exports its error type, never its text",
+  { skip: installedDir ? false : "needs the patched package" },
+  async () => {
+    const { createOtelParentTelemetrySpan } = await import(
+      pathToFileURL(join(installedDir, "dist", "otel", "telemetry-adapter.js")).href
+    );
+    const exported = [];
+    const tracer = {
+      startSpan(name, options) {
+        exported.push(name, options);
+        return {
+          spanContext: () => ({ traceId: TRACE, spanId: "c".repeat(16), traceFlags: 1 }),
+          setAttribute: (key, value) => exported.push({ [key]: value }),
+          setAttributes: (attributes) => exported.push(attributes),
+          setStatus: (status) => exported.push(status),
+          end: () => exported.push("end"),
+        };
+      },
+    };
+    const parent = createOtelParentTelemetrySpan({ tracer });
+    await assert.rejects(
+      parent.startSpan({ name: "pi.ai.request" }, () => {
+        throw new TypeError("secret prompt text");
+      }),
+      /secret prompt text/,
+    );
+    const output = JSON.stringify(exported);
+    assert.equal(exported.at(-1), "end");
+    assert.match(output, /"error\.type":"TypeError"/);
+    assert.doesNotMatch(output, /secret prompt text/);
+  },
+);
 
 test("one span per agent run, with stable id and name", async () => {
   const { tracer, events } = harness();
