@@ -1,4 +1,4 @@
-# Fireproof's changes to @amaster.ai/pi-telemetry 0.1.40, applied from
+# Fireproof's changes to @amaster.ai/pi-telemetry 0.1.48, applied from
 # package.nix: read the Phoenix key from PI_PHOENIX_KEY_FILE instead of project
 # settings, keep error text out of spans, and turn pi-agents 0.42 lifecycle
 # snapshots into child spans parented to the main turn. Child generations,
@@ -361,7 +361,7 @@
  import { NoopRuntimeEventExporter } from './exporters.js';
  import { captureProviderHeaders, displayContent, displayMessage, hasFirstToken, modelParameters, providerDisplayInput, serializeTelemetryValue, toTelemetryValue, } from './observations.js';
  import { createTelemetryExporter } from './otel.js';
-@@ -231,6 +232,7 @@ export default function telemetryExtension(pi) {
+@@ -231,6 +232,7 @@
      const isSubagent = Boolean(inheritedTraceId && ownerPid && ownerPid !== String(process.pid));
      let presetRootTraceId = isSubagent ? undefined : inheritedTraceId;
      let exporter = new NoopRuntimeEventExporter();
@@ -369,7 +369,7 @@
      let pendingFlush;
      let localSessionId = randomUUID();
      let sessionId = isSubagent && inheritedSessionId ? inheritedSessionId : localSessionId;
-@@ -343,6 +345,15 @@ export default function telemetryExtension(pi) {
+@@ -344,6 +346,15 @@
          },
      });
      pi.on('session_start', async (_event, ctx) => {
@@ -385,7 +385,7 @@
          localSessionId = ctx.sessionManager?.getSessionId() ?? randomUUID();
          sessionId = isSubagent && inheritedSessionId ? inheritedSessionId : localSessionId;
          currentTraceId = isSubagent ? inheritedTraceId : undefined;
-@@ -359,10 +370,23 @@ export default function telemetryExtension(pi) {
+@@ -360,10 +371,23 @@
          generationOpen = false;
          boundaryFailure = {};
          toolStarts.clear();
@@ -413,7 +413,7 @@
          // One exporter/provider even when both Langfuse and a generic OTLP
          // endpoint are configured: two providers would mint different span ids for
          // the same logical span and cross-wire PI_TELEMETRY_TRACEPARENT.
-@@ -384,8 +408,6 @@ export default function telemetryExtension(pi) {
+@@ -385,8 +409,6 @@
          supportsSettlement = false;
          convertMessages = undefined;
          showStatus(ctx);
@@ -422,7 +422,7 @@
          pendingContext = undefined;
          auxiliaryTraces.clear();
          auxiliaryCounter = 0;
-@@ -405,6 +427,21 @@ export default function telemetryExtension(pi) {
+@@ -423,6 +445,21 @@
              subscriptions.push(pi.events.on('pi-telemetry:llm', (value) => {
                  return publishExactAuxiliary(value).catch(() => console.error('[pi-telemetry] auxiliary observation failed'));
              }));
@@ -442,9 +442,9 @@
 +            });
 +            subscriptions.push(agentTracer.subscribe(pi.events));
          }
-         // Keep the runtime peer optional for callers importing programmatic exporters.
-         const runtime = await import('@earendil-works/pi-coding-agent');
-@@ -577,6 +614,9 @@ export default function telemetryExtension(pi) {
+         // Prefer the runtime injected by the Pi-facing entry (`pi-entry.ts`): Pi's loader
+         // only maps static host imports, so a dynamic import fails on standard installs
+@@ -609,6 +646,9 @@
              pendingInput = undefined;
              pendingImages = [];
          }
@@ -454,7 +454,7 @@
      });
      pi.on('agent_end', async (event) => {
          if (!enabled)
-@@ -683,6 +723,7 @@ export default function telemetryExtension(pi) {
+@@ -715,6 +755,7 @@
          finalMessages = [];
          inputNumbered = false;
          boundaryFailure = {};
@@ -462,7 +462,7 @@
          restoreCorrelation();
          exporter.setContext?.({});
      }
-@@ -1152,6 +1193,13 @@ export default function telemetryExtension(pi) {
+@@ -1184,6 +1225,13 @@
      pi.on('session_shutdown', async () => {
          for (const unsubscribe of subscriptions.splice(0))
              unsubscribe();
@@ -478,7 +478,7 @@
          pendingFlush = undefined;
 --- a/dist/otel/exporters.js
 +++ b/dist/otel/exporters.js
-@@ -94,6 +94,8 @@ export class OtelRuntimeEventExporter {
+@@ -95,6 +95,8 @@
      async publish(event) {
          const redactedEvent = applyTelemetryRedaction(this.config, {
              ...event,
@@ -487,7 +487,7 @@
              ...(this.requestContext.metadata ? { contextMetadata: this.requestContext.metadata } : {}),
          });
          if (!redactedEvent?.traceId) {
-@@ -258,10 +260,15 @@ export class OtelRuntimeEventExporter {
+@@ -259,10 +261,15 @@
                      ...langfuseObservationAttributes({ input: event.details?.input, level: 'DEFAULT' }),
                  }, event), this.subagentParentContext(event));
                  this.trackOpenSpan(key, span);
@@ -507,7 +507,18 @@
                  return;
              }
              case 'subagent_completed':
-@@ -760,10 +767,8 @@ function statusFor(error) {
+@@ -476,9 +483,7 @@
+                 }
+                 if (finalStatus.status === 'error' || mergedAttrs.stop === 'error') {
+                     endAttrs['langfuse.observation.level'] = 'ERROR';
+-                    if (finalStatus.status === 'error' && finalStatus.error?.message) {
+-                        endAttrs['langfuse.observation.metadata.error'] = sanitizeUpstreamError(finalStatus.error.message);
+-                    }
++                    // Fireproof: no error text here either; error.type classifies the failure.
+                 }
+                 if (Object.keys(endAttrs).length === 0)
+                     return undefined;
+@@ -952,10 +957,8 @@
      if (!error) {
          return { code: SpanStatusCode.OK };
      }
@@ -520,3 +531,25 @@
  }
  async function waitForExport(operation) {
      return Promise.race([
+--- a/dist/otel/telemetry-adapter.js
++++ b/dist/otel/telemetry-adapter.js
+@@ -252,17 +252,11 @@
+                 }
+                 else {
+                     const errorName = finalStatus.error?.name;
+-                    const rawMessage = finalStatus.error?.message;
+-                    const sanitizedMessage = rawMessage !== undefined && rawMessage.length > 0
+-                        ? sanitizeErrorMessage(rawMessage)
+-                        : undefined;
+                     if (errorName) {
+                         otelSpan.setAttribute('error.type', sanitizeErrorMessage(errorName));
+                     }
+-                    otelSpan.setStatus({
+-                        code: SpanStatusCode.ERROR,
+-                        ...(sanitizedMessage ? { message: sanitizedMessage } : {}),
+-                    });
++                    // Fireproof: as statusFor() in exporters.js, the message can embed contents.
++                    otelSpan.setStatus({ code: SpanStatusCode.ERROR });
+                 }
+             }
+             finally {
