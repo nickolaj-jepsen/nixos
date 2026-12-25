@@ -10,6 +10,7 @@ import sys
 import time
 from collections import defaultdict
 from collections.abc import Iterator
+from glob import glob
 from pathlib import Path
 
 OUT = Path("/var/lib/node-exporter-textfile")
@@ -116,12 +117,11 @@ def service_lines() -> Iterator[str]:
 
 
 def state_lines(dumps: dict[str, str]) -> Iterator[str]:
-    for app, path in dumps.items():
-        try:
-            stat = os.stat(path)
-        except OSError:
-            continue
-        yield f'homelab_dump_timestamp_seconds{{app="{app}"}} {int(stat.st_mtime) if stat.st_size else 0}'
+    for app, pattern in dumps.items():
+        # An empty file is a dump that failed, and counts as never.
+        times = [int(s.st_mtime) if s.st_size else 0 for s in map(os.stat, glob(pattern))]
+        if times:
+            yield f'homelab_dump_timestamp_seconds{{app="{app}"}} {max(times)}'
     try:
         revision = (CURRENT / "etc/homelab-revision").read_text().strip()
     except OSError:

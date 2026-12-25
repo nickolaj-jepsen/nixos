@@ -14,6 +14,8 @@
       postgres = "${config.services.postgresqlBackup.location}/all.sql.gz";
       mariadb = "${config.services.mysqlBackup.location}/grimmory.gz";
       vaultwarden = "${config.services.vaultwarden.backupDir}/db.sqlite3";
+      # Kanidm dates the file name and keeps seven; the newest one counts.
+      kanidm = "${config.services.kanidm.server.settings.online_backup.path}/backup-*.json.gz";
     });
 
     # Everything on / above about 1 GB. du counts before btrfs compression, so the sum can pass
