@@ -258,6 +258,10 @@ def deep_check(ffmpeg: str, path: str, offset: float, seconds: float, timeout: f
             path,
             "-t",
             str(int(seconds)),
+            # The frame-rate time base rounds two frames of some files onto one timestamp,
+            # and any message counts as damage.
+            "-enc_time_base:v",
+            "demux",
             "-f",
             "null",
             "-",
