@@ -33,6 +33,7 @@
   };
 
   render = title: rule: let
+    panel = lib.splitString "/" rule.panel;
     source = query.${rule.source or "prometheus"};
   in {
     inherit title;
@@ -50,6 +51,8 @@
     annotations = lib.filterAttrs (_: v: v != null) {
       inherit (rule) summary;
       description = rule.description or null;
+      __dashboardUid__ = lib.elemAt panel 0;
+      __panelId__ = lib.elemAt panel 1;
     };
     data = [
       {
