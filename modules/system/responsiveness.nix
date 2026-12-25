@@ -35,6 +35,21 @@
           '';
         };
       };
+      # The portal opens links (xdgOpenUsePortal), and what it launches stays in its cgroup: upstream's
+      # session.slice put the whole browser beside umbriel, out of oomd's reach and killed with the portal.
+      systemd.user.services.xdg-desktop-portal = lib.mkIf config.fireproof.desktop.enable {
+        overrideStrategy = "asDropin";
+        # NixOS' default PATH would replace the session's, where the portal finds `firefox`.
+        enableDefaultPath = false;
+        # A switch stops a changed unit before it loads the new KillMode, and the browser with it.
+        restartIfChanged = false;
+        serviceConfig = {
+          Slice = "app.slice";
+          CPUWeight = 1000;
+          KillMode = "process";
+          OOMPolicy = "continue";
+        };
+      };
 
       # Gauges for scheduling delay: runqlat/runqslower (bcc), bpftrace, perf.
       programs.bcc.enable = true;
