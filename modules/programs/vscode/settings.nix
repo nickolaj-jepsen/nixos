@@ -21,6 +21,15 @@
       fireproof.writableConfigs = {
         vscode-settings.file = "${userDir}/settings.json";
         vscode-keybindings.file = "${userDir}/keybindings.json";
+        vscode-argv = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {file = ".vscode/argv.json";};
+      };
+
+      programs.vscode.argvSettings = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        # Electron picks the keyring by desktop name and does not know umbriel; VS Code then offers
+        # a hardcoded key instead.
+        password-store = "gnome-libsecret";
+        # Restates what telemetryLevel "off" wrote there, as this file replaces VS Code's own.
+        enable-crash-reporter = false;
       };
 
       programs.vscode.profiles.default = {
