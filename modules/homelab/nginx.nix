@@ -100,7 +100,8 @@
 
       # Per-domain TLS expiry gauge, read straight from the ACME certs (no network
       # probe / hairpin-NAT dependency). The Grafana cert-expiry alert is the backstop
-      # for a silently-broken renewal.
+      # for a silently-broken renewal. Configured domains only: a removed vhost leaves its
+      # cert behind in /var/lib/acme to expire.
       systemd.services.cert-expiry-gauge = {
         description = "Write ACME cert expiry timestamps for node_exporter";
         serviceConfig = {
@@ -112,7 +113,7 @@
               dir=/var/lib/node-exporter-textfile
               out="$dir/cert-expiry.prom.tmp"
               : >"$out"
-              for cert in /var/lib/acme/*/cert.pem; do
+              for cert in ${lib.escapeShellArgs (map (c: "${c.directory}/cert.pem") (lib.attrValues config.security.acme.certs))}; do
                 [ -e "$cert" ] || continue
                 domain=$(basename "$(dirname "$cert")")
                 end=$(openssl x509 -enddate -noout -in "$cert" | cut -d= -f2)
