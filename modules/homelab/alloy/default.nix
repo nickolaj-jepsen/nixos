@@ -258,6 +258,69 @@
         }
       }
 
+      // The nginx log of ../web-log.nix. Counters answer what they can; lines are for detail.
+      loki.source.file "nginx" {
+        targets    = [{ __path__ = "/var/log/nginx-shared/access.json" }]
+        forward_to = [loki.process.nginx.receiver]
+      }
+
+      loki.process "nginx" {
+        stage.json { expressions = { vhost = "", class = "", from = "", bytes = "", app_seconds = "" } }
+        stage.label_drop { values = ["filename"] }
+        stage.labels { values = { vhost = "" } }
+        stage.metrics {
+          metric.counter {
+            name              = "sent_bytes_total"
+            description       = "Body bytes sent by nginx"
+            prefix            = "homelab_nginx_"
+            source            = "bytes"
+            action            = "add"
+            max_idle_duration = "720h"
+          }
+          // Until the app answered. The full request time has the client's download in it.
+          metric.histogram {
+            name              = "app_seconds"
+            description       = "Time until the app behind nginx answered"
+            prefix            = "homelab_nginx_"
+            source            = "app_seconds"
+            buckets           = [0.1, 0.5, 2]
+            max_idle_duration = "720h"
+          }
+        }
+        stage.labels { values = { class = "", from = "" } }
+        stage.metrics {
+          metric.counter {
+            name              = "requests_total"
+            description       = "Requests to nginx"
+            prefix            = "homelab_nginx_"
+            match_all         = true
+            action            = "inc"
+            max_idle_duration = "720h"
+          }
+        }
+        stage.label_drop { values = ["from"] }
+        stage.match {
+          selector = "{vhost=~\"attic[.].*\"} |= \"\\\"path\\\":\\\"narinfo\\\"\""
+          stage.metrics {
+            metric.counter {
+              name              = "nix_cache_lookups_total"
+              description       = "Nix cache lookups: 2xx is a hit, 4xx a miss"
+              prefix            = "homelab_"
+              match_all         = true
+              action            = "inc"
+              max_idle_duration = "720h"
+            }
+          }
+        }
+        // Two thirds of all lines, and already counted.
+        stage.match {
+          selector = "{vhost=~\"attic[.].*\", class=~\"[23]xx\"}"
+          action   = "drop"
+        }
+        stage.static_labels { values = { job = "nginx", host = "homelab" } }
+        forward_to = [loki.write.grafana_cloud.receiver]
+      }
+
       loki.write "grafana_cloud" {
         endpoint {
           url = sys.env("LOKI_URL")
