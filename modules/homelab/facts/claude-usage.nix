@@ -18,7 +18,9 @@
             sudo -u metrics /run/current-system/sw/bin/facts-load "$1"
         }
         since=$(homelab claude-since)
-        claude-usage --own nickolaj-jepsen --work Digital-Udvikling --since "$since" | homelab claude
+        # First read, then send: reading all history takes two minutes, and the load may wait no longer.
+        totals=$(claude-usage --own nickolaj-jepsen --work Digital-Udvikling --since "$since")
+        homelab claude <<<"$totals"
       '';
     };
   in {
