@@ -149,8 +149,12 @@ in {
               # Load keys into the agent on first use — covers darwin, which has no
               # systemd add-ssh-keys service (below).
               AddKeysToAgent = "yes";
-              ServerAliveInterval = 60;
-              ServerAliveCountMax = 10;
+              # A dead shared connection blocks every new ssh, git and scp to its host until ssh gives
+              # up, after interval x (count + 1).
+              ServerAliveInterval = 15;
+              ServerAliveCountMax = 3;
+              # Also covers the ProxyJump chain, up to two hops.
+              ConnectTimeout = 15;
               ControlMaster = "auto";
               ControlPath = "~/.ssh/control-%C";
               ControlPersist = "10m";
