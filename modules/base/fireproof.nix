@@ -305,6 +305,7 @@ let
         };
         jellyfinPlugins.enable = c config.fireproof.homelab.enable "Manage Jellyfin plugins with Nix.";
         phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
+        grafana-pdc.enable = lib.mkEnableOption "the outbound tunnel through which Grafana Cloud queries the metrics database. Its secret needs a token from Grafana Cloud first";
         tangled = {
           enable = lib.mkEnableOption "a Tangled knot: git hosting for repositories on tangled.org";
           spindle.enable = c config.fireproof.homelab.tangled.enable "a Tangled spindle: CI for those repositories, in KVM microVMs";
@@ -333,6 +334,20 @@ let
             default = {};
             example = {"radarr.example.com"."/api" = "API-key clients";};
             description = "Locations that switch the gate off inside an SSO-gated vhost, and why: vhost, then location.";
+          };
+          tunnels = lib.mkOption {
+            type = lib.types.attrsOf (lib.types.submodule {
+              options = {
+                target = lib.mkOption {
+                  type = lib.types.str;
+                  example = "127.0.0.1:5432";
+                  description = "The one address the other end can reach.";
+                };
+                reason = lib.mkOption {type = lib.types.str;};
+              };
+            });
+            default = {};
+            description = "Services that connect out and let the other end in, past the firewall: systemd service, then what it reaches and why.";
           };
         };
         dashboard.monitors = lib.mkOption {

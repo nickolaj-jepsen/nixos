@@ -58,6 +58,9 @@
       || lib.any (i: lib.elem (builtins.elemAt opts i) ["--network" "--net"] && builtins.elemAt opts (i + 1) == "host") (lib.range 0 (lib.length opts - 2));
     publicContainers = lib.attrNames (lib.filterAttrs (_: c: lib.any (p: !lib.hasPrefix "127.0.0.1:" p) c.ports || lib.any publishes c.extraOptions || hasHostNetwork c.extraOptions) containers);
 
+    # Known by name only: nothing in a unit says that it lets the other end in.
+    tunnels = lib.filter (name: builtins.match ".*(pdc|cloudflared|ngrok|frpc|rathole|chisel|autossh).*" name != null) (lib.attrNames config.systemd.services);
+
     acceptsByHand = lib.any (s: lib.hasInfix "ACCEPT" s || lib.hasInfix "nixos-fw-accept" s || lib.hasInfix " accept" s) [fw.extraCommands (fw.extraInputRules or "")];
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
@@ -68,6 +71,8 @@
         "Gate it with services.oauth2-proxy.nginx.virtualHosts.<name>.allowed_groups."
         ++ declared "location that switches the SSO gate off" ungatedLocations declaredLocations
         "Drop the `auth_request off`."
+        ++ declared "outbound tunnel" tunnels (lib.attrNames cfg.tunnels)
+        "Remove the tunnel and publish through nginx instead."
         ++ [
           {
             assertion = fw.enable && lib.subtractLists ["lo" "tailscale0"] fw.trustedInterfaces == [];
