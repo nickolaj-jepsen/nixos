@@ -1,0 +1,2147 @@
+{
+  "annotations": [
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "hide": false,
+        "iconColor": "purple",
+        "legacyOptions": {
+          "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+          "maxLines": 100,
+          "tagKeys": "version"
+        },
+        "name": "Deploys",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-logs"
+          },
+          "group": "loki",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+            "maxLines": 100,
+            "queryType": "range",
+            "refId": "Deploys"
+          },
+          "version": "v0"
+        }
+      }
+    },
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "hide": false,
+        "iconColor": "orange",
+        "legacyOptions": {
+          "step": "5m",
+          "titleFormat": "Rebooted",
+          "useValueForTime": "on"
+        },
+        "name": "Reboots",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-prom"
+          },
+          "group": "prometheus",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "(node_boot_time_seconds{instance=\"homelab\"} and (time() - node_boot_time_seconds{instance=\"homelab\"} < 7200)) * 1000",
+            "interval": "5m",
+            "refId": "Reboots"
+          },
+          "version": "v0"
+        }
+      }
+    }
+  ],
+  "cursorSync": "Crosshair",
+  "description": "Does anything need me?",
+  "editable": true,
+  "elements": {
+    "busy": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "topk(10, 100 * sum by (service) (increase(homelab_service_cpu_seconds_total[$__range]))\n  / scalar(60 * max(count_over_time(homelab_service_cpu_seconds_total[$__range])) * count(count by (cpu) (node_cpu_seconds_total{mode='idle'}))))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (service) (homelab_service_memory_bytes)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "(100 * sum by (service) (rate(homelab_service_cpu_seconds_total[$__rate_interval])) / scalar(count(count by (cpu) (node_cpu_seconds_total{mode='idle'}))))\nor on (service) (0 * sum by (service) (last_over_time(homelab_service_cpu_seconds_total[$__range] @ end())) and on () homelab_nixos_reboot_pending)",
+                      "instant": false,
+                      "interval": "10m",
+                      "legendFormat": "{{service}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "timeSeriesTable",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "C": {
+                      "timeField": "Time"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "service",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": ["service", "Value #A", "Trend #C", "Value #B"]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Trend #C": 2,
+                      "Value #A": 1,
+                      "Value #B": 3,
+                      "service": 0
+                    },
+                    "renameByName": {
+                      "Trend #C": "CPU over time",
+                      "Value #A": "CPU",
+                      "Value #B": "Memory now",
+                      "service": "Service"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "CPU"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "group": "filterByValue",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "filters": [
+                      {
+                        "config": {
+                          "id": "isNull",
+                          "options": {}
+                        },
+                        "fieldName": "CPU"
+                      }
+                    ],
+                    "match": "any",
+                    "type": "exclude"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "CPU is the average share of the whole processor over the chosen period; each line has its own scale from zero. Memory leaves out swap and file cache. \"logins\" is everything run over ssh.",
+        "id": 10,
+        "links": [],
+        "title": "Busiest services",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No service numbers for this period",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Service"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 170
+                    },
+                    {
+                      "id": "links",
+                      "value": [
+                        {
+                          "targetBlank": false,
+                          "title": "Open CPU by service",
+                          "url": "/d/hl-machine?${__url_time_range}"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "CPU"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 2
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 90
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "CPU over time"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 2
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "fillOpacity": 15,
+                        "gradientMode": "none",
+                        "hideValue": true,
+                        "lineWidth": 1,
+                        "type": "sparkline"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "-"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Memory now"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "bytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "-"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 125
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "collectors": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (collector) (label_replace(max by (file) (time() - node_textfile_mtime_seconds), 'collector', '$1', 'file', '.*/(.*)[.]prom'))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (collector) (100 * (\n  label_replace(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(arr|nvidia|services|host-state)[.]prom'}) / 900, 'collector', '$1', 'file', '.*/(.*)[.]prom')\n  or label_replace(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/jellyfin[.]prom'}) / 7200, 'collector', '$1', 'file', '.*/(.*)[.]prom')\n  or label_replace(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/disk-parts[.]prom'}) / 18000, 'collector', '$1', 'file', '.*/(.*)[.]prom')\n  or label_replace(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/newest-photo[.]prom'}) / 28800, 'collector', '$1', 'file', '.*/(.*)[.]prom')\n  or label_replace(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(cert-expiry|media-integrity|subtitles)[.]prom'}) / 93600, 'collector', '$1', 'file', '.*/(.*)[.]prom')\n  or label_replace(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/restic[.]prom'}) / 144000, 'collector', '$1', 'file', '.*/(.*)[.]prom')\n  or label_replace(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/media-restore[.]prom'}) / 777600, 'collector', '$1', 'file', '.*/(.*)[.]prom')\n))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "collector",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": ["collector", "Value #A", "Value #B"]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {},
+                    "renameByName": {
+                      "Value #A": "Last wrote",
+                      "Value #B": "Of its limit",
+                      "collector": "Collector"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Of its limit"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "Age of each file the homelab's own scripts write. 100% is where the alert or this page calls it late.",
+        "id": 8,
+        "links": [],
+        "title": "Is each collector still writing?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Collector"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Last wrote"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Of its limit"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 100
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "no limit"
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 100
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "deploy": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (service, kind) (sum_over_time((\n  (\n    label_replace(homelab_service_memory_bytes + homelab_service_swap_bytes, 'kind', 'mem_after', '', '')\n    or label_replace(homelab_service_memory_bytes offset 1d + homelab_service_swap_bytes offset 1d, 'kind', 'mem_before', '', '')\n    or label_replace(rate(homelab_service_cpu_seconds_total[10m]), 'kind', 'cpu_after', '', '')\n    or label_replace(rate(homelab_service_cpu_seconds_total[10m] offset 1d), 'kind', 'cpu_before', '', '')\n    or label_replace(vector(1), 'kind', 'steps', '', '')\n  )\n  and on () (time() - max(node_textfile_mtime_seconds{file=~'.*/services[.]prom'}) < 300)\n  and on () (time() - 86400 - max(node_textfile_mtime_seconds{file=~'.*/services[.]prom'} offset 1d) < 300)\n  and on () (vector(time()) > scalar(max(homelab_nixos_activated_timestamp_seconds @ end())) + 900 and vector(time()) < scalar(max(homelab_nixos_activated_timestamp_seconds @ end())) + 86400)\n)[7d:10m]))\nor label_replace(label_replace(vector(0), 'kind', 'none', '', ''), 'service', 'none', '', '')",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(label_replace(\n  max by (name) (max_over_time((\n    (node_systemd_unit_state{state='failed'} == 1) * ((time() > bool scalar(max(homelab_nixos_activated_timestamp_seconds @ end()))) + 1000 * (time() > bool scalar(max(homelab_nixos_activated_timestamp_seconds @ end())) - 1200) * (time() <= bool scalar(max(homelab_nixos_activated_timestamp_seconds @ end()))))\n  )[7d:10m])) == 1\n  or (max by (name) (node_systemd_unit_state{state='failed'} == 1) unless on (name) max by (name) (max_over_time((\n    (node_systemd_unit_state{state='failed'} == 1) * ((time() > bool scalar(max(homelab_nixos_activated_timestamp_seconds @ end()))) + 1000 * (time() > bool scalar(max(homelab_nixos_activated_timestamp_seconds @ end())) - 1200) * (time() <= bool scalar(max(homelab_nixos_activated_timestamp_seconds @ end()))))\n  )[7d:10m]))),\n  'kind', 'failed', '', ''), 'service', '$1$2', 'name', '(?:(home-manager)-.*|(.*?)(?:[.]service)?)')\nor label_replace(label_replace(max by (name) (node_systemd_unit_state{state='failed'} == 1), 'kind', 'failed_now', '', ''), 'service', '$1$2', 'name', '(?:(home-manager)-.*|(.*?)(?:[.]service)?)')\nor label_replace(label_replace(time() - max(homelab_nixos_activated_timestamp_seconds), 'kind', 'age', '', ''), 'service', 'none', '', '')\nor label_replace(label_replace(count(count by (cpu) (node_cpu_seconds_total{mode='idle'})), 'kind', 'cores', '', ''), 'service', 'none', '', '')\nor label_replace(label_replace(count(homelab_nixos_reboot_pending offset 1d), 'kind', 'yesterday', '', ''), 'service', 'none', '', '')\nor label_replace(label_replace(vector(0), 'kind', 'none', '', ''), 'service', 'none', '', '')",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "__expr__"
+                    },
+                    "group": "__expr__",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expression": "WITH m AS (SELECT COALESCE((SELECT MAX(CASE WHEN kind='steps' THEN `__value__` END) FROM A), 0) AS n, (SELECT MAX(CASE WHEN kind='age' THEN `__value__` END) FROM B) AS age, (SELECT MAX(CASE WHEN kind='cores' THEN `__value__` END) FROM B) AS cores,\n  (SELECT MAX(CASE WHEN kind='yesterday' THEN `__value__` END) FROM B) AS yesterday),\ns AS (SELECT service, 100 * COALESCE(MAX(CASE WHEN kind='cpu_before' THEN `__value__` END), 0) / MAX(m.n * m.cores) AS cb, 100 * COALESCE(MAX(CASE WHEN kind='cpu_after' THEN `__value__` END), 0) / MAX(m.n * m.cores) AS ca,\n  COALESCE(MAX(CASE WHEN kind='mem_before' THEN `__value__` END), 0) / MAX(m.n) / 1048576 AS mb, COALESCE(MAX(CASE WHEN kind='mem_after' THEN `__value__` END), 0) / MAX(m.n) / 1048576 AS ma\n  FROM A CROSS JOIN m WHERE service NOT REGEXP '^(logins|nix-daemon|restic-.*|facts-.*|disk-parts|postgresqlBackup|mysql-backup|backup-.*|.*-db-(dump|backup)|media-(integrity|restore-verify)|subtitle-coverage|nh-clean|nix-optimise|docker-prune|fstrim|btrfs-scrub.*|recyclarr|none|)$' AND m.n >= 6 AND m.age <= 604800 GROUP BY service),\nr AS (\n  SELECT 1 AS ord, 0 AS size, CONCAT(f.service, ' failed') AS what, NULL AS was, CASE WHEN g.service IS NULL THEN 'not failed now' ELSE 'still failed' END AS isnow\n  FROM (SELECT service FROM B WHERE kind='failed') f LEFT JOIN (SELECT service FROM B WHERE kind='failed_now') g ON g.service = f.service CROSS JOIN m WHERE m.age <= 604800\n  UNION ALL\n  SELECT 2, 0, CASE WHEN age IS NULL THEN 'Cannot tell: the homelab sends no deploy time'\n    WHEN age > 604800 THEN 'The last deploy was over a week ago: too long to compare'\n    WHEN age < 5400 AND yesterday IS NOT NULL THEN 'CPU and memory: too early to compare, look again 90 minutes after the deploy'\n    ELSE 'CPU and memory: cannot compare, there are no numbers from the same hours the day before' END, NULL, NULL FROM m WHERE n < 6 OR age > 604800 OR age IS NULL\n  UNION ALL\n  SELECT CASE WHEN ca > cb THEN 3 ELSE 5 END, ABS(ca - cb), CONCAT(service, CASE WHEN ca > cb THEN ' uses more CPU' ELSE ' uses less CPU' END), CASE WHEN cb < 0.1 THEN 'under 0.1 %' ELSE CONCAT(ROUND(cb, 1), ' %') END, CASE WHEN ca < 0.1 THEN 'under 0.1 %' ELSE CONCAT(ROUND(ca, 1), ' %') END\n  FROM s WHERE ABS(ca - cb) >= 0.5 AND (ca >= 1.5 * cb OR cb >= 1.5 * ca)\n  UNION ALL\n  SELECT CASE WHEN ma > mb THEN 4 ELSE 6 END, ABS(ma - mb), CONCAT(service, CASE WHEN ma > mb THEN ' uses more memory' ELSE ' uses less memory' END),\n    CASE WHEN mb < 50 THEN 'under 50 MiB' WHEN mb < 1000 THEN CONCAT(ROUND(mb), ' MiB') ELSE CONCAT(ROUND(mb / 1024, 1), ' GiB') END,\n    CASE WHEN ma < 50 THEN 'under 50 MiB' WHEN ma < 1000 THEN CONCAT(ROUND(ma), ' MiB') ELSE CONCAT(ROUND(ma / 1024, 1), ' GiB') END\n  FROM s WHERE ABS(ma - mb) >= 200 AND (ma >= 1.3 * mb OR mb >= 1.3 * ma)\n)\nSELECT what AS `What changed`, was AS `Before`, isnow AS `After` FROM r ORDER BY ord, size DESC LIMIT 12",
+                      "type": "sql"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Compares the first day after the deploy with the same hours the day before; failed units are all since the deploy. CPU is the share of the whole processor, memory includes swap. Listed from half a percent or 200 MiB. A restarted service starts small, so less memory says little at first. Scheduled jobs are left out; a reboot counts as a deploy.",
+        "id": 9,
+        "links": [],
+        "title": "What did the last deploy change?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "Nothing changed clearly",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "What changed"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "auto",
+                        "wrapText": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Before"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 120
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "After"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "still failed": {
+                              "color": "orange",
+                              "index": 0,
+                              "text": "still failed"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "fired": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-alert-state-history"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "{from=\"state-history\"} | json ruleTitle=\"ruleTitle\", previous=\"previous\", current=\"current\", fingerprint=\"fingerprint\", severity=\"labels.severity\", app=\"labels.app\", name=\"labels.name\" | current=~\"Alerting.*\" or previous=~\"Alerting.*\" | keep ruleTitle, previous, current, fingerprint, severity, app, name",
+                      "maxLines": 1000,
+                      "queryType": "range"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "__expr__"
+                    },
+                    "group": "__expr__",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expression": "WITH l AS (SELECT `Time` AS t, JSON_UNQUOTE(JSON_EXTRACT(labels,'$.ruleTitle')) AS alert, JSON_UNQUOTE(JSON_EXTRACT(labels,'$.current')) AS cur,\n  JSON_UNQUOTE(JSON_EXTRACT(labels,'$.fingerprint')) AS fp,\n  CONCAT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(labels,'$.app')),''), COALESCE(JSON_UNQUOTE(JSON_EXTRACT(labels,'$.name')),'')) AS about,\n  JSON_UNQUOTE(JSON_EXTRACT(labels,'$.severity')) AS severity FROM A),\ne AS (SELECT l.*, LEAD(t) OVER (PARTITION BY alert, fp ORDER BY t) AS cleared FROM l)\nSELECT alert AS Alert, CASE WHEN about LIKE 'home-manager-%' THEN 'home-manager' ELSE about END AS About, severity AS Severity, t AS Fired, cleared AS Cleared,\n  COALESCE(UNIX_TIMESTAMP(cleared), UNIX_TIMESTAMP()) - UNIX_TIMESTAMP(t) AS Lasted\nFROM e WHERE cur LIKE 'Alerting%' ORDER BY t DESC",
+                      "type": "sql"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "timeFrom": "28d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "An alert that is still firing has no end and counts up to now.",
+        "id": 7,
+        "links": [],
+        "title": "Alerts that fired, last 28 days",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No alert fired",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Lasted"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Severity"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "About"
+                  },
+                  "properties": [
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Cleared"
+                  },
+                  "properties": [
+                    {
+                      "id": "noValue",
+                      "value": "still firing"
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "free": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-usage"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (\n  label_replace(max(grafanacloud_instance_active_series) / max(grafanacloud_org_metrics_included_series), 'limit', 'Metric series, now', '', '')\n  or label_replace(max(grafanacloud_org_metrics_billable_series) / max(grafanacloud_org_metrics_included_series), 'limit', 'Metric series, billed this month', '', '')\n  or label_replace(max(grafanacloud_org_logs_usage) / max(grafanacloud_org_logs_included_usage), 'limit', 'Logs written this month', '', '')\n  or label_replace(max(grafanacloud_org_sm_billable_check_executions) / max(grafanacloud_org_sm_included_check_executions), 'limit', 'Outside checks this month', '', '')\n)",
+                      "instant": true,
+                      "legendFormat": "{{limit}}",
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-usage"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (sum_over_time((sum(grafanacloud_logs_instance_query_bytes:rate5m) * 300 and on () (month() == on () month(max(timestamp(grafanacloud_org_logs_usage @ end())))))[31d:5m]) / 1e9) / (max(grafanacloud_org_logs_included_query_to_ingest_ratio) * max(grafanacloud_org_logs_usage))",
+                      "instant": true,
+                      "legendFormat": "Logs read this month",
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "The billed series stay over 100% until 1 January, whatever is sent now: the month was over the limit before 25 December. It cost nothing.",
+        "id": 5,
+        "links": [],
+        "title": "Used of the free Grafana plan",
+        "vizConfig": {
+          "group": "bargauge",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "decimals": 0,
+                "max": 100,
+                "min": 0,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 75
+                    },
+                    {
+                      "color": "red",
+                      "value": 100
+                    }
+                  ]
+                },
+                "unit": "percent"
+              },
+              "overrides": []
+            },
+            "options": {
+              "displayMode": "basic",
+              "namePlacement": "top",
+              "orientation": "horizontal",
+              "reduceOptions": {
+                "calcs": ["lastNotNull"],
+                "fields": "",
+                "values": false
+              },
+              "showUnfilled": true,
+              "valueMode": "text"
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "limits": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (\n  label_replace(100 * (1 - max(node_filesystem_avail_bytes{mountpoint='/'}) / max(node_filesystem_size_bytes{mountpoint='/'})) / 85, 'what', 'System disk', '', '')\n  or label_replace(100 * (1 - max(node_filesystem_avail_bytes{mountpoint='/mnt/data'}) / max(node_filesystem_size_bytes{mountpoint='/mnt/data'})) / 85, 'what', 'Media pool', '', '')\n  or label_replace((time() - max(homelab_restic_last_success_timestamp_seconds)) / (40 * 3600), 'what', 'Offsite backup', '', '')\n  or label_replace((time() - max(homelab_media_restore_last_success_timestamp_seconds)) / (9 * 86400), 'what', 'Restore test', '', '')\n  or label_replace(count({__name__!=''}) / 7500, 'what', 'Metric series', '', '')\n  or label_replace(max(floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40) + floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^32) % 256 / 100) / 100, 'what', 'SSD wear', '', '')\n)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_join(count_values by (what, suffix) ('n', round(\n  label_replace(label_replace(100 * (1 - max(node_filesystem_avail_bytes{mountpoint='/'}) / max(node_filesystem_size_bytes{mountpoint='/'})), 'what', 'System disk', '', ''), 'suffix', '% used', '', '')\n  or label_replace(label_replace(100 * (1 - max(node_filesystem_avail_bytes{mountpoint='/mnt/data'}) / max(node_filesystem_size_bytes{mountpoint='/mnt/data'})), 'what', 'Media pool', '', ''), 'suffix', '% used', '', '')\n  or label_replace(label_replace((time() - max(homelab_restic_last_success_timestamp_seconds)) / 3600, 'what', 'Offsite backup', '', ''), 'suffix', 'h ago', '', '')\n  or label_replace(label_replace((time() - max(homelab_media_restore_last_success_timestamp_seconds)) / 86400, 'what', 'Restore test', '', ''), 'suffix', 'days ago', '', '')\n  or label_replace(label_replace(count({__name__!=''}), 'what', 'Metric series', '', ''), 'suffix', 'in use', '', '')\n  or label_replace(label_replace(max(floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40)), 'what', 'SSD wear', '', ''), 'suffix', '% of rated life', '', '')\n)), 'now', ' ', 'n', 'suffix')",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "86400 * (\n  label_replace((max(node_filesystem_avail_bytes{mountpoint='/'}) - 0.15 * max(node_filesystem_size_bytes{mountpoint='/'})) / (-deriv(max(node_filesystem_avail_bytes{mountpoint='/'})[7d:10m]) > 0) / 86400, 'what', 'System disk', '', '')\n  or label_replace((max(node_filesystem_avail_bytes{mountpoint='/mnt/data'}) - 0.15 * max(node_filesystem_size_bytes{mountpoint='/mnt/data'})) / (-deriv(max(node_filesystem_avail_bytes{mountpoint='/mnt/data'})[7d:10m]) > 0) / 86400, 'what', 'Media pool', '', '')\n  or label_replace(40 / 24 - (time() - max(homelab_restic_last_success_timestamp_seconds)) / 86400, 'what', 'Offsite backup', '', '')\n  or label_replace(9 - (time() - max(homelab_media_restore_last_success_timestamp_seconds)) / 86400, 'what', 'Restore test', '', '')\n  or label_replace((100 - max(floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40) + floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^32) % 256 / 100)) / (deriv(max(floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40) + floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^32) % 256 / 100)[13d:1h]) > 0) / 86400, 'what', 'SSD wear', '', '')\n)\nor label_replace(vector(-1), 'what', 'Metric series', '', '')",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "what",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": ["what", "Value #A", "now", "Value #C"]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Value #A": 2,
+                      "Value #C": 3,
+                      "now": 1,
+                      "what": 0
+                    },
+                    "renameByName": {
+                      "Value #A": "Of its limit",
+                      "Value #C": "Reaches it in",
+                      "now": "Now",
+                      "what": "What"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Of its limit"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "100% is where the alert fires. SSD wear has no alert; 100% is the life the maker promises.",
+        "id": 4,
+        "links": [],
+        "title": "How close is each thing to its alert?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "What"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 160
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Now"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 170
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Of its limit"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 100
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 90
+                          },
+                          {
+                            "color": "red",
+                            "value": 100
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Reaches it in"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "not growing"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "-1": {
+                              "index": 0,
+                              "text": "see Monitoring"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "needs": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (what, detail, bad, level, to) (label_join(count_values by (what, detail, suffix, level, to) ('n', round(label_replace(\n  label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_join(\n    label_replace((count_over_time(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting'}[13d]) and GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting'}) / 60 >= 1, 'suffix', 'h firing', '', '')\n    or label_replace((count_over_time(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting'}[13d]) and GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting'}) < 60, 'suffix', 'min firing', '', ''),\n    'raw', ' ', 'app', 'name', 'mountpoint', 'domain', 'device', 'serial_number', 'unit'), 'detail', '$1', 'raw', ' *(.*?) *'), 'target', ' ', 'alertname', 'job'), 'detail', '$1', 'target', 'MetricsTargetDown prometheus[.]scrape[.](.*)'), 'detail', '$1', 'file', '.*/(.*)[.]prom'),\n    'what', 'Alert: $1', 'alertname', '(.*)'), 'to', 'alerting/grafana/$1/view', 'grafana_rule_uid', '(.*)'),\n    'level', '3 later', '', ''), 'level', '1 now', 'severity', 'urgent')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    sum_over_time(node_systemd_unit_state{state='failed'}[1d]) and (node_systemd_unit_state{state='failed'} == 1) unless on (name) GRAFANA_ALERTS{grafana_alertstate='alerting', name!=''},\n    'what', 'Service failed', '', ''), 'detail', '$1', 'name', '(.*)'), 'suffix', 'min', '', ''), 'level', '3 later', '', ''), 'to', 'd/hl-machine', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'}) / 86400 / (min by (mountpoint) (\n      label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[3d:10m]), 'w', '3', '', '')\n      or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]), 'w', '7', '', '')) > 0) < 30\n    unless on (mountpoint) GRAFANA_ALERTS{grafana_alertstate='alerting', mountpoint!=''},\n    'what', 'Disk fills up', '', ''), 'detail', '$1', 'mountpoint', '(.*)'), 'suffix', 'days left at most', '', ''), 'level', '3 later', '', ''), 'to', 'd/hl-storage', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    max((time() - homelab_restic_last_success_timestamp_seconds) / 3600) > 40 unless on () GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='BackupStale'},\n    'what', 'Backup is old', '', ''), 'detail', 'offsite', '', ''), 'suffix', 'h since the last one', '', ''), 'level', '1 now', '', ''), 'to', 'd/hl-storage?dtab=backups', '', '')\n  or\n  label_replace(label_replace(label_replace(\n    (label_replace(label_replace(max by (app) (time() - (homelab_dump_timestamp_seconds > 0)) / 3600 > 40, 'what', 'Database dump is old', '', ''), 'suffix', 'h since the last one', '', '')\n    or label_replace(label_replace(max by (app) (homelab_dump_timestamp_seconds == 0), 'what', 'Database dump is empty', '', ''), 'suffix', 'bytes in the last one', '', ''))\n    and on () (time() - max(node_textfile_mtime_seconds{file=~'.*/host-state[.]prom'}) <= 900)\n    unless on (app) label_replace(label_replace(label_replace(GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='DumpBackupFailed'}, 'app', 'postgres', 'name', 'postgresql.*'), 'app', 'mariadb', 'name', 'mysql.*'), 'app', 'vaultwarden', 'name', '.*vaultwarden.*'),\n    'detail', '$1', 'app', '(.*)'), 'level', '1 now', '', ''), 'to', 'd/hl-storage?dtab=backups', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    max((time() - homelab_media_restore_last_success_timestamp_seconds) / 86400) > 8 unless on () GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='MediaRestoreOverdue'},\n    'what', 'Restore test is late', '', ''), 'detail', 'databases', '', ''), 'suffix', 'days since the last one', '', ''), 'level', '3 later', '', ''), 'to', 'd/hl-storage?dtab=backups', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    (max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(arr|nvidia)[.]prom'}) > 900\n    or (max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(services|host-state)[.]prom'}) > 900 unless on (file) GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='HostGaugesStale'})\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/jellyfin[.]prom'}) > 7200\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/disk-parts[.]prom'}) > 18000\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/newest-photo[.]prom'}) > 28800\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(cert-expiry|media-integrity|subtitles)[.]prom'}) > 93600) / 60,\n    'what', 'Collector is late', '', ''), 'detail', '$1', 'file', '.*/(.*)[.]prom'), 'suffix', 'min since the last write', '', ''), 'level', '3 later', '', ''), 'to', 'd/hl-home?dtab=monitoring', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    60 - sum_over_time(up{instance='homelab'}[1h]) and up{instance='homelab'} == 0 unless on (job) GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='MetricsTargetDown'},\n    'what', 'Exporter does not answer', '', ''), 'detail', '$1', 'job', 'prometheus[.]scrape[.](.*)'), 'suffix', 'min in the last hour', '', ''), 'level', '3 later', '', ''), 'to', 'd/hl-home?dtab=monitoring', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    5 * absent(up{instance='homelab', job='prometheus.scrape.node'}),\n    'what', 'Homelab sends no metrics', '', ''), 'detail', 'the rest of this page is blind', '', ''), 'suffix', 'min or more', '', ''), 'level', '2 blind', '', ''), 'to', 'd/hl-home?dtab=monitoring', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    count(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate=~'error|nodata'}) > 0,\n    'what', 'Alert rules cannot read their data', '', ''), 'detail', 'an alert may be missed', '', ''), 'suffix', 'rules', '', ''), 'level', '2 blind', '', ''), 'to', 'alerting/list', '', '')\n  or\n  label_replace(label_replace(label_replace(label_replace(label_replace(\n    count({__name__!=''}) > 7500 unless on () GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='GrafanaSeriesNearLimit'},\n    'what', 'Too many metric series', '', ''), 'detail', 'own limit 7500, free limit 10000', '', ''), 'suffix', 'series', '', ''), 'level', '3 later', '', ''), 'to', 'd/hl-home?dtab=monitoring', '', '')\n, 'detail', 'home-manager', 'detail', 'home-manager-.*'))), 'bad', ' ', 'n', 'suffix'))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {
+                      "Time": true,
+                      "Value": true
+                    },
+                    "indexByName": {
+                      "bad": 3,
+                      "detail": 2,
+                      "level": 0,
+                      "to": 4,
+                      "what": 1
+                    },
+                    "renameByName": {
+                      "bad": "How bad",
+                      "detail": "Where",
+                      "level": "When",
+                      "what": "What"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": false,
+                        "field": "When"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "Alerts that are firing, plus problems no alert covers yet. Click a row's name to open the page that explains it.",
+        "id": 2,
+        "links": [],
+        "title": "What needs you",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "Nothing needs you",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "to"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.hideFrom",
+                      "value": {
+                        "viz": true
+                      }
+                    },
+                    {
+                      "id": "custom.hidden",
+                      "value": true
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "When"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 170
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "1 now": {
+                              "color": "red",
+                              "index": 0,
+                              "text": "Act now"
+                            },
+                            "2 blind": {
+                              "color": "purple",
+                              "index": 1,
+                              "text": "Cannot tell"
+                            },
+                            "3 later": {
+                              "color": "orange",
+                              "index": 2,
+                              "text": "When you have time"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "What"
+                  },
+                  "properties": [
+                    {
+                      "id": "links",
+                      "value": [
+                        {
+                          "targetBlank": false,
+                          "title": "Open what explains this",
+                          "url": "/${__data.fields.to}"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Where"
+                  },
+                  "properties": [
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "/": {
+                              "index": 0,
+                              "text": "System disk"
+                            },
+                            "/mnt/data": {
+                              "index": 1,
+                              "text": "Media pool"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "series": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-usage"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max(max_over_time(grafanacloud_instance_active_series[1d]))",
+                      "instant": false,
+                      "legendFormat": "Active",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-usage"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max(grafanacloud_org_metrics_billable_series)",
+                      "instant": false,
+                      "legendFormat": "Billed",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-usage"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max(grafanacloud_org_metrics_included_series)",
+                      "instant": false,
+                      "legendFormat": "Free",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "395d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Highest count of each day. The dashed line is what the free plan includes.",
+        "id": 6,
+        "links": [],
+        "title": "Metric series, last 13 months",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "fillOpacity": 0,
+                  "lineWidth": 2,
+                  "showPoints": "never"
+                },
+                "decimals": 0,
+                "min": 0,
+                "unit": "locale"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Active"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 10
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Billed"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Free"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "orange",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.lineStyle",
+                      "value": {
+                        "dash": [8, 8],
+                        "fill": "dash"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "timeline": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(\n  3 * max by (alertname) (max_over_time(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting'}[$__interval]))\n  or on (alertname)\n  0 * max by (alertname) (last_over_time(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting'}[$__range] @ end())),\n  'row', 'Alert: $1', 'alertname', '(.*)')",
+                      "instant": false,
+                      "legendFormat": "{{row}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(label_replace(\n  2 * max by (name) (max_over_time(node_systemd_unit_state{state='failed'}[$__interval]))\n  and on (name) (max by (name) (max_over_time(node_systemd_unit_state{state='failed'}[$__range] @ end())) == 1),\n  'row', 'Failed: $1', 'name', '(.*?)(?:[.]service)?'), 'row', 'Failed: home-manager', 'name', 'home-manager-.*')",
+                      "instant": false,
+                      "legendFormat": "{{row}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(\n  (max by (name) (max_over_time(node_systemd_unit_state{state='activating', name=~'(restic-backups-homelab|postgresqlBackup|media-integrity|media-restore-verify|nh-clean|fstrim)[.]service'}[$__interval]))\n  or\n  max by (name) (max_over_time(node_systemd_unit_state{state='active', name=~'(nix-optimise|btrfs-scrub@-)[.]service'}[$__interval])))\n  and on (name) (max by (name) (max_over_time(node_systemd_unit_state{state=~'activating|active', name=~'(restic-backups-homelab|postgresqlBackup|media-integrity|media-restore-verify|nh-clean|fstrim|nix-optimise|btrfs-scrub@-)[.]service'}[$__range] @ end())) == 1),\n  'row', '$1', 'name', '(.*)[.]service')",
+                      "instant": false,
+                      "legendFormat": "{{row}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "1m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Only things that did something in this period get a row. Vertical marks are deploys and reboots. Jobs shorter than a minute can be missed.",
+        "id": 3,
+        "links": [],
+        "title": "What happened",
+        "vizConfig": {
+          "group": "state-timeline",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "fillOpacity": 85,
+                  "lineWidth": 0
+                },
+                "mappings": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "transparent",
+                        "index": 0,
+                        "text": "quiet"
+                      },
+                      "1": {
+                        "color": "blue",
+                        "index": 1,
+                        "text": "running"
+                      },
+                      "2": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "failed"
+                      },
+                      "3": {
+                        "color": "red",
+                        "index": 3,
+                        "text": "firing"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ],
+                "noValue": "Nothing happened"
+              },
+              "overrides": []
+            },
+            "options": {
+              "alignValue": "left",
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": false
+              },
+              "mergeValues": true,
+              "rowHeight": 0.7,
+              "showValue": "never",
+              "tooltip": {
+                "mode": "single"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "verdict": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum(\n  label_replace(count(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting', severity!='urgent'}), 'part', 'alerts', '', '')\n  or label_replace(10000 * count(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate='alerting', severity='urgent'}), 'part', 'urgent', '', '')\n  or label_replace(count(node_systemd_unit_state{state='failed'} == 1 unless on (name) GRAFANA_ALERTS{grafana_alertstate='alerting', name!=''}), 'part', 'units', '', '')\n  or label_replace(count(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'}) / 86400 / (min by (mountpoint) (\n      label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[3d:10m]), 'w', '3', '', '')\n      or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]), 'w', '7', '', '')) > 0) < 30\n    unless on (mountpoint) GRAFANA_ALERTS{grafana_alertstate='alerting', mountpoint!=''}), 'part', 'disks', '', '')\n  or label_replace(10000 * count(max((time() - homelab_restic_last_success_timestamp_seconds) / 3600) > 40 unless on () GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='BackupStale'}), 'part', 'backup', '', '')\n  or label_replace(10000 * count((max by (app) (time() - (homelab_dump_timestamp_seconds > 0)) / 3600 > 40\n    or max by (app) (homelab_dump_timestamp_seconds == 0))\n    and on () (time() - max(node_textfile_mtime_seconds{file=~'.*/host-state[.]prom'}) <= 900)\n    unless on (app) label_replace(label_replace(label_replace(GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='DumpBackupFailed'}, 'app', 'postgres', 'name', 'postgresql.*'), 'app', 'mariadb', 'name', 'mysql.*'), 'app', 'vaultwarden', 'name', '.*vaultwarden.*')), 'part', 'dumps', '', '')\n  or label_replace(count(max((time() - homelab_media_restore_last_success_timestamp_seconds) / 86400) > 8 unless on () GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='MediaRestoreOverdue'}), 'part', 'drill', '', '')\n  or label_replace(count(max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(arr|nvidia)[.]prom'}) > 900\n    or (max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(services|host-state)[.]prom'}) > 900 unless on (file) GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='HostGaugesStale'})\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/jellyfin[.]prom'}) > 7200\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/disk-parts[.]prom'}) > 18000\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/newest-photo[.]prom'}) > 28800\n    or max by (file) (time() - node_textfile_mtime_seconds{file=~'.*/(cert-expiry|media-integrity|subtitles)[.]prom'}) > 93600), 'part', 'collectors', '', '')\n  or label_replace(count(up{instance='homelab'} == 0 unless on (job) GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='MetricsTargetDown'}), 'part', 'exporters', '', '')\n  or label_replace(100 * count(absent(up{instance='homelab', job='prometheus.scrape.node'})), 'part', 'silent', '', '')\n  or label_replace(100 * count(count(GRAFANA_ALERTS{alertstate='firing', grafana_alertstate=~'error|nodata'}) > 0), 'part', 'rules', '', '')\n  or label_replace(count(count({__name__!=''}) > 7500 unless on () GRAFANA_ALERTS{grafana_alertstate='alerting', alertname='GrafanaSeriesNearLimit'}), 'part', 'series', '', '')\n) or vector(0)",
+                      "instant": true,
+                      "legendFormat": "Now",
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "The worst of the list beside it. Urgent alerts, old backups and old or empty database dumps mean act now. \"Cannot tell\" means the homelab is silent or the alert rules cannot read their data.",
+        "id": 1,
+        "links": [],
+        "title": "Right now",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "mappings": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "semi-dark-green",
+                        "index": 0,
+                        "text": "All good"
+                      }
+                    },
+                    "type": "value"
+                  },
+                  {
+                    "options": {
+                      "from": 1,
+                      "result": {
+                        "color": "semi-dark-orange",
+                        "index": 1,
+                        "text": "When you have time"
+                      },
+                      "to": 99
+                    },
+                    "type": "range"
+                  },
+                  {
+                    "options": {
+                      "from": 100,
+                      "result": {
+                        "color": "semi-dark-purple",
+                        "index": 2,
+                        "text": "Cannot tell"
+                      },
+                      "to": 9999
+                    },
+                    "type": "range"
+                  },
+                  {
+                    "options": {
+                      "from": 10000,
+                      "result": {
+                        "color": "semi-dark-red",
+                        "index": 3,
+                        "text": "Act now"
+                      },
+                      "to": 10000000
+                    },
+                    "type": "range"
+                  }
+                ],
+                "noValue": "Cannot tell",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "background_solid",
+              "graphMode": "none",
+              "justifyMode": "center",
+              "reduceOptions": {
+                "calcs": ["lastNotNull"],
+                "fields": "",
+                "values": false
+              },
+              "textMode": "value"
+            }
+          },
+          "version": ""
+        }
+      }
+    }
+  },
+  "layout": {
+    "kind": "TabsLayout",
+    "spec": {
+      "tabs": [
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "verdict"
+                      },
+                      "height": 7,
+                      "width": 7,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "needs"
+                      },
+                      "height": 7,
+                      "width": 17,
+                      "x": 7,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "timeline"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 7
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "deploy"
+                      },
+                      "height": 12,
+                      "width": 12,
+                      "x": 0,
+                      "y": 16
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "busy"
+                      },
+                      "height": 12,
+                      "width": 12,
+                      "x": 12,
+                      "y": 16
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "limits"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 28
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Now"
+          }
+        },
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "free"
+                      },
+                      "height": 10,
+                      "width": 9,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "series"
+                      },
+                      "height": 10,
+                      "width": 15,
+                      "x": 9,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "fired"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 10
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "collectors"
+                      },
+                      "height": 14,
+                      "width": 24,
+                      "x": 0,
+                      "y": 19
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Monitoring"
+          }
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": ["hl"],
+      "targetBlank": false,
+      "title": "Homelab",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "preload": false,
+  "tags": ["hl"],
+  "timeSettings": {
+    "autoRefresh": "1m",
+    "autoRefreshIntervals": ["1m", "5m", "15m"],
+    "fiscalYearStartMonth": 0,
+    "from": "now-24h",
+    "hideTimepicker": false,
+    "timezone": "browser",
+    "to": "now",
+    "weekStart": "monday"
+  },
+  "title": "Home",
+  "variables": []
+}

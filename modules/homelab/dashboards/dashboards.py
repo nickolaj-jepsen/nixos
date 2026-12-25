@@ -60,7 +60,8 @@ def main() -> None:
         file = args.folder / f"{uid}.json"
         live = request(f"{api}/{uid}")
         old = text(live["spec"]) if live else ""
-        new = file.read_text() if file.exists() else ""
+        # Parsed first: `just fmt` lays the files out in its own way.
+        new = text(json.loads(file.read_text())) if file.exists() else ""
         if old == new:
             continue
         changed = True

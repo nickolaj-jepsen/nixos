@@ -1,0 +1,1749 @@
+{
+  "annotations": [
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [2, 5]
+        },
+        "hide": false,
+        "iconColor": "purple",
+        "legacyOptions": {
+          "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+          "maxLines": 100,
+          "tagKeys": "version"
+        },
+        "name": "Deploys",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-logs"
+          },
+          "group": "loki",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+            "maxLines": 100,
+            "queryType": "range",
+            "refId": "Deploys"
+          },
+          "version": "v0"
+        }
+      }
+    },
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [2, 5]
+        },
+        "hide": false,
+        "iconColor": "orange",
+        "legacyOptions": {
+          "step": "5m",
+          "titleFormat": "Rebooted",
+          "useValueForTime": "on"
+        },
+        "name": "Reboots",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-prom"
+          },
+          "group": "prometheus",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "(node_boot_time_seconds{instance=\"homelab\"} and (time() - node_boot_time_seconds{instance=\"homelab\"} < 7200)) * 1000",
+            "interval": "5m",
+            "refId": "Reboots"
+          },
+          "version": "v0"
+        }
+      }
+    }
+  ],
+  "cursorSync": "Crosshair",
+  "description": "Which sites are used, and do they work?",
+  "editable": true,
+  "elements": {
+    "cache": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum(\n  increase(homelab_nginx_sent_bytes_total{vhost=~'attic[.].*'}[1d] offset -1d)\n  or label_replace((min_over_time(homelab_nginx_sent_bytes_total{vhost=~'attic[.].*'}[1d] offset -1d) unless last_over_time(homelab_nginx_sent_bytes_total[10m])) and on () count(last_over_time(up{instance='homelab'}[10m])), 'born', '1', '', '')\n)",
+                      "instant": false,
+                      "legendFormat": "Sent",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (sum(increase(homelab_nix_cache_lookups_total{class='2xx'}[1d] offset -1d)) or vector(0)) / (sum(increase(homelab_nix_cache_lookups_total{class=~'2xx|4xx'}[1d] offset -1d)) >= 50)",
+                      "instant": false,
+                      "legendFormat": "Hit rate",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Hit rate is the share of lookups the cache could answer, on days with at least 50. Today is not finished. Counted since 25 December 2026.",
+        "id": 4,
+        "links": [],
+        "title": "Nix cache per day: sent and hit rate, last 13 days",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 60,
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.7,
+                  "drawStyle": "bars",
+                  "fillOpacity": 80,
+                  "lineWidth": 0,
+                  "showPoints": "never"
+                },
+                "min": 0,
+                "unit": "decbytes"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Sent"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Hit rate"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 100
+                    },
+                    {
+                      "id": "custom.axisPlacement",
+                      "value": "right"
+                    },
+                    {
+                      "id": "custom.drawStyle",
+                      "value": "line"
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 2
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.showPoints",
+                      "value": "always"
+                    },
+                    {
+                      "id": "custom.pointSize",
+                      "value": 7
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "errors": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum(count_over_time({job=\"nginx\", class=\"5xx\"} != \"${__to:date:YYYYMMDDHHmm}\" | json status=\"status\" | status!=\"501\" [1h] offset -1h)) and on () (sum(count_over_time({unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" [135m] offset -75m)) > 0)",
+                      "legendFormat": "All sites, around a deploy",
+                      "queryType": "range",
+                      "step": "1h"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (site) (count_over_time({job=\"nginx\", class=\"5xx\"} != \"${__to:date:YYYYMMDDHHmm}\" | json status=\"status\" | status!=\"501\" | label_format site=`{{ .vhost | replace \".nickolaj.com\" \"\" }}` [1h] offset -1h)) unless on () (sum(count_over_time({unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" [135m] offset -75m)) > 0)",
+                      "legendFormat": "{{site}}",
+                      "queryType": "range",
+                      "step": "1h"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1h",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Gray errors fell within about an hour of a deploy, when apps restart. The coloured ones did not. 501 is left out. Counted since 25 December 2026.",
+        "id": 3,
+        "links": [],
+        "title": "Server errors by site, last 13 days",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "super-light-yellow",
+                  "mode": "fixed"
+                },
+                "custom": {
+                  "axisWidth": 50,
+                  "barAlignment": 1,
+                  "barWidthFactor": 1,
+                  "drawStyle": "bars",
+                  "fillOpacity": 90,
+                  "lineWidth": 0,
+                  "showPoints": "never",
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "decimals": 0,
+                "min": 0,
+                "noValue": "No server errors",
+                "unit": "short"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "All sites, around a deploy"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "attic"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "pds.fireproof.website"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "phoenix"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "purple",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "knot"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "glance"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "sso"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "jellyfin"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-purple",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": true,
+                "mode": "multi",
+                "sort": "desc"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "from": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (place) (label_replace(label_replace(label_replace(label_replace(\n  increase(homelab_nginx_requests_total{vhost!~'attic[.].*'}[$__interval] offset -$__interval)\n  or label_replace((min_over_time(homelab_nginx_requests_total{vhost!~'attic[.].*'}[$__interval] offset -$__interval) unless last_over_time(homelab_nginx_requests_total[10m])) and on () count(last_over_time(up{instance='homelab'}[10m])), 'born', '1', '', ''),\n  'place', 'Outside', 'from', 'public'), 'place', 'Home', 'from', 'home|self'), 'place', 'Tailnet', 'from', 'tailnet'), 'place', 'Unknown names', 'vhost', '_'))",
+                      "instant": false,
+                      "legendFormat": "{{place}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "1h"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Per hour, without the Nix cache, which would hide the rest. Unknown names are requests for a site that is not here, nearly always scanners.",
+        "id": 5,
+        "links": [],
+        "title": "Where do requests come from?",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 50,
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.8,
+                  "drawStyle": "bars",
+                  "fillOpacity": 80,
+                  "lineWidth": 0,
+                  "showPoints": "never",
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "decimals": 0,
+                "min": 0,
+                "unit": "short"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Home"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Tailnet"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Outside"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Unknown names"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "logins": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum(count_over_time({unit=\"sshd.service\"} |= \"Invalid user\" != \"${__to:date:YYYYMMDDHH}\" [1d] offset -24h))",
+                      "queryType": "range",
+                      "step": "1d"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (jail, action) (count_over_time({unit=\"fail2ban.service\"} != \"${__to:date:YYYYMMDDHH}\" | regexp `\\[(?P<jail>[^\\]]+)\\] (?P<action>Found|Ban) ` | action != \"\" [1d] offset -24h))",
+                      "queryType": "range",
+                      "step": "1d"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "__expr__"
+                    },
+                    "group": "__expr__",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expression": "WITH f AS (SELECT time AS t,\n  SUM(CASE WHEN jail='sshd' AND action='Found' THEN __value__ ELSE 0 END) AS seen,\n  SUM(CASE WHEN jail='sshd' AND action='Ban' THEN __value__ ELSE 0 END) AS banned,\n  SUM(CASE WHEN jail NOT IN ('sshd','nginx-bad-request','nginx-botsearch') AND action='Found' THEN __value__ ELSE 0 END) AS web,\n  SUM(CASE WHEN jail NOT IN ('sshd','nginx-bad-request','nginx-botsearch') AND action='Ban' THEN __value__ ELSE 0 END) AS webban,\n  SUM(CASE WHEN jail IN ('nginx-bad-request','nginx-botsearch') AND action='Ban' THEN __value__ ELSE 0 END) AS scan\n  FROM B GROUP BY time)\nSELECT A.time AS `Day`, A.__value__ AS `ssh tries`,\n  CASE WHEN A.__value__ > 20 AND COALESCE(f.seen,0) = 0 THEN 'none of them'\n    WHEN A.__value__ > 20 AND f.seen < A.__value__ / 10 THEN CONCAT('almost none, ', CAST(f.seen AS SIGNED))\n    ELSE CAST(CAST(COALESCE(f.seen,0) AS SIGNED) AS CHAR) END AS `fail2ban saw`,\n  COALESCE(f.banned,0) AS `ssh bans`, COALESCE(f.web,0) AS `Wrong web logins`, COALESCE(f.webban,0) AS `Web login bans`, COALESCE(f.scan,0) AS `Scanner bans`\nFROM A LEFT JOIN f ON f.t = A.time ORDER BY A.time DESC",
+                      "type": "sql"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "An ssh try is a login with a user name that does not exist. fail2ban also counts other ssh faults, so it can see more than the tries. If it sees none of them it bans nobody; a restart of fail2ban brings it back. Web logins are only known through fail2ban. Days start at midnight UTC, and today is not finished.",
+        "id": 6,
+        "links": [],
+        "title": "Login attempts by strangers, and what fail2ban did, last 13 days",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Day"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "time:ddd D MMM"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "ssh tries"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "locale"
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "fail2ban saw"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 160
+                    },
+                    {
+                      "id": "custom.align",
+                      "value": "right"
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "pattern": "^(.*none.*)$",
+                            "result": {
+                              "color": "orange",
+                              "index": 0,
+                              "text": "$1"
+                            }
+                          },
+                          "type": "regex"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "ssh bans"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 105
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Wrong web logins"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 165
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Web login bans"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 145
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Scanner bans"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "site": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum(count_over_time({job=\"nginx\", vhost=\"$site\", class=\"5xx\"} | json status=\"status\" | status!=\"501\" [$__auto]))",
+                      "legendFormat": "Server errors",
+                      "queryType": "range"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "quantile_over_time(0.95, {job=\"nginx\", vhost=\"$site\", vhost!~\"attic[.].*\"} | json app_seconds=\"app_seconds\" | app_seconds=~\"[0-9.]+\" | unwrap app_seconds | __error__=\"\" [$__auto]) by () and sum(count_over_time({job=\"nginx\", vhost=\"$site\", vhost!~\"attic[.].*\"} | json app_seconds=\"app_seconds\" | app_seconds=~\"[0-9.]+\" [$__auto])) >= 5",
+                      "legendFormat": "95% are faster than this",
+                      "queryType": "range"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "quantile_over_time(0.5, {job=\"nginx\", vhost=\"$site\", vhost!~\"attic[.].*\"} | json app_seconds=\"app_seconds\" | app_seconds=~\"[0-9.]+\" | unwrap app_seconds | __error__=\"\" [$__auto]) by () and sum(count_over_time({job=\"nginx\", vhost=\"$site\", vhost!~\"attic[.].*\"} | json app_seconds=\"app_seconds\" | app_seconds=~\"[0-9.]+\" [$__auto])) >= 5",
+                      "legendFormat": "Half are faster than this",
+                      "queryType": "range"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Time until the app starts to answer; the download itself is not in it. A point stands for 10 minutes or more, and is left out when there were fewer than 5 answers. Errors leave out 501.",
+        "id": 2,
+        "links": [],
+        "title": "How fast does ${site:text} answer?",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 0,
+                  "lineWidth": 2,
+                  "pointSize": 6,
+                  "showPoints": "auto",
+                  "spanNulls": false
+                },
+                "min": 0,
+                "noValue": "Nothing to show: too few answers in this time. The Nix cache and unknown names are never timed here",
+                "unit": "s"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Half are faster than this"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "95% are faster than this"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Server errors"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "orange",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "unit",
+                      "value": "short"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.axisPlacement",
+                      "value": "right"
+                    },
+                    {
+                      "id": "custom.axisLabel",
+                      "value": "Server errors"
+                    },
+                    {
+                      "id": "custom.axisSoftMax",
+                      "value": 10
+                    },
+                    {
+                      "id": "custom.drawStyle",
+                      "value": "bars"
+                    },
+                    {
+                      "id": "custom.barAlignment",
+                      "value": -1
+                    },
+                    {
+                      "id": "custom.barWidthFactor",
+                      "value": 0.7
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 80
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.showPoints",
+                      "value": "never"
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "sites": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (vhost, class) (\n  increase(homelab_nginx_requests_total[$__range])\n  or label_replace((min_over_time(homelab_nginx_requests_total[$__range]) unless last_over_time(homelab_nginx_requests_total[10m] offset $__range)) and on () count(last_over_time(up{instance='homelab'}[10m] offset $__range)), 'born', '1', '', '')\n)",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (vhost) (\n  increase(homelab_nginx_sent_bytes_total[$__range])\n  or label_replace((min_over_time(homelab_nginx_sent_bytes_total[$__range]) unless last_over_time(homelab_nginx_sent_bytes_total[10m] offset $__range)) and on () count(last_over_time(up{instance='homelab'}[10m] offset $__range)), 'born', '1', '', '')\n)",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (1 - sum by (vhost) (increase(homelab_nginx_app_seconds_bucket{le='0.5'}[$__range])) / (sum by (vhost) (increase(homelab_nginx_app_seconds_count[$__range])) >= 20))\nor label_replace(vector(0), 'vhost', 'none', '', '')",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (vhost) (count_over_time({job=\"nginx\", class=\"5xx\"} != \"${__to:date:YYYYMMDDHHmm}\" | json status=\"status\" | status!=\"501\" [1h] offset -1h)) unless on () (sum(count_over_time({unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" [135m] offset -75m)) > 0)\nor label_replace(vector(0), \"vhost\", \"none\", \"\", \"\")",
+                      "queryType": "range",
+                      "step": "1h"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "D"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "__expr__"
+                    },
+                    "group": "__expr__",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expression": "WITH req AS (SELECT vhost, SUM(__value__) AS n, SUM(CASE WHEN class='4xx' THEN __value__ ELSE 0 END) AS refused FROM A GROUP BY vhost),\nother AS (SELECT vhost, SUM(__value__) AS n FROM D GROUP BY vhost),\natdeploy AS (SELECT vhost, SUM(__value__) AS n FROM G GROUP BY vhost)\nSELECT req.vhost AS vhost, ROUND(req.n) AS requests, ROUND(req.refused) AS refused, COALESCE(other.n, 0) AS errors, COALESCE(atdeploy.n, 0) AS deploy, C.__value__ AS slow, B.__value__ AS sent\nFROM req LEFT JOIN B ON B.vhost = req.vhost LEFT JOIN C ON C.vhost = req.vhost LEFT JOIN other ON other.vhost = req.vhost LEFT JOIN atdeploy ON atdeploy.vhost = req.vhost\nORDER BY req.n DESC LIMIT 15",
+                      "type": "sql"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "E"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (vhost) (rate(homelab_nginx_requests_total[$__rate_interval]))",
+                      "instant": false,
+                      "interval": "10m",
+                      "legendFormat": "{{vhost}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "F"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (vhost) (count_over_time({job=\"nginx\", class=\"5xx\"} != \"${__to:date:YYYYMMDDHHmm}\" | json status=\"status\" | status!=\"501\" [1h] offset -1h)) and on () (sum(count_over_time({unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" [135m] offset -75m)) > 0)\nor label_replace(vector(0), \"vhost\", \"none\", \"\", \"\")",
+                      "queryType": "range",
+                      "step": "1h"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "G"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "timeSeriesTable",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "F": {
+                      "timeField": "Time"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "vhost",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": [
+                        "vhost",
+                        "requests E",
+                        "refused E",
+                        "errors E",
+                        "deploy E",
+                        "slow E",
+                        "sent E",
+                        "Trend #F"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "filterByValue",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "filters": [
+                      {
+                        "config": {
+                          "id": "isNotNull",
+                          "options": {}
+                        },
+                        "fieldName": "requests E"
+                      }
+                    ],
+                    "match": "all",
+                    "type": "include"
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Trend #F": 2,
+                      "deploy E": 4,
+                      "errors E": 3,
+                      "refused E": 5,
+                      "requests E": 1,
+                      "sent E": 7,
+                      "slow E": 6,
+                      "vhost": 0
+                    },
+                    "renameByName": {
+                      "Trend #F": "Over time",
+                      "deploy E": "At a deploy",
+                      "errors E": "Errors (5xx)",
+                      "refused E": "Refused (4xx)",
+                      "requests E": "Requests",
+                      "sent E": "Sent",
+                      "slow E": "Over 0.5 s",
+                      "vhost": "Site"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Requests"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "The 15 busiest. Errors within about an hour of a deploy have their own column, because apps restart then. 501, a call the app does not know, is left out. Refused is mostly scanners and sign-in pages; for the Nix cache it is a package it does not have. The time column is the share of answers where the app needed more than half a second to start.",
+        "id": 1,
+        "links": [],
+        "title": "Which sites are used, and do they work?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Site"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 220
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "_": {
+                              "index": 0,
+                              "text": "Unknown names (scanners)"
+                            },
+                            "attic.nickolaj.com": {
+                              "index": 1,
+                              "text": "attic (Nix cache)"
+                            }
+                          },
+                          "type": "value"
+                        },
+                        {
+                          "options": {
+                            "pattern": "^(.+)[.]nickolaj[.]com$",
+                            "result": {
+                              "index": 2,
+                              "text": "$1"
+                            }
+                          },
+                          "type": "regex"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "links",
+                      "value": [
+                        {
+                          "targetBlank": false,
+                          "title": "Open this site",
+                          "url": "/d/hl-sites?dtab=one-site&var-site=${__value.raw}&${__url_time_range}"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Requests"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "locale"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 105
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Over time"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "fillOpacity": 15,
+                        "gradientMode": "none",
+                        "hideValue": true,
+                        "lineWidth": 1,
+                        "type": "sparkline"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Errors (5xx)"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "locale"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 115
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "text",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 1
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Refused (4xx)"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "locale"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 135
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Over 0.5 s"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "too few"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Sent"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 100
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "At a deploy"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "locale"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 115
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    }
+  },
+  "layout": {
+    "kind": "TabsLayout",
+    "spec": {
+      "tabs": [
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "sites"
+                      },
+                      "height": 17,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "errors"
+                      },
+                      "height": 7,
+                      "width": 24,
+                      "x": 0,
+                      "y": 17
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "from"
+                      },
+                      "height": 9,
+                      "width": 12,
+                      "x": 0,
+                      "y": 24
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "cache"
+                      },
+                      "height": 9,
+                      "width": 12,
+                      "x": 12,
+                      "y": 24
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Traffic"
+          }
+        },
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "site"
+                      },
+                      "height": 13,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "One site",
+            "variables": [
+              {
+                "kind": "QueryVariable",
+                "spec": {
+                  "allowCustomValue": false,
+                  "current": {
+                    "text": "knot",
+                    "value": "knot.nickolaj.com"
+                  },
+                  "hide": "dontHide",
+                  "includeAll": false,
+                  "label": "Site",
+                  "multi": false,
+                  "name": "site",
+                  "options": [],
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "qryType": 5,
+                      "query": "label_values(homelab_nginx_requests_total{vhost!~\"_|attic[.].*\"}, vhost)",
+                      "refId": "Sites"
+                    },
+                    "version": "v0"
+                  },
+                  "refresh": "onDashboardLoad",
+                  "regex": "/^(?<value>(?<text>.+?)(?:[.]nickolaj[.]com)?)$/",
+                  "skipUrlSync": false,
+                  "sort": "alphabeticalAsc"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "logins"
+                      },
+                      "height": 16,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Login attempts"
+          }
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": ["hl"],
+      "targetBlank": false,
+      "title": "Homelab",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "preload": false,
+  "tags": ["hl"],
+  "timeSettings": {
+    "autoRefresh": "",
+    "autoRefreshIntervals": ["1m", "5m", "15m"],
+    "fiscalYearStartMonth": 0,
+    "from": "now-24h",
+    "hideTimepicker": false,
+    "timezone": "browser",
+    "to": "now",
+    "weekStart": "monday"
+  },
+  "title": "Sites",
+  "variables": []
+}

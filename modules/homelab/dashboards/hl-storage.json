@@ -1,0 +1,2369 @@
+{
+  "annotations": [
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": false,
+        "hide": false,
+        "iconColor": "purple",
+        "legacyOptions": {
+          "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+          "maxLines": 100,
+          "tagKeys": "version"
+        },
+        "name": "Deploys",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-logs"
+          },
+          "group": "loki",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+            "maxLines": 100,
+            "queryType": "range",
+            "refId": "Deploys"
+          },
+          "version": "v0"
+        }
+      }
+    },
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "hide": false,
+        "iconColor": "orange",
+        "legacyOptions": {
+          "step": "5m",
+          "titleFormat": "Rebooted",
+          "useValueForTime": "on"
+        },
+        "name": "Reboots",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-prom"
+          },
+          "group": "prometheus",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "(node_boot_time_seconds{instance=\"homelab\"} and (time() - node_boot_time_seconds{instance=\"homelab\"} < 7200)) * 1000",
+            "interval": "5m",
+            "refId": "Reboots"
+          },
+          "version": "v0"
+        }
+      }
+    },
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "hide": false,
+        "iconColor": "red",
+        "legacyOptions": {
+          "step": "10m",
+          "titleFormat": "The system disk grew by more than 8 GB within 2 hours"
+        },
+        "name": "System disk jumps",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-prom"
+          },
+          "group": "prometheus",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "(max(node_filesystem_avail_bytes{mountpoint='/'} offset 2h) - max(node_filesystem_avail_bytes{mountpoint='/'})) > 8e9",
+            "interval": "10m",
+            "refId": "Jumps"
+          },
+          "version": "v0"
+        }
+      }
+    }
+  ],
+  "cursorSync": "Crosshair",
+  "description": "What is filling the disks, and can I get it back?",
+  "editable": true,
+  "elements": {
+    "added": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max(max_over_time({unit=\"restic-backups-homelab.service\"} |= \"Added to the repository\" | regexp `Added to the repository: (?P<added>[0-9.]+ [KMGT]?i?B)` | label_format added=`{{ .added | replace \" \" \"\" }}` | unwrap bytes(added) | __error__=\"\" [1d] offset -12h))",
+                      "legendFormat": "Data added",
+                      "queryType": "range",
+                      "step": "1d"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "A tall bar means something large was saved for the first time. Each bar carries the date of its morning.",
+        "id": 7,
+        "links": [],
+        "title": "Data added to the offsite backup each night",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                },
+                "custom": {
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.7,
+                  "drawStyle": "bars",
+                  "fillOpacity": 80,
+                  "lineWidth": 0
+                },
+                "min": 0,
+                "unit": "bytes"
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": false
+              },
+              "tooltip": {
+                "mode": "single"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "ages": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(time() - max(homelab_restic_last_success_timestamp_seconds), 'item', 'Offsite backup', '', '')\nor label_replace(time() - max(homelab_media_restore_last_success_timestamp_seconds), 'item', 'Restore test', '', '')\nor label_replace(max(time() - homelab_arr_dump_timestamp_seconds), 'item', 'Oldest arr database dump (of 6)', '', '')\nor label_replace(max(time() - homelab_jellyfin_dump_timestamp_seconds), 'item', 'Oldest Jellyfin dump (of 3)', '', '')\nor label_replace(time() - (max(homelab_dump_timestamp_seconds{app='postgres'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'})), 'item', 'PostgreSQL dump', '', '')\nor label_replace(time() - (max(homelab_dump_timestamp_seconds{app='mariadb'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'})), 'item', 'MariaDB dump', '', '')\nor label_replace(time() - (max(homelab_dump_timestamp_seconds{app='vaultwarden'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'})), 'item', 'Vaultwarden dump', '', '')\nor label_replace(time() - (max(homelab_dump_timestamp_seconds{app='kanidm'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'})), 'item', 'Kanidm dump', '', '')\nor label_replace(time() - max(node_systemd_timer_last_trigger_seconds{name='btrfs-scrub@-.timer'}), 'item', 'Disk scrub, last start', '', '')",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (\n  label_replace((time() - max(homelab_restic_last_success_timestamp_seconds)) / 144000, 'item', 'Offsite backup', '', '')\n  or label_replace((time() - max(homelab_media_restore_last_success_timestamp_seconds)) / 777600, 'item', 'Restore test', '', '')\n  or label_replace(max(time() - homelab_arr_dump_timestamp_seconds) / 93600, 'item', 'Oldest arr database dump (of 6)', '', '')\n  or label_replace(max(time() - homelab_jellyfin_dump_timestamp_seconds) / 93600, 'item', 'Oldest Jellyfin dump (of 3)', '', '')\n  or label_replace((time() - (max(homelab_dump_timestamp_seconds{app='postgres'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'}))) / 144000, 'item', 'PostgreSQL dump', '', '')\n  or label_replace((time() - (max(homelab_dump_timestamp_seconds{app='mariadb'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'}))) / 144000, 'item', 'MariaDB dump', '', '')\n  or label_replace((time() - (max(homelab_dump_timestamp_seconds{app='vaultwarden'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'}))) / 144000, 'item', 'Vaultwarden dump', '', '')\n  or label_replace((time() - (max(homelab_dump_timestamp_seconds{app='kanidm'}) or 0 * max(node_textfile_mtime_seconds{file=~'.*/host-state.prom'}))) / 144000, 'item', 'Kanidm dump', '', '')\n)\nor label_replace(0 * max(node_systemd_timer_last_trigger_seconds{name='btrfs-scrub@-.timer'}) - 1, 'item', 'Disk scrub, last start', '', '')",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "item",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": ["item", "Value #A", "Value #B"]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Value #B"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "A full bar is too late, and an alert fires. Only the age of the PostgreSQL, MariaDB, Vaultwarden and Kanidm dumps has no alert; Home lists those when they are late or empty. Just before the next dump, arr and Jellyfin reach about 92% and those four 60%; that is normal.",
+        "id": 9,
+        "links": [],
+        "title": "How old is each backup?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "item"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Backup"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 300
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #A"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Age"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "from": 1000000000,
+                            "result": {
+                              "index": 0,
+                              "text": "no good dump"
+                            },
+                            "to": 100000000000
+                          },
+                          "type": "range"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #B"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Of its limit"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 100
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          },
+                          {
+                            "color": "red",
+                            "value": 100
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "-1": {
+                              "index": 0,
+                              "text": "no limit"
+                            }
+                          },
+                          "type": "value"
+                        },
+                        {
+                          "options": {
+                            "from": 1000,
+                            "result": {
+                              "index": 1,
+                              "text": "too late"
+                            },
+                            "to": 100000000000
+                          },
+                          "type": "range"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "disks": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(max by (serial_number, model_name) (smartctl_device_temperature{temperature_type='current'} * on (device) group_left (serial_number, model_name) (0 * topk by (device) (1, timestamp(smartctl_device)) + 1)), 'model_name', '$1 $2', 'model_name', '([^ ]+)  +(.*)')",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (serial_number) ((smartctl_device_attribute{attribute_name='Power_On_Hours', attribute_value_type='raw'} < 65535) * on (device) group_left (serial_number) (0 * topk by (device) (1, timestamp(smartctl_device)) + 1)) * 3600",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (serial_number) ((floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40) + floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^32) % 256 / 100) * on (device) group_left (serial_number) (0 * topk by (device) (1, timestamp(smartctl_device)) + 1))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (serial_number) (smartctl_device_attribute{attribute_name='Reallocated_Sector_Ct', attribute_value_type='raw'} * on (device) group_left (serial_number) (0 * topk by (device) (1, timestamp(smartctl_device)) + 1))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "D"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (serial_number) (label_replace((rate(node_disk_read_bytes_total[$__rate_interval]) + rate(node_disk_written_bytes_total[$__rate_interval])) * on (device) group_left (serial) (0 * topk by (device) (1, timestamp(node_disk_info{serial!=''})) + 1), 'serial_number', '$1', 'serial', '(.*)'))",
+                      "instant": false,
+                      "interval": "1h",
+                      "legendFormat": "{{serial_number}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "E"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "timeSeriesTable",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "E": {
+                      "timeField": "Time"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "serial_number",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": [
+                        "serial_number",
+                        "model_name",
+                        "Value #A",
+                        "Value #B",
+                        "Value #C",
+                        "Value #D",
+                        "Trend #E"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Trend #E": 5,
+                      "Value #A": 1,
+                      "Value #B": 2,
+                      "Value #C": 3,
+                      "Value #D": 4,
+                      "model_name": 0,
+                      "serial_number": 6
+                    },
+                    "renameByName": {
+                      "Trend #E": "Traffic, this period",
+                      "Value #A": "Temperature",
+                      "Value #B": "Running for",
+                      "Value #C": "Wear",
+                      "Value #D": "Reallocated sectors",
+                      "model_name": "Disk",
+                      "serial_number": "Serial"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Disk"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "Reallocated sectors are damaged spots the disk has replaced. A steady number is fine; an alert fires when it grows. The SSDs' hour counter is full, so their age is a minimum.",
+        "id": 3,
+        "links": [],
+        "title": "Every disk",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Disk"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 240
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "pattern": ".*WD120EFBX.*",
+                            "result": {
+                              "index": 0,
+                              "text": "Media pool, 12 TB"
+                            }
+                          },
+                          "type": "regex"
+                        },
+                        {
+                          "options": {
+                            "pattern": ".*WDS500G2B0A.*",
+                            "result": {
+                              "index": 1,
+                              "text": "System mirror, 500 GB SSD"
+                            }
+                          },
+                          "type": "regex"
+                        },
+                        {
+                          "options": {
+                            "pattern": ".*HDWE160.*",
+                            "result": {
+                              "index": 2,
+                              "text": "Not used, 6 TB"
+                            }
+                          },
+                          "type": "regex"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Temperature"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "celsius"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 140
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Running for"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "over 7 years"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 125
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Wear"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 90
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Reallocated sectors"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 195
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Traffic, this period"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "Bps"
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "fillOpacity": 15,
+                        "gradientMode": "none",
+                        "hideValue": true,
+                        "lineWidth": 1,
+                        "type": "sparkline"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Serial"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 170
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "md",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "fill": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (1 - max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'}) / max by (mountpoint) (node_filesystem_size_bytes{mountpoint=~'/|/mnt/data'}))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]) * 86400",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "clamp_max(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'}) / 86400 / clamp_min(max by (mountpoint) (\n  label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[3d:10m]), 'w', '3', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]), 'w', '7', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[13d:10m]), 'w', '13', '', '')), 1), 3650)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "D"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "clamp_max(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'}) / 86400 / clamp_min(min by (mountpoint) (\n  label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[3d:10m]), 'w', '3', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]), 'w', '7', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[13d:10m]), 'w', '13', '', '')), 1), 3650)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "E"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (1 - max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'}) / max by (mountpoint) (node_filesystem_size_bytes{mountpoint=~'/|/mnt/data'}))",
+                      "instant": false,
+                      "interval": "1h",
+                      "legendFormat": "{{mountpoint}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "F"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "timeSeriesTable",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "F": {
+                      "timeField": "Time"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "mountpoint",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": [
+                        "mountpoint",
+                        "Value #A",
+                        "Value #B",
+                        "Value #C",
+                        "Value #D",
+                        "Value #E",
+                        "Trend #F"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "The range comes from the growth over the last 3, 7 and 13 days, because one trend misleads after a big copy. The alert warns at 85% and is urgent at 95%.",
+        "id": 1,
+        "links": [],
+        "title": "When does each disk fill?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "custom": {
+                  "align": "auto"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "mountpoint"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Disk"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "/": {
+                              "index": 0,
+                              "text": "System disk"
+                            },
+                            "/mnt/data": {
+                              "index": 1,
+                              "text": "Media pool"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #A"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Used"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 100
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 85
+                          },
+                          {
+                            "color": "red",
+                            "value": 95
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #B"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Free"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #C"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Grows per day"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "Value #[DE]"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "suffix: days"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 175
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "orange",
+                            "value": null
+                          },
+                          {
+                            "color": "text",
+                            "value": 30
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "from": 365,
+                            "result": {
+                              "color": "text",
+                              "index": 0,
+                              "text": "over a year"
+                            },
+                            "to": 99999
+                          },
+                          "type": "range"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #D"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Full at the soonest"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #E"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Full at the latest"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Trend #F"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Used, this period"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideValue": true,
+                        "lineWidth": 2,
+                        "type": "sparkline"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "md",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "parts": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (part) (homelab_disk_part_bytes{instance='homelab'})",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (part) (delta(homelab_disk_part_bytes{instance='homelab'}[$__range])) / on () group_left () clamp_max(max(changes(node_textfile_mtime_seconds{file=~'.*/disk-parts.prom'}[$__range])), 1) and on (part) homelab_disk_part_bytes{instance='homelab'}",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "1000 * (min by (part) (min_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m])) > time() - 0.9 * $__range_s + 1200) and on (part) homelab_disk_part_bytes{instance='homelab'}",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "(max by (part) (homelab_disk_part_bytes{instance='homelab'}) - min by (part) (min_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end())))\n/ on () group_left () clamp_min(max(max_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end()) - min_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end())), 1e9)\nand on (part) (homelab_disk_part_bytes{instance='homelab'} @ end())",
+                      "instant": false,
+                      "interval": "30m",
+                      "legendFormat": "{{part}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "D"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (part) (delta(homelab_disk_part_bytes{instance='homelab'}[$__range])) + max by (part) (homelab_disk_part_bytes{instance='homelab'}) / 1e6",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "S"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "timeSeriesTable",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "D": {
+                      "timeField": "Time"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "part",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Value #S"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": ["part", "Value #A", "Value #B", "Value #C", "Trend #D"]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Trend #D": 4,
+                      "Value #A": 1,
+                      "Value #B": 2,
+                      "Value #C": 3,
+                      "part": 0
+                    },
+                    "renameByName": {}
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "Measured every 3 hours and before compression, so the sum can pass what the disk has in use. Docker's images and some folders of a few GB, such as /var/cache, are not listed. All lines share one scale, so a flat line is a small change.",
+        "id": 10,
+        "links": [],
+        "title": "What fills the system disk?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "part"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Part"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 230
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "containers": {
+                              "index": 10,
+                              "text": "Containers"
+                            },
+                            "dumps": {
+                              "index": 5,
+                              "text": "Local copies (/var/backup)"
+                            },
+                            "home": {
+                              "index": 4,
+                              "text": "Home folders"
+                            },
+                            "jellyfin": {
+                              "index": 7,
+                              "text": "Jellyfin"
+                            },
+                            "logs": {
+                              "index": 11,
+                              "text": "Logs"
+                            },
+                            "nextcloud": {
+                              "index": 0,
+                              "text": "Nextcloud"
+                            },
+                            "nix-cache": {
+                              "index": 2,
+                              "text": "Nix cache (Attic)"
+                            },
+                            "nix-store": {
+                              "index": 3,
+                              "text": "Nix store"
+                            },
+                            "photos": {
+                              "index": 1,
+                              "text": "Photos (Immich)"
+                            },
+                            "plex": {
+                              "index": 8,
+                              "text": "Plex"
+                            },
+                            "postgres": {
+                              "index": 6,
+                              "text": "PostgreSQL databases"
+                            },
+                            "romm": {
+                              "index": 9,
+                              "text": "RomM"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #A"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Size"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "fieldMinMax",
+                      "value": true
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #B"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Change, this period"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 180
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "match": "nan",
+                            "result": {
+                              "index": 0,
+                              "text": "measured once"
+                            }
+                          },
+                          "type": "special"
+                        },
+                        {
+                          "options": {
+                            "0": {
+                              "index": 1,
+                              "text": "none"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #C"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Measured since"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "dateTimeFromNow"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Trend #D"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "When it changed"
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideValue": true,
+                        "lineWidth": 2,
+                        "type": "sparkline"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "runtime": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum_over_time(node_systemd_unit_state{instance='homelab',name='restic-backups-homelab.service',state='activating'}[1d] offset -12h)",
+                      "instant": false,
+                      "legendFormat": "Run time",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "The whole job: the copy, the removal of old copies and a check of the result. The database dumps before it are not counted.",
+        "id": 8,
+        "links": [],
+        "title": "How long the backup took",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                },
+                "custom": {
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.7,
+                  "drawStyle": "bars",
+                  "fillOpacity": 80,
+                  "lineWidth": 0
+                },
+                "min": 0,
+                "unit": "suffix:min"
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": false
+              },
+              "tooltip": {
+                "mode": "single"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "used": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (1 - max(node_filesystem_avail_bytes{mountpoint='/'}) / max(node_filesystem_size_bytes{mountpoint='/'}))",
+                      "instant": false,
+                      "legendFormat": "Used",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "(last_over_time((100 * (1 - max(node_filesystem_avail_bytes{mountpoint='/'}) / max(node_filesystem_size_bytes{mountpoint='/'})))[10m:1m] @ end()) + deriv((100 * (1 - max(node_filesystem_avail_bytes{mountpoint='/'}) / max(node_filesystem_size_bytes{mountpoint='/'})))[7d:10m] @ end()) * (time() - scalar(max_over_time(vector(time())[1m:1m] @ end())))) and on () (vector(time()) > scalar(max_over_time(vector(time())[1m:1m] @ end())) - 7 * 86400)",
+                      "instant": false,
+                      "legendFormat": "Trend, last 7 days",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Growth comes in steps, not steadily. Red bands mark more than 8 GB within 2 hours. The dashed line is the trend of the last 7 days. The lines at 85% and 95% are where the alerts fire.",
+        "id": 2,
+        "links": [],
+        "title": "System disk used",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                },
+                "custom": {
+                  "fillOpacity": 8,
+                  "lineWidth": 2,
+                  "showPoints": "never",
+                  "thresholdsStyle": {
+                    "mode": "dashed"
+                  }
+                },
+                "max": 100,
+                "min": 60,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 85
+                    },
+                    {
+                      "color": "red",
+                      "value": 95
+                    }
+                  ]
+                },
+                "unit": "percent"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Trend, last 7 days"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "text",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineStyle",
+                      "value": {
+                        "dash": [8, 8],
+                        "fill": "dash"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "wear": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max(floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40) + floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^32) % 256 / 100)",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Share of the rated life used, on the most worn SSD.",
+        "id": 5,
+        "links": [],
+        "title": "SSD wear",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "decimals": 0,
+                "unit": "percent"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "none",
+              "graphMode": "none",
+              "reduceOptions": {
+                "calcs": ["lastNotNull"],
+                "fields": "",
+                "values": false
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "writes": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max(delta(smartctl_device_attribute{attribute_name='Host_Writes_GiB', attribute_value_type='raw'}[1d] offset -1d))",
+                      "instant": false,
+                      "legendFormat": "Written per SSD",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Today's bar is not finished.",
+        "id": 4,
+        "links": [],
+        "title": "Written to each SSD per day",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                },
+                "custom": {
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.7,
+                  "drawStyle": "bars",
+                  "fillOpacity": 80,
+                  "lineWidth": 0
+                },
+                "decimals": 0,
+                "min": 0,
+                "unit": "gbytes"
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": false
+              },
+              "tooltip": {
+                "mode": "single"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "years": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "(100 - max(floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40) + floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^32) % 256 / 100)) / (deriv(max(floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^40) + floor(smartctl_device_attribute{attribute_name='Media_Wearout_Indicator', attribute_value_type='raw'} / 2^32) % 256 / 100)[13d:1h]) * 86400 * 365.25)",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "From the wear added over the last 13 days.",
+        "id": 6,
+        "links": [],
+        "title": "SSD life left at this pace",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "decimals": 0,
+                "unit": "suffix: years"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "none",
+              "graphMode": "none",
+              "reduceOptions": {
+                "calcs": ["lastNotNull"],
+                "fields": "",
+                "values": false
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    }
+  },
+  "layout": {
+    "kind": "TabsLayout",
+    "spec": {
+      "tabs": [
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "fill"
+                      },
+                      "height": 5,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "parts"
+                      },
+                      "height": 14,
+                      "width": 24,
+                      "x": 0,
+                      "y": 5
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "used"
+                      },
+                      "height": 12,
+                      "width": 24,
+                      "x": 0,
+                      "y": 19
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Space"
+          }
+        },
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "disks"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "writes"
+                      },
+                      "height": 8,
+                      "width": 16,
+                      "x": 0,
+                      "y": 9
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "wear"
+                      },
+                      "height": 4,
+                      "width": 8,
+                      "x": 16,
+                      "y": 9
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "years"
+                      },
+                      "height": 4,
+                      "width": 8,
+                      "x": 16,
+                      "y": 13
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Disks"
+          }
+        },
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "ages"
+                      },
+                      "height": 11,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "added"
+                      },
+                      "height": 9,
+                      "width": 12,
+                      "x": 0,
+                      "y": 11
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "runtime"
+                      },
+                      "height": 9,
+                      "width": 12,
+                      "x": 12,
+                      "y": 11
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Backups"
+          }
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": ["hl"],
+      "targetBlank": false,
+      "title": "Homelab",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "preload": false,
+  "tags": ["hl"],
+  "timeSettings": {
+    "autoRefresh": "",
+    "autoRefreshIntervals": ["1m", "5m", "15m"],
+    "fiscalYearStartMonth": 0,
+    "from": "now-13d",
+    "hideTimepicker": false,
+    "timezone": "browser",
+    "to": "now",
+    "weekStart": "monday"
+  },
+  "title": "Storage",
+  "variables": []
+}

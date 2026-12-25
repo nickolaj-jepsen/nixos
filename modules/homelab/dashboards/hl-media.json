@@ -1,0 +1,1232 @@
+{
+  "annotations": [],
+  "cursorSync": "Crosshair",
+  "description": "What came in, and was it worth it?",
+  "editable": true,
+  "elements": {
+    "checked": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (1 - max(homelab_media_integrity_files_unchecked) / sum(max by (directory) (homelab_media_integrity_library_files)))",
+                      "instant": true,
+                      "legendFormat": "Files checked",
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max(homelab_media_integrity_files_unchecked) / (-deriv(max(homelab_media_integrity_files_unchecked)[7d:1h]) > 0)\nor 0 * (max(homelab_media_integrity_files_unchecked) == 0)\nor vector(-1)",
+                      "instant": true,
+                      "legendFormat": "All checked in",
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Each morning it opens up to 200 files, new ones first. A fault in an older file is only found when its turn comes.",
+        "id": 8,
+        "links": [],
+        "title": "How far is the file check?",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "decimals": 0,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                },
+                "unit": "percent"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "All checked in"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "-1": {
+                              "color": "orange",
+                              "index": 1,
+                              "text": "stopped"
+                            },
+                            "0": {
+                              "index": 0,
+                              "text": "done"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "horizontal",
+              "reduceOptions": {
+                "calcs": ["lastNotNull"],
+                "fields": "",
+                "values": false
+              },
+              "text": {
+                "titleSize": 14,
+                "valueSize": 28
+              },
+              "textMode": "value_and_name"
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "files": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(\n  label_replace(sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'}) > 0, 'reason', 'broken', '', '')\n  or label_replace(sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'}) == 0, 'reason', 'unbroken', '', '')\n  or label_replace(max(homelab_media_integrity_issues{reason=~'orphaned|jellyfin_untracked'}) > 0, 'reason', 'unknown', '', '')\n  or max by (reason) (homelab_media_integrity_issues{reason=~'jellyfin_invisible|duplicate|missing_file|missing_metadata'}) > 0,\n  'todo', '$1', 'reason', '(.*)')",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'}) - sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'} offset 7d) and sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'}) > 0, 'reason', 'broken', '', '')\nor label_replace(sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'}) - sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'} offset 7d) and sum(homelab_media_integrity_issues{reason=~'corrupt|no_audio|no_video'}) == 0, 'reason', 'unbroken', '', '')\nor label_replace(max(homelab_media_integrity_issues{reason=~'orphaned|jellyfin_untracked'}) - max(homelab_media_integrity_issues{reason=~'orphaned|jellyfin_untracked'} offset 7d) and max(homelab_media_integrity_issues{reason=~'orphaned|jellyfin_untracked'}) > 0, 'reason', 'unknown', '', '')\nor max by (reason) (homelab_media_integrity_issues{reason=~'jellyfin_invisible|duplicate|missing_file|missing_metadata'}) - max by (reason) (homelab_media_integrity_issues{reason=~'jellyfin_invisible|duplicate|missing_file|missing_metadata'} offset 7d) and max by (reason) (homelab_media_integrity_issues) > 0",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "reason",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": ["reason", "todo", "Value #A", "Value #B"]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Value #A": 1,
+                      "Value #B": 2,
+                      "reason": 0,
+                      "todo": 3
+                    },
+                    "renameByName": {
+                      "Value #A": "Files",
+                      "Value #B": "Change in 7 days",
+                      "reason": "Problem",
+                      "todo": "What to do"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": false,
+                        "field": "Problem"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "The file names are in /var/lib/media-integrity/report.json on the homelab. A file unknown to Sonarr and Radarr plays fine, but it is never replaced by a better copy.",
+        "id": 6,
+        "links": [],
+        "title": "What is wrong with the files?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Problem"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 330
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "broken": {
+                              "color": "orange",
+                              "index": 0,
+                              "text": "Damaged, or without sound or picture"
+                            },
+                            "duplicate": {
+                              "index": 4,
+                              "text": "The same file twice"
+                            },
+                            "jellyfin_invisible": {
+                              "index": 3,
+                              "text": "On disk, missing in Jellyfin"
+                            },
+                            "missing_file": {
+                              "index": 5,
+                              "text": "In Sonarr or Radarr, but the file is gone"
+                            },
+                            "missing_metadata": {
+                              "index": 6,
+                              "text": "In Sonarr or Radarr without a title"
+                            },
+                            "unbroken": {
+                              "index": 1,
+                              "text": "Damaged, or without sound or picture"
+                            },
+                            "unknown": {
+                              "index": 2,
+                              "text": "Unknown to Sonarr and Radarr"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Files"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Change in 7 days"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 165
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "not known"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "What to do"
+                  },
+                  "properties": [
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "broken": {
+                              "index": 0,
+                              "text": "Download them again"
+                            },
+                            "duplicate": {
+                              "index": 4,
+                              "text": "Delete one of them"
+                            },
+                            "jellyfin_invisible": {
+                              "index": 3,
+                              "text": "Scan the library in Jellyfin"
+                            },
+                            "missing_file": {
+                              "index": 5,
+                              "text": "Search for them again"
+                            },
+                            "missing_metadata": {
+                              "index": 6,
+                              "text": "Refresh them in Sonarr or Radarr"
+                            },
+                            "unbroken": {
+                              "index": 1,
+                              "text": " "
+                            },
+                            "unknown": {
+                              "index": 2,
+                              "text": "Import them, or delete them"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "stuck": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "label_replace(max by (app) (homelab_arr_blocked_seconds) > 0, 'problem', 'blocked', '', '')\nor label_replace(max by (app) (homelab_arr_stalled_seconds) > 900, 'problem', 'stalled', '', '')\nor label_replace(max by (app) (homelab_arr_unavailable_seconds) > 0, 'problem', 'indexer', '', '')\nor label_replace((time() - max by (app) (max_over_time(timestamp(homelab_arr_available_indexers >= 1)[1d:1m])) or 86400 * max by (app) (homelab_arr_available_indexers < bool 1)) and on (app) homelab_arr_available_indexers < 1, 'problem', 'no_indexer', '', '')\nor label_replace((time() - max by (app) (max_over_time(timestamp(homelab_arr_scrape_failed == 0)[1d:1m])) or 86400 * max by (app) (homelab_arr_scrape_failed)) and on (app) homelab_arr_scrape_failed > 0, 'problem', 'silent', '', '')\nor label_replace(time() - max by (app) (homelab_arr_collection_timestamp_seconds) > 900, 'problem', 'late', '', '')",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * (\n  label_replace((max by (app) (homelab_arr_blocked_seconds) > 0) / 7200, 'problem', 'blocked', '', '')\n  or label_replace((max by (app) (homelab_arr_stalled_seconds) > 900) / 21600, 'problem', 'stalled', '', '')\n  or label_replace((max by (app) (homelab_arr_unavailable_seconds) > 0) / 86400, 'problem', 'indexer', '', '')\n  or label_replace(((time() - max by (app) (max_over_time(timestamp(homelab_arr_available_indexers >= 1)[1d:1m])) or 86400 * max by (app) (homelab_arr_available_indexers < bool 1)) and on (app) homelab_arr_available_indexers < 1) / 1800, 'problem', 'no_indexer', '', '')\n  or label_replace(((time() - max by (app) (max_over_time(timestamp(homelab_arr_scrape_failed == 0)[1d:1m])) or 86400 * max by (app) (homelab_arr_scrape_failed)) and on (app) homelab_arr_scrape_failed > 0) / 600, 'problem', 'silent', '', '')\n  or label_replace((time() - max by (app) (homelab_arr_collection_timestamp_seconds) > 900) / 1500, 'problem', 'late', '', '')\n)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "merge",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {}
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {
+                      "Time": true
+                    },
+                    "indexByName": {
+                      "Value #A": 2,
+                      "Value #B": 3,
+                      "app": 0,
+                      "problem": 1
+                    },
+                    "renameByName": {
+                      "Value #A": "For",
+                      "Value #B": "Of its limit",
+                      "app": "App",
+                      "problem": "Problem"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Of its limit"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "100% is where the alert fires. This table is hidden when nothing is stuck.",
+        "id": 7,
+        "links": [],
+        "title": "Stuck now",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "Nothing is stuck",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "App"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "collector": {
+                              "index": 5,
+                              "text": "All of them"
+                            },
+                            "lidarr": {
+                              "index": 2,
+                              "text": "Lidarr"
+                            },
+                            "prowlarr": {
+                              "index": 3,
+                              "text": "Prowlarr"
+                            },
+                            "radarr": {
+                              "index": 1,
+                              "text": "Radarr"
+                            },
+                            "sabnzbd": {
+                              "index": 4,
+                              "text": "SABnzbd"
+                            },
+                            "sonarr": {
+                              "index": 0,
+                              "text": "Sonarr"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Problem"
+                  },
+                  "properties": [
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "blocked": {
+                              "index": 0,
+                              "text": "A finished download is not imported"
+                            },
+                            "indexer": {
+                              "index": 2,
+                              "text": "An indexer does not answer"
+                            },
+                            "late": {
+                              "index": 5,
+                              "text": "Nobody checks them now, so this table is out of date"
+                            },
+                            "no_indexer": {
+                              "index": 3,
+                              "text": "No indexer answers, so nothing can be found"
+                            },
+                            "silent": {
+                              "index": 4,
+                              "text": "The app does not answer"
+                            },
+                            "stalled": {
+                              "index": 1,
+                              "text": "A download makes no progress"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "For"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Of its limit"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 100
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          },
+                          {
+                            "color": "orange",
+                            "value": 100
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "subtitles": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * max by (language) (homelab_media_subtitle_videos{status='ok'}) / sum by (language) (max by (language, status) (homelab_media_subtitle_videos))",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (language) (homelab_media_subtitle_videos{status='missing'})",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (language) (homelab_media_subtitle_videos{status='missing'}) - max by (language) (homelab_media_subtitle_videos{status='missing'} offset 7d)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "604800 * max by (language) (homelab_media_subtitle_videos{status='missing'}) / (max by (language) (homelab_media_subtitle_videos{status='missing'} offset 7d) - max by (language) (homelab_media_subtitle_videos{status='missing'}) > 0)\nor 0 * max by (language) (homelab_media_subtitle_videos{status='missing'}) - 1",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "D"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max by (language) (homelab_media_subtitle_videos{status='missing'})",
+                      "instant": false,
+                      "interval": "6h",
+                      "legendFormat": "{{language}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "F"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "timeFrom": "13d"
+            },
+            "transformations": [
+              {
+                "group": "timeSeriesTable",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "F": {
+                      "timeField": "Time"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "language",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "filterFieldsByName",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "include": {
+                      "names": [
+                        "language",
+                        "Value #A",
+                        "Value #B",
+                        "Value #C",
+                        "Value #D",
+                        "Trend #F"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Trend #F": 3,
+                      "Value #A": 1,
+                      "Value #B": 2,
+                      "Value #C": 4,
+                      "Value #D": 5,
+                      "language": 0
+                    },
+                    "renameByName": {
+                      "Trend #F": "Missing, last 13 days",
+                      "Value #A": "Have them",
+                      "Value #B": "Missing",
+                      "Value #C": "Change in 7 days",
+                      "Value #D": "Done at this pace in",
+                      "language": "Language"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "Missing"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "Only text subtitles count. Each line is stretched between its own highest and lowest number, so a small change looks big.",
+        "id": 5,
+        "links": [],
+        "title": "How many videos have subtitles?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Language"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "da": {
+                              "index": 0,
+                              "text": "Danish"
+                            },
+                            "en": {
+                              "index": 1,
+                              "text": "English"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Have them"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percent"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "max",
+                      "value": 100
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Missing"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "locale"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Missing, last 13 days"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideValue": true,
+                        "lineWidth": 2,
+                        "type": "sparkline"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Change in 7 days"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 165
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Done at this pace in"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "-1": {
+                              "index": 0,
+                              "text": "not shrinking"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 185
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    }
+  },
+  "layout": {
+    "kind": "RowsLayout",
+    "spec": {
+      "rows": [
+        {
+          "kind": "RowsLayoutRow",
+          "spec": {
+            "collapse": false,
+            "hideHeader": true,
+            "layout": {
+              "kind": "AutoGridLayout",
+              "spec": {
+                "columnWidthMode": "standard",
+                "items": [
+                  {
+                    "kind": "AutoGridLayoutItem",
+                    "spec": {
+                      "conditionalRendering": {
+                        "kind": "ConditionalRenderingGroup",
+                        "spec": {
+                          "condition": "and",
+                          "items": [
+                            {
+                              "kind": "ConditionalRenderingData",
+                              "spec": {
+                                "value": true
+                              }
+                            }
+                          ],
+                          "visibility": "show"
+                        }
+                      },
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "stuck"
+                      }
+                    }
+                  },
+                  {
+                    "kind": "AutoGridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "subtitles"
+                      }
+                    }
+                  }
+                ],
+                "maxColumnCount": 1,
+                "rowHeightMode": "short"
+              }
+            },
+            "title": "Stuck"
+          }
+        },
+        {
+          "kind": "RowsLayoutRow",
+          "spec": {
+            "collapse": false,
+            "hideHeader": true,
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "checked"
+                      },
+                      "height": 7,
+                      "width": 6,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "files"
+                      },
+                      "height": 7,
+                      "width": 18,
+                      "x": 6,
+                      "y": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Library"
+          }
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": ["hl"],
+      "targetBlank": false,
+      "title": "Homelab",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "preload": false,
+  "tags": ["hl"],
+  "timeSettings": {
+    "autoRefresh": "",
+    "autoRefreshIntervals": ["1m", "5m", "15m"],
+    "fiscalYearStartMonth": 0,
+    "from": "now-13d",
+    "hideTimepicker": false,
+    "timezone": "browser",
+    "to": "now",
+    "weekStart": "monday"
+  },
+  "title": "Media",
+  "variables": []
+}

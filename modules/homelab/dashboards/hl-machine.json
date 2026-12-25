@@ -1,0 +1,2952 @@
+{
+  "annotations": [
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "hide": false,
+        "iconColor": "purple",
+        "legacyOptions": {
+          "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+          "maxLines": 100,
+          "tagKeys": "version"
+        },
+        "name": "Deploys",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-logs"
+          },
+          "group": "loki",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "{unit=\"nixos-rebuild-switch-to-configuration.service\"} |~ \"finished switching to system configuration|the following units failed\" | regexp `nixos-system-homelab-(?P<version>\\S+)|units failed: (?P<units>.+)` | line_format `{{ if .units }}Deploy failed: {{ .units }}{{ else }}Deployed NixOS {{ .version }}{{ end }}`",
+            "maxLines": 100,
+            "queryType": "range",
+            "refId": "Deploys"
+          },
+          "version": "v0"
+        }
+      }
+    },
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "hide": false,
+        "iconColor": "orange",
+        "legacyOptions": {
+          "step": "5m",
+          "titleFormat": "Rebooted",
+          "useValueForTime": "on"
+        },
+        "name": "Reboots",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-prom"
+          },
+          "group": "prometheus",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "(node_boot_time_seconds{instance=\"homelab\"} and (time() - node_boot_time_seconds{instance=\"homelab\"} < 7200)) * 1000",
+            "interval": "5m",
+            "refId": "Reboots"
+          },
+          "version": "v0"
+        }
+      }
+    },
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "hide": false,
+        "iconColor": "red",
+        "legacyOptions": {
+          "expr": "{from=\"state-history\"} | json ruleTitle=\"ruleTitle\", previous=\"previous\", current=\"current\" | current=~\"Alerting.*\" or previous=~\"Alerting.*\" | line_format `{{ .ruleTitle }} {{ if hasPrefix \"Alerting\" .current }}fired{{ else }}cleared{{ end }}`",
+          "maxLines": 100,
+          "tagKeys": "ruleTitle"
+        },
+        "name": "Alerts",
+        "query": {
+          "datasource": {
+            "name": "grafanacloud-alert-state-history"
+          },
+          "group": "loki",
+          "kind": "DataQuery",
+          "spec": {
+            "expr": "{from=\"state-history\"} | json ruleTitle=\"ruleTitle\", previous=\"previous\", current=\"current\" | current=~\"Alerting.*\" or previous=~\"Alerting.*\" | line_format `{{ .ruleTitle }} {{ if hasPrefix \"Alerting\" .current }}fired{{ else }}cleared{{ end }}`",
+            "maxLines": 100,
+            "queryType": "range",
+            "refId": "Alerts"
+          },
+          "version": "v0"
+        }
+      }
+    }
+  ],
+  "cursorSync": "Crosshair",
+  "description": "Why was it slow or hot?",
+  "editable": true,
+  "elements": {
+    "cpu": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * sum(rate(node_cpu_seconds_total{mode!~'idle|iowait'}[$__rate_interval] offset 7d)) / sum(rate(node_cpu_seconds_total[$__rate_interval] offset 7d))",
+                      "instant": false,
+                      "legendFormat": "Same time last week",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time((100 * sum(rate(node_cpu_seconds_total{mode!~'idle|iowait'}[2m])) / sum(rate(node_cpu_seconds_total[2m])))[$__interval:1m])",
+                      "instant": false,
+                      "legendFormat": "Peak",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * sum(rate(node_cpu_seconds_total{mode!~'idle|iowait'}[$__rate_interval])) / sum(rate(node_cpu_seconds_total[$__rate_interval]))",
+                      "instant": false,
+                      "legendFormat": "Average",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "The peak line is the busiest minute inside each point. Averages hide the bursts.",
+        "id": 1,
+        "links": [],
+        "title": "How busy is the CPU?",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 0,
+                  "lineWidth": 1,
+                  "showPoints": "never"
+                },
+                "decimals": 0,
+                "max": 100,
+                "min": 0,
+                "unit": "percent"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Average"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 2
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 15
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Peak"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Same time last week"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineStyle",
+                      "value": {
+                        "dash": [6, 6],
+                        "fill": "dash"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "cpusvc": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "(\n  100 * sum by (service) (rate(homelab_service_cpu_seconds_total{instance='homelab'}[$__rate_interval]))\n    / on () group_left () count(node_cpu_seconds_total{instance='homelab', mode='idle'})\n    and on (service) topk(7, sum by (service) (increase(homelab_service_cpu_seconds_total{instance='homelab'}[$__range] @ end())))\n  or 0 * topk(7, sum by (service) (increase(homelab_service_cpu_seconds_total{instance='homelab'}[$__range] @ end())))\n)\nand on () (time() - max(node_textfile_mtime_seconds{instance='homelab', file=~'.*/services.prom'}) < 300)",
+                      "instant": false,
+                      "legendFormat": "{{service}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "clamp_min(\n  (100 * sum(rate(node_cpu_seconds_total{instance='homelab', mode!~'idle|iowait'}[$__rate_interval]))\n    - sum(\n      100 * sum by (service) (rate(homelab_service_cpu_seconds_total{instance='homelab'}[$__rate_interval]))\n      and on (service) topk(7, sum by (service) (increase(homelab_service_cpu_seconds_total{instance='homelab'}[$__range] @ end())))\n    ))\n  / count(node_cpu_seconds_total{instance='homelab', mode='idle'}), 0)\n  and on () (time() - max(node_textfile_mtime_seconds{instance='homelab', file=~'.*/services.prom'}) < 300)",
+                      "instant": false,
+                      "legendFormat": "Everything else",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Share of the whole machine: the top of the stack follows the average line above. The seven that used most in this period have a name. Everything else is all other services, the kernel and Nix builds.",
+        "id": 9,
+        "links": [],
+        "title": "What used the CPU?",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "#CBB083",
+                  "mode": "shades"
+                },
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 70,
+                  "lineWidth": 1,
+                  "showPoints": "never",
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "max": 100,
+                "min": 0,
+                "noValue": "No numbers per service in this period. They start on 25 December 2026.",
+                "unit": "percent"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "jellyfin"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#5794F2",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "postgresql"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#56A64B",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(docker|dbus-broker|udisks2)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#A352CC",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(grimmory|spindle|nscd|oauth2-proxy)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#9C7A4F",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(logins|sshd|fail2ban)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#9B2D68",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(phoenix|prowlarr)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#EC82B0",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(navidrome|audiobookshelf|shelfmark)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#8AB8FF",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(alloy|prometheus-.*|tailscaled)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#5FC4BC",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(home-assistant|redis-.*)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#A3BE3C",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(atticd|phpfpm-nextcloud|nginx)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#0E7C7B",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(media-pool|mysql)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#2F7D32",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(qbittorrent|sabnzbd)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#7E3FB0",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "sonarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#1F60C4",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "bazarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#2CA6A4",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "radarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#CA95E5",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(romm|zigbee2mqtt|mosquitto)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#E0B400",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(restic-|media-integrity|media-restore|arr-db-dump)/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#D0508F",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "immich-server"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#7D7A28",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(systemd-.*|lidarr)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#6A5ACD",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Everything else"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 35
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": true,
+                "mode": "multi",
+                "sort": "desc"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "disksvc": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "(\n  sum by (service) (\n    label_replace(rate(homelab_service_disk_read_bytes_total{instance='homelab', disk='system'}[$__rate_interval]), 'way', 'read', '', '')\n    or label_replace(rate(homelab_service_disk_written_bytes_total{instance='homelab', disk='system'}[$__rate_interval]), 'way', 'written', '', '')\n  )\n  and on (service) topk(7, sum by (service) (\n    label_replace(increase(homelab_service_disk_read_bytes_total{instance='homelab', disk='system'}[$__range] @ end()), 'way', 'read', '', '')\n    or label_replace(increase(homelab_service_disk_written_bytes_total{instance='homelab', disk='system'}[$__range] @ end()), 'way', 'written', '', '')\n  ))\n  or 0 * topk(7, sum by (service) (\n    label_replace(increase(homelab_service_disk_read_bytes_total{instance='homelab', disk='system'}[$__range] @ end()), 'way', 'read', '', '')\n    or label_replace(increase(homelab_service_disk_written_bytes_total{instance='homelab', disk='system'}[$__range] @ end()), 'way', 'written', '', '')\n  ))\n)\nand on () (time() - max(node_textfile_mtime_seconds{instance='homelab', file=~'.*/services.prom'}) < 300)",
+                      "instant": false,
+                      "legendFormat": "{{service}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "clamp_min(\n  sum(rate(node_disk_read_bytes_total{instance='homelab', device=~'md.+'}[$__rate_interval]) + rate(node_disk_written_bytes_total{instance='homelab', device=~'md.+'}[$__rate_interval]))\n  - sum(\n    sum by (service) (\n      label_replace(rate(homelab_service_disk_read_bytes_total{instance='homelab', disk='system'}[$__rate_interval]), 'way', 'read', '', '')\n      or label_replace(rate(homelab_service_disk_written_bytes_total{instance='homelab', disk='system'}[$__rate_interval]), 'way', 'written', '', '')\n    )\n    and on (service) topk(7, sum by (service) (\n      label_replace(increase(homelab_service_disk_read_bytes_total{instance='homelab', disk='system'}[$__range] @ end()), 'way', 'read', '', '')\n      or label_replace(increase(homelab_service_disk_written_bytes_total{instance='homelab', disk='system'}[$__range] @ end()), 'way', 'written', '', '')\n    ))\n  ), 0)\n  and on () (time() - max(node_textfile_mtime_seconds{instance='homelab', file=~'.*/services.prom'}) < 300)",
+                      "instant": false,
+                      "legendFormat": "Everything else",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum((rate(node_disk_read_bytes_total{instance='homelab'}[$__rate_interval]) + rate(node_disk_written_bytes_total{instance='homelab'}[$__rate_interval])) and on (device) node_disk_info{instance='homelab', rotational='1'})",
+                      "instant": false,
+                      "legendFormat": "Media disks, not in the stack",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Read and written together. Everything else is all other services, Nix builds and what the file system writes for itself, and is often the largest part. All traffic to the media disks goes through one program, so it cannot be split by service.",
+        "id": 11,
+        "links": [],
+        "title": "What used the system disk?",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "#CBB083",
+                  "mode": "shades"
+                },
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 70,
+                  "lineWidth": 1,
+                  "showPoints": "never",
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "min": 0,
+                "unit": "Bps"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "jellyfin"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#5794F2",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "postgresql"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#56A64B",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(docker|dbus-broker|udisks2)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#A352CC",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(grimmory|spindle|nscd|oauth2-proxy)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#9C7A4F",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(logins|sshd|fail2ban)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#9B2D68",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(phoenix|prowlarr)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#EC82B0",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(navidrome|audiobookshelf|shelfmark)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#8AB8FF",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(alloy|prometheus-.*|tailscaled)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#5FC4BC",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(home-assistant|redis-.*)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#A3BE3C",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(atticd|phpfpm-nextcloud|nginx)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#0E7C7B",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(media-pool|mysql)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#2F7D32",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(qbittorrent|sabnzbd)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#7E3FB0",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "sonarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#1F60C4",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "bazarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#2CA6A4",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "radarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#CA95E5",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(romm|zigbee2mqtt|mosquitto)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#E0B400",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(restic-|media-integrity|media-restore|arr-db-dump)/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#D0508F",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "immich-server"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#7D7A28",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(systemd-.*|lidarr)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#6A5ACD",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Everything else"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 35
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Media disks, not in the stack"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "text",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.lineStyle",
+                      "value": {
+                        "dash": [6, 6],
+                        "fill": "dash"
+                      }
+                    },
+                    {
+                      "id": "custom.stacking",
+                      "value": {
+                        "group": "B",
+                        "mode": "none"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": true,
+                "mode": "multi",
+                "sort": "desc"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "gridcpu": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time((\n  100 * sum(rate(node_cpu_seconds_total{mode!~'idle|iowait'}[1h])) / sum(rate(node_cpu_seconds_total[1h]))\n  * on () group_right ()\n  label_replace(count_values('hour', hour(vector(time() - 1800) + 3600 * (1\n    + (month() > bool 3) * (month() < bool 10)\n    + (month() == bool 3) * (day_of_month() - day_of_week() >= bool 25)\n    + (month() == bool 10) * (day_of_month() - day_of_week() < bool 25)\n  ))), 'hour', '0$1', 'hour', '([0-9])')\n)[1d:1h] offset -1d)",
+                      "instant": false,
+                      "legendFormat": "{{hour}}:00",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Average of each hour. The strongest colour is 40% and up, or one very hot day would hide everything else. The current hour is not finished.",
+        "id": 7,
+        "links": [],
+        "title": "CPU by hour, last 13 days",
+        "vizConfig": {
+          "group": "status-history",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "continuous-blues"
+                },
+                "custom": {
+                  "fillOpacity": 95,
+                  "lineWidth": 0
+                },
+                "decimals": 0,
+                "max": 40,
+                "min": 0,
+                "unit": "percent"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colWidth": 0.95,
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": false
+              },
+              "rowHeight": 0.95,
+              "showValue": "never",
+              "tooltip": {
+                "mode": "single"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "griddisk": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time((\n  max(max_over_time((100 * rate(node_pressure_io_stalled_seconds_total[5m]))[1h:5m]))\n  * on () group_right ()\n  label_replace(count_values('hour', hour(vector(time() - 1800) + 3600 * (1\n    + (month() > bool 3) * (month() < bool 10)\n    + (month() == bool 3) * (day_of_month() - day_of_week() >= bool 25)\n    + (month() == bool 10) * (day_of_month() - day_of_week() < bool 25)\n  ))), 'hour', '0$1', 'hour', '([0-9])')\n)[1d:1h] offset -1d)",
+                      "instant": false,
+                      "legendFormat": "{{hour}}:00",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "interval": "1d",
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Worst five minutes of each hour. The strongest colour is 40% and up. The current hour is not finished.",
+        "id": 8,
+        "links": [],
+        "title": "Disk waiting by hour, last 13 days",
+        "vizConfig": {
+          "group": "status-history",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "continuous-blues"
+                },
+                "custom": {
+                  "fillOpacity": 95,
+                  "lineWidth": 0
+                },
+                "decimals": 0,
+                "max": 40,
+                "min": 0,
+                "unit": "percent"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colWidth": 0.95,
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": false
+              },
+              "rowHeight": 0.95,
+              "showValue": "never",
+              "tooltip": {
+                "mode": "single"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "jobs": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": true,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-logs"
+                    },
+                    "group": "loki",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "{unit=\"init.scope\"} |~ `^(restic-backups-homelab|postgresqlBackup|mysql-backup|arr-db-dump|jellyfin-db-backup|backup-vaultwarden|media-integrity|media-restore-verify|subtitle-coverage|nh-clean|nix-optimise|docker-prune|fstrim|btrfs-scrub@-|recyclarr)\\.service: (Consumed|Failed with)`\n  | regexp `^(?P<task>[^.]+)\\.service: (?:Failed with result '(?P<fail>[^']+)'|Consumed (?P<cpu>.+?) CPU time over (?P<wall>.+?) wall clock time(?:, (?P<mem>[0-9.]+[KMGT]?)B? memory peak)?(?:, [0-9.]+[KMGT]?B? memory swap peak)?(?:, (?P<rd>[0-9.]+[KMGT]?)B? read from disk)?(?:, (?P<wr>[0-9.]+[KMGT]?)B? written to disk)?)`\n  | label_format wall_s=`{{ if .wall }}{{ duration_seconds (.wall | replace \"min\" \"m\" | replace \" \" \"\") }}{{ end }}`,\n      cpu_s=`{{ if .cpu }}{{ duration_seconds (.cpu | replace \"min\" \"m\" | replace \" \" \"\") }}{{ end }}`,\n      mem_b=`{{ if .mem }}{{ bytes (regexReplaceAll \"([KMGT])$\" .mem \"${1}i\") }}{{ end }}`,\n      rd_b=`{{ if .rd }}{{ bytes (regexReplaceAll \"([KMGT])$\" .rd \"${1}i\") }}{{ else }}0{{ end }}`,\n      wr_b=`{{ if .wr }}{{ bytes (regexReplaceAll \"([KMGT])$\" .wr \"${1}i\") }}{{ else }}0{{ end }}`\n  | keep task, fail, wall_s, cpu_s, mem_b, rd_b, wr_b",
+                      "maxLines": 1000,
+                      "queryType": "range"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "__expr__"
+                    },
+                    "group": "__expr__",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expression": "WITH l AS (SELECT `Time` AS t, JSON_UNQUOTE(JSON_EXTRACT(labels,'$.task')) AS task, JSON_UNQUOTE(JSON_EXTRACT(labels,'$.fail')) AS fail,\n  CAST(JSON_UNQUOTE(JSON_EXTRACT(labels,'$.wall_s')) AS DOUBLE) AS wall, CAST(JSON_UNQUOTE(JSON_EXTRACT(labels,'$.cpu_s')) AS DOUBLE) AS cpu,\n  CAST(JSON_UNQUOTE(JSON_EXTRACT(labels,'$.mem_b')) AS DOUBLE) AS mem, CAST(JSON_UNQUOTE(JSON_EXTRACT(labels,'$.rd_b')) AS DOUBLE) AS rd,\n  CAST(JSON_UNQUOTE(JSON_EXTRACT(labels,'$.wr_b')) AS DOUBLE) AS wr FROM A),\nf AS (SELECT task, COUNT(*) AS failed FROM l WHERE fail <> '' GROUP BY task),\nn AS (SELECT l.*, ROW_NUMBER() OVER (PARTITION BY task ORDER BY t DESC) AS latest, ROW_NUMBER() OVER (PARTITION BY task ORDER BY wall) AS pos,\n  COUNT(*) OVER (PARTITION BY task) AS runs FROM l WHERE wall > 0),\ns AS (SELECT task, MAX(CASE WHEN latest=1 THEN t END) AS last_run, MAX(CASE WHEN latest=1 THEN wall END) AS took,\n  AVG(CASE WHEN pos IN (FLOOR((runs+1)/2), CEIL((runs+1)/2)) THEN wall END) AS usual, MAX(wall) AS longest,\n  MAX(CASE WHEN latest=1 THEN cpu END) AS cpu, MAX(CASE WHEN latest=1 THEN mem END) AS mem, MAX(CASE WHEN latest=1 THEN rd END) AS rd,\n  MAX(CASE WHEN latest=1 THEN wr END) AS wr, MAX(runs) AS runs FROM n GROUP BY task)\nSELECT s.task AS Job, s.last_run AS `Last run`, s.took AS Took, s.usual AS Usual,\n  s.longest AS Longest, s.cpu AS `CPU time`, s.mem AS `Peak memory`, s.rd AS `Disk read`, s.wr AS `Disk written`, s.runs AS Runs,\n  COALESCE(f.failed,0) AS Failed\nFROM s LEFT JOIN f ON f.task=s.task ORDER BY s.took DESC",
+                      "type": "sql"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "timeFrom": "13d"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Usual is the middle run time of the period. Failed counts failed runs. Reads about 60 MB of logs each time it opens, so do not let this page refresh by itself.",
+        "id": 6,
+        "links": [],
+        "title": "Scheduled jobs: last run against the usual, last 13 days",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "custom": {
+                  "minWidth": 70
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Job"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.minWidth",
+                      "value": 180
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Last run"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "dateTimeFromNow"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 120
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "Took|Usual"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 82
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Longest"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 90
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "CPU time"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 100
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Peak memory"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "bytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 128
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Disk read"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "bytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 100
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Disk written"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "bytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 120
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Runs"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 72
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Failed"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 78
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "text",
+                            "value": null
+                          },
+                          {
+                            "color": "red",
+                            "value": 1
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "memsvc": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "(\n  max_over_time(sum by (service) (homelab_service_memory_bytes{instance='homelab', service!='logins'} + homelab_service_swap_bytes{instance='homelab', service!='logins'})[$__interval:1m])\n  and on (service) topk(7, max_over_time(sum by (service) (homelab_service_memory_bytes{instance='homelab', service!='logins'} + homelab_service_swap_bytes{instance='homelab', service!='logins'})[$__range:5m] @ end()))\n  or 0 * topk(7, max_over_time(sum by (service) (homelab_service_memory_bytes{instance='homelab', service!='logins'} + homelab_service_swap_bytes{instance='homelab', service!='logins'})[$__range:5m] @ end()))\n)\nand on () (time() - max(node_textfile_mtime_seconds{instance='homelab', file=~'.*/services.prom'}) < 300)",
+                      "instant": false,
+                      "legendFormat": "{{service}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum(\n  max_over_time(sum by (service) (homelab_service_memory_bytes{instance='homelab', service!='logins'} + homelab_service_swap_bytes{instance='homelab', service!='logins'})[$__interval:1m])\n  unless on (service) topk(7, max_over_time(sum by (service) (homelab_service_memory_bytes{instance='homelab', service!='logins'} + homelab_service_swap_bytes{instance='homelab', service!='logins'})[$__range:5m] @ end()))\n)\n  and on () (time() - max(node_textfile_mtime_seconds{instance='homelab', file=~'.*/services.prom'}) < 300)",
+                      "instant": false,
+                      "legendFormat": "Other services",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time(sum(homelab_service_swap_bytes{instance='homelab', service!='logins'})[$__interval:1m])\n  and on () (time() - max(node_textfile_mtime_seconds{instance='homelab', file=~'.*/services.prom'}) < 300)",
+                      "instant": false,
+                      "legendFormat": "Of this, in swap",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Memory plus what was moved to swap, which here is compressed memory and not the disk. File cache is left out, but lists of files that the system gives back are still counted. Because of them logins are left out and docker reads too high.",
+        "id": 10,
+        "links": [],
+        "title": "What held the memory?",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "#CBB083",
+                  "mode": "shades"
+                },
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 70,
+                  "lineWidth": 1,
+                  "showPoints": "never",
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "min": 0,
+                "noValue": "No numbers per service in this period. They start on 25 December 2026.",
+                "unit": "bytes"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "jellyfin"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#5794F2",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "postgresql"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#56A64B",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(docker|dbus-broker|udisks2)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#A352CC",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(grimmory|spindle|nscd|oauth2-proxy)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#9C7A4F",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(logins|sshd|fail2ban)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#9B2D68",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(phoenix|prowlarr)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#EC82B0",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(navidrome|audiobookshelf|shelfmark)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#8AB8FF",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(alloy|prometheus-.*|tailscaled)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#5FC4BC",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(home-assistant|redis-.*)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#A3BE3C",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(atticd|phpfpm-nextcloud|nginx)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#0E7C7B",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(media-pool|mysql)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#2F7D32",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(qbittorrent|sabnzbd)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#7E3FB0",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "sonarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#1F60C4",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "bazarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#2CA6A4",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "radarr"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#CA95E5",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(romm|zigbee2mqtt|mosquitto)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#E0B400",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(restic-|media-integrity|media-restore|arr-db-dump)/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#D0508F",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "immich-server"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#7D7A28",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(systemd-.*|lidarr)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#6A5ACD",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Other services"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 35
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Of this, in swap"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "text",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.fillOpacity",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.lineStyle",
+                      "value": {
+                        "dash": [6, 6],
+                        "fill": "dash"
+                      }
+                    },
+                    {
+                      "id": "custom.stacking",
+                      "value": {
+                        "group": "B",
+                        "mode": "none"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": true,
+                "mode": "multi",
+                "sort": "desc"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "net": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "8 * sum(rate(node_network_receive_bytes_total{device=~'en.*|eth.*'}[$__rate_interval]))",
+                      "instant": false,
+                      "legendFormat": "In, average",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time((8 * sum(rate(node_network_receive_bytes_total{device=~'en.*|eth.*'}[2m])))[$__interval:1m])",
+                      "instant": false,
+                      "legendFormat": "In, peak",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "8 * sum(rate(node_network_transmit_bytes_total{device=~'en.*|eth.*'}[$__rate_interval]))",
+                      "instant": false,
+                      "legendFormat": "Out, average",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time((8 * sum(rate(node_network_transmit_bytes_total{device=~'en.*|eth.*'}[2m])))[$__interval:1m])",
+                      "instant": false,
+                      "legendFormat": "Out, peak",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "D"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Each step on the scale is ten times the one below. The port tops out at 1 Gbit/s.",
+        "id": 5,
+        "links": [],
+        "title": "Network",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 0,
+                  "lineWidth": 2,
+                  "scaleDistribution": {
+                    "log": 10,
+                    "type": "log"
+                  },
+                  "showPoints": "never"
+                },
+                "max": 1000000000,
+                "min": 10000,
+                "unit": "bps"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "In, average"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "In, peak"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Out, average"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Out, peak"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-green",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "temp": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "avg_over_time(max(node_hwmon_temp_celsius{chip='platform_coretemp_0', sensor='temp1'})[$__interval:1m])",
+                      "instant": false,
+                      "legendFormat": "Average",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time(max(node_hwmon_temp_celsius{chip='platform_coretemp_0', sensor='temp1'})[$__interval:1m])",
+                      "instant": false,
+                      "legendFormat": "Peak",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "5m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "The CPU slows itself down from 98 °C.",
+        "id": 3,
+        "links": [],
+        "title": "CPU temperature",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 0,
+                  "lineWidth": 2,
+                  "showPoints": "never",
+                  "thresholdsStyle": {
+                    "mode": "dashed"
+                  }
+                },
+                "decimals": 0,
+                "max": 105,
+                "min": 30,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 98
+                    }
+                  ]
+                },
+                "unit": "celsius"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Average"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Peak"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "throttle": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (core) (increase(node_cpu_core_throttles_total[$__rate_interval]))",
+                      "instant": false,
+                      "legendFormat": "Core {{core}}",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Counted per core. Nearly all of it on one core points at the cooler or the paste, not at the load.",
+        "id": 4,
+        "links": [],
+        "title": "Times the CPU slowed itself down because of heat",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisWidth": 70,
+                  "drawStyle": "bars",
+                  "fillOpacity": 80,
+                  "lineWidth": 0,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "min": 0,
+                "unit": "short"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Core 0"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Core 1"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Core 2"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Core 3"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "wait": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * max(rate(node_pressure_cpu_waiting_seconds_total[$__rate_interval]))",
+                      "instant": false,
+                      "legendFormat": "CPU, average",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time((100 * max(rate(node_pressure_cpu_waiting_seconds_total[2m])))[$__interval:1m])",
+                      "instant": false,
+                      "legendFormat": "CPU, peak",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "100 * max(rate(node_pressure_io_stalled_seconds_total[$__rate_interval]))",
+                      "instant": false,
+                      "legendFormat": "Disk, average",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "C"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "max_over_time((100 * max(rate(node_pressure_io_stalled_seconds_total[2m])))[$__interval:1m])",
+                      "instant": false,
+                      "legendFormat": "Disk, peak",
+                      "range": true
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "D"
+                }
+              }
+            ],
+            "queryOptions": {
+              "interval": "10m"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Share of time that work had to wait. CPU: something wanted the CPU and did not get it. Disk: everything stood still for the disk. This is what feels slow.",
+        "id": 2,
+        "links": [],
+        "title": "Was anything waiting?",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 70,
+                  "fillOpacity": 0,
+                  "lineWidth": 2,
+                  "showPoints": "never"
+                },
+                "decimals": 0,
+                "max": 100,
+                "min": 0,
+                "unit": "percent"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "CPU, average"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "CPU, peak"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-blue",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Disk, average"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Disk, peak"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-green",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineWidth",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    }
+  },
+  "layout": {
+    "kind": "TabsLayout",
+    "spec": {
+      "tabs": [
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "cpu"
+                      },
+                      "height": 8,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "cpusvc"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 8
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "wait"
+                      },
+                      "height": 8,
+                      "width": 24,
+                      "x": 0,
+                      "y": 17
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "disksvc"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 25
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "memsvc"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 34
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "temp"
+                      },
+                      "height": 7,
+                      "width": 24,
+                      "x": 0,
+                      "y": 43
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "throttle"
+                      },
+                      "height": 6,
+                      "width": 24,
+                      "x": 0,
+                      "y": 50
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "net"
+                      },
+                      "height": 8,
+                      "width": 24,
+                      "x": 0,
+                      "y": 56
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "What happened"
+          }
+        },
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "jobs"
+                      },
+                      "height": 16,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "gridcpu"
+                      },
+                      "height": 15,
+                      "width": 12,
+                      "x": 0,
+                      "y": 16
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "griddisk"
+                      },
+                      "height": 15,
+                      "width": 12,
+                      "x": 12,
+                      "y": 16
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Nights"
+          }
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": ["hl"],
+      "targetBlank": false,
+      "title": "Homelab",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "preload": false,
+  "tags": ["hl"],
+  "timeSettings": {
+    "autoRefresh": "",
+    "autoRefreshIntervals": ["1m", "5m", "15m"],
+    "fiscalYearStartMonth": 0,
+    "from": "now-24h",
+    "hideTimepicker": false,
+    "timezone": "browser",
+    "to": "now",
+    "weekStart": "monday"
+  },
+  "title": "Machine",
+  "variables": []
+}
