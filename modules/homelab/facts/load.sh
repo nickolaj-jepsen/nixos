@@ -4,7 +4,7 @@
 #
 #   facts-load phoenix            model calls, tool calls, working hours, sessions, prices
 #   facts-load cache              the Nix binary cache
-#   facts-load media <dir>        from sonarr.sql, radarr.sql and jellyfin.db in <dir>
+#   facts-load media <dir>        from sonarr.sql, radarr.sql, jellyfin.db and recycle.csv in <dir>
 #   facts-load claude             the desktop's transcript totals, CSV on stdin
 #   facts-load claude-since       from when the desktop should send them; empty for everything
 #   facts-load import <dir>       <table>.csv files saved from Phoenix before it forgot them
@@ -63,14 +63,7 @@ case ${1:-} in
     for table in watch_month played_day; do
       lite 'file:jellyfin.db?immutable=1' <"$FACTS_SQL/jellyfin/$table.sql" | into "$table"
     done
-    # In no database.
-    {
-      echo day,app,bytes
-      for app in sonarr radarr; do
-        size=$(du -sb "/mnt/data/.recycle/$app")
-        echo "$(date +%F),$app,${size%%[[:space:]]*}"
-      done
-    } | into recycle_day
+    into recycle_day <recycle.csv
     ;;
 
   claude) into claude_usage ;;

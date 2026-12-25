@@ -23,7 +23,8 @@
       text = builtins.readFile ./load.sh;
     };
 
-    # Only the tables the queries read: the rest of these dumps holds the apps' API keys.
+    # What the loader's user cannot read. Only the tables the queries read: the rest of these dumps
+    # holds the apps' API keys.
     copyDumps = pkgs.writeShellScript "facts-copy-dumps" ''
       set -eu
       PATH=${lib.makeBinPath [pkgs.coreutils pkgs.gnugrep]}
@@ -34,7 +35,15 @@
           "/var/backup/arr/$app.sql" >"$app.sql"
       done
       cp /var/backup/jellyfin/jellyfin.db jellyfin.db
-      chown ${user}:${user} sonarr.sql radarr.sql jellyfin.db
+      # In no database, and some folders in the bins are closed to others as well.
+      {
+        echo day,app,bytes
+        for app in sonarr radarr; do
+          size=$(du -sb "/mnt/data/.recycle/$app")
+          echo "$(date +%F),$app,''${size%%[[:space:]]*}"
+        done
+      } >recycle.csv
+      chown ${user}:${user} sonarr.sql radarr.sql jellyfin.db recycle.csv
     '';
 
     sandbox = {
