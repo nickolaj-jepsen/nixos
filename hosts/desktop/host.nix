@@ -9,6 +9,7 @@
     fireproof.scripts.tunnel-home.enable = true;
     fireproof.hardware.nvidia.enable = true;
     fireproof.claude-code.work.enable = true;
+    fireproof.claude-code.usage-report.enable = true;
   };
 
   nixos = {

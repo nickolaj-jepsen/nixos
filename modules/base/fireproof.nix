@@ -69,6 +69,8 @@ let
 
       claude-code.work.enable =
         lib.mkEnableOption "claude-work wrapper sharing the personal claude-code config via ~/.claude-work";
+      claude-code.usage-report.enable =
+        lib.mkEnableOption "sending the token totals of this machine's Claude Code transcripts to the homelab every hour. For one machine: a second one's hours would replace the first's";
 
       # Registry: leaves register skills next to the feature they document; third-party
       # skills are referenced from their upstream source.
