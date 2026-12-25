@@ -128,12 +128,25 @@ in {
   ServiceDown = {
     uid = "cfppfcp0ct2wwd";
     severity = "info";
-    expr = "node_systemd_unit_state{name=~\"postgresql.service|mysql.service|nginx.service|kanidm.service|oauth2-proxy.service|atticd.service|vaultwarden.service\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{name=~\"postgresql.service|mysql.service|nginx.service|kanidm.service|oauth2-proxy.service|atticd.service|vaultwarden.service|postfix.service\",state=\"failed\"}";
     for = "5m";
     summary = "Service failed: {{ $labels.name }}";
     description = ''
       {{ $labels.name }} on {{ $labels.instance }} is in failed state
         VALUE = {{ $value }}'';
+  };
+
+  MailNotDelivered = {
+    uid = "fg7fqswcbgs5hx";
+    severity = "info";
+    source = "loki";
+    expr = "sum(count_over_time({host=\"homelab\",unit=\"postfix.service\"} |~ \"status=(bounced|expired|deferred)|NOQUEUE: reject|rate limit exceeded\" [15m]))";
+    window = 900;
+    execErr = "OK";
+    summary = "Homelab mail was not delivered";
+    description = ''
+      Postfix could not deliver a message, or refused one from an app. See journalctl -u postfix on homelab; mailq lists what still waits and is retried.
+        matching lines = {{ $value }}'';
   };
 
   SmartFailing = {
