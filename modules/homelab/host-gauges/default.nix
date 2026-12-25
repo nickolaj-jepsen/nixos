@@ -33,6 +33,7 @@
       romm = ["/var/lib/romm"];
       containers = ["/var/lib/containers" "/var/lib/docker"];
       logs = ["/var/log"];
+      caches = ["/var/cache"];
     };
 
     hardening = {

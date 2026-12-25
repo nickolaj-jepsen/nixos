@@ -61,7 +61,8 @@ def container(scope_id: str) -> str:
 
 def services() -> Iterator[tuple[str, Path]]:
     yield "logins", CGROUP / "user.slice"
-    pending = [CGROUP / "system.slice"]
+    # nix.slice is there once something was built since boot.
+    pending = [s for s in (CGROUP / "system.slice", CGROUP / "nix.slice") if s.is_dir()]
     while pending:
         for child in pending.pop().iterdir():
             if child.suffix == ".slice":
@@ -80,9 +81,10 @@ def measure(path: Path, roles: dict[str, str]) -> dict[str, float]:
     memory = fields(path / "memory.stat")
     result: dict[str, float] = defaultdict(float)
     result["cpu_seconds_total"] = fields(path / "cpu.stat")["usage_usec"] / 1e6
-    # Without the file cache, which the kernel gives back; shared memory is counted as file.
+    # Without what the kernel gives back: the file cache (which counts shared memory too) and its
+    # lists of files, which are gigabytes after a walk over the disk.
     current = int((path / "memory.current").read_text())
-    result["memory_bytes"] = current - memory["file"] + memory["shmem"]
+    result["memory_bytes"] = max(0, current - memory["file"] + memory["shmem"] - memory["slab_reclaimable"])
     result["swap_bytes"] = int((path / "memory.swap.current").read_text())
     for line in (path / "io.stat").read_text().splitlines():
         device, *pairs = line.split()
@@ -101,11 +103,8 @@ def service_lines() -> Iterator[str]:
             values = measure(path, roles)
         except OSError, KeyError, ValueError:
             continue  # Stopped while we read it.
-        if (
-            name == "media-pool"
-            or values["cpu_seconds_total"] >= MIN_CPU_SECONDS
-            or values["memory_bytes"] >= MIN_MEMORY_BYTES
-        ):
+        held = values["memory_bytes"] + values["swap_bytes"]
+        if name == "media-pool" or values["cpu_seconds_total"] >= MIN_CPU_SECONDS or held >= MIN_MEMORY_BYTES:
             found[name] = values
     largest = sorted(found, key=lambda n: found[n]["cpu_seconds_total"], reverse=True)[:MAX_SERVICES]
     for name in sorted(largest):
