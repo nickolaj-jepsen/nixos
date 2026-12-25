@@ -65,13 +65,21 @@
             hostname = domain;
             host = "127.0.0.1";
             inherit port;
-            # Only the owner's accounts, no comms channel: one-time codes (PLC operations, recovery) wait
-            # in the comms_queue table, read with `sudo -u tranquil-pds psql`. Without a
-            # verified channel the gate would refuse login and every record write.
+            # An account without a verified address is refused login and every record write.
+            # Codes for an unverified address are not even queued; verify it before dropping this.
             disable_account_verification_gate = true;
             invite_code_required = true;
           };
           database.url = "postgresql:///${db}?host=/run/postgresql";
+          # Setting from_address is what turns mail on.
+          email = {
+            from_address = cfg.mail.sender;
+            smarthost = {
+              host = "127.0.0.1";
+              port = 25;
+              tls = "none";
+            };
+          };
           # Tranquil's default relays, plus Tangled's index: tangled.org reads accounts from
           # it and does not follow the others, so without it the timeline fails to load.
           firehose.crawlers = [
