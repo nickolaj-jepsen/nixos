@@ -78,11 +78,12 @@
     '';
     # Plymouth's framebuffer is freed when it exits, which blanks the screen unless a compositor
     # has already replaced it; without one the plain quit brings the console back. comm is cut to
-    # 15 characters, so noctalia-greeter-compositor shows as noctalia-greete.
+    # 15 characters, so noctalia-greeter-compositor shows as noctalia-greete and the wrapped
+    # umbriel as .umbriel-wrappe.
     handoffFinish = pkgs.writeShellScript "plymouth-handoff-finish" ''
       ${plymouth} --ping || exit 0
       for _ in $(seq 300); do
-        if ${lib.getExe' pkgs.procps "pgrep"} -x 'umbriel|noctalia-greete' >/dev/null; then
+        if ${lib.getExe' pkgs.procps "pgrep"} -x '\.?umbriel(-wrappe)?|noctalia-greete' >/dev/null; then
           sleep 2
           exec ${plymouth} quit --retain-splash
         fi
