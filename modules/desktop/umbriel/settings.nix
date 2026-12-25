@@ -86,6 +86,11 @@
       inherit action;
       allow_when_locked = true;
     };
+    # Binds repeat while held.
+    once = action: {
+      inherit action;
+      repeat = false;
+    };
   in {
     # home-manager has no umbriel module; the system's programs.umbriel installs it.
     options.programs.umbriel.settings = lib.mkOption {
@@ -426,9 +431,10 @@
 
               "Mod+Return" = "spawn ${workspaceKitty}";
               "Mod+Shift+Return" = "spawn ${workspaceKitty} --in-column";
-              "Mod+Backspace" = "window-close";
+              # Once: held, these would go on to each window that focus moves to.
+              "Mod+Backspace" = once "window-close";
               # SIGKILL to the client.
-              "Mod+Shift+Backspace" = "window-kill";
+              "Mod+Shift+Backspace" = once "window-kill";
 
               # niri's built-ins: Mod+middle-drag pans, and Alt/Mod+Tab's recent-windows switcher
               # is Noctalia's. `hold` picks on releasing the modifier; a quick tap flips to the
