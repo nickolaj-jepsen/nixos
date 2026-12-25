@@ -53,6 +53,24 @@
 
       # fail2ban refuses to start when a jail's logpath doesn't exist yet.
       systemd.services.fail2ban.after = ["nginx.service"];
+
+      # At a rotation a jail's reader can lose the system journal and keep only a user's, which fail2ban
+      # takes for healthy (_journalAlive): the ssh jail then saw nothing for days, until a restart.
+      # journald renames this file when it rotates, and bans survive a restart.
+      systemd.paths.fail2ban-rotation = {
+        description = "Watch for a journal rotation";
+        wantedBy = ["multi-user.target"];
+        pathConfig.PathChanged = "/var/log/journal/%m/system.journal";
+      };
+      systemd.services.fail2ban-rotation = {
+        description = "Restart fail2ban after a journal rotation";
+        serviceConfig = {
+          Type = "oneshot";
+          # The new file has to be there first.
+          ExecStartPre = "${pkgs.coreutils}/bin/sleep 5";
+          ExecStart = "${config.systemd.package}/bin/systemctl try-restart fail2ban.service";
+        };
+      };
     };
   };
 }
