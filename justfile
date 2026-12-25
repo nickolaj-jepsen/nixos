@@ -296,6 +296,19 @@ alerts verb='diff':
     set +a
     {{ nixcmd }} run .#grafana-alerts -- {{ verb }}
 
+[arg('verb', pattern='diff|pull|push')]
+[doc("Diff the homelab's Grafana dashboards against the repo; `pull` saves Grafana's here, `push` the other way. Deletes none")]
+[group('maintenance')]
+[script]
+dashboards verb='diff':
+    # The same secret as `alerts`.
+    secret=$(just eval hm.age.secrets.grafana-homelab-env.path | tr -d '"')
+    set -a
+    # shellcheck source=/dev/null
+    . "$secret"
+    set +a
+    {{ nixcmd }} run .#grafana-dashboards -- {{ verb }} '{{ justfile_directory() }}/modules/homelab/dashboards'
+
 [doc('Format all files using treefmt')]
 [group('maintenance')]
 fmt:
