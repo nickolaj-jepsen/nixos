@@ -77,6 +77,14 @@
 
     sonarrCustomFormats = [
       {
+        # Audio description: hard block, including profiles with positive score boosts.
+        trash_ids = ["44ccbcbc74506f208973e1463b11705f"]; # WiTH AD
+        assign_scores_to = map (name: {
+          inherit name;
+          score = -10000;
+        }) (sonarrWebAll ++ [sonarrAnime]);
+      }
+      {
         # WEB release-group tiers 01-03 + WEB Scene
         trash_ids = [
           "e6258996055b9fbab7e9cb2f75819294"
@@ -227,6 +235,16 @@
     ];
 
     radarrCustomFormats = [
+      {
+        # Audio description: hard block, including profiles with positive score boosts.
+        trash_ids = ["127bdbadcf3e4463a8c707759fbaad75"]; # WiTH AD
+        assign_scores_to =
+          map (name: {
+            inherit name;
+            score = -10000;
+          })
+          radarrBoth;
+      }
       {
         # WEB release-group tiers 01-03
         trash_ids = [
