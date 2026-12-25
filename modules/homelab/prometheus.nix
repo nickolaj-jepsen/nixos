@@ -23,7 +23,27 @@
           enable = true;
           listenAddress = "127.0.0.1";
           enabledCollectors = ["systemd"];
+          # Nothing reads these; with the rules in ../alloy they were most of 5,400 series.
+          disabledCollectors = [
+            "arp"
+            "conntrack"
+            "entropy"
+            "netstat"
+            "rapl"
+            "schedstat"
+            "selinux"
+            "sockstat"
+            "softnet"
+            "thermal_zone"
+            "timex"
+            "udp_queues"
+            "watchdog"
+          ];
           extraFlags = [
+            "--collector.netdev.device-exclude=^(veth.*|br-.*|docker.*|lo)$"
+            "--collector.netclass.ignored-devices=^(veth.*|br-.*|docker.*|lo)$"
+            # The subvolumes repeat /, and each repeat was one more disk-full alert.
+            "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|home|nix|var/lib/docker)($|/)"
             "--web.disable-exporter-metrics"
             "--collector.textfile.directory=/var/lib/node-exporter-textfile"
           ];
@@ -37,6 +57,20 @@
           enable = true;
           listenAddress = "127.0.0.1";
           runAsLocalSuperUser = true;
+          extraFlags = [
+            "--no-collector.locks"
+            "--no-collector.replication"
+            "--no-collector.replication_slots"
+            "--no-collector.stat_activity"
+            "--no-collector.stat_archiver"
+            "--no-collector.roles"
+            "--no-collector.settings"
+            "--no-collector.stat_bgwriter"
+            "--no-collector.stat_user_tables"
+            "--no-collector.statio_user_tables"
+            "--no-collector.wal"
+            "--collector.long_running_transactions"
+          ];
         };
         smartctl = {
           enable = true;
