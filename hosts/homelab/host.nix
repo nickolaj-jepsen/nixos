@@ -15,6 +15,7 @@
     fireproof.homelab.phoenix.enable = true;
     fireproof.homelab.tangled.enable = true;
     fireproof.homelab.pds.enable = true;
+    fireproof.homelab.grafana-pdc.enable = true;
     fireproof.networkd.enable = true;
   };
 }
