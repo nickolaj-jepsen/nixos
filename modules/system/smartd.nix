@@ -5,8 +5,9 @@
     ...
   }: {
     config = lib.mkIf config.fireproof.hardware.physical {
-      # No MTA on these hosts; wall alone reaches no one on a Wayland desktop, so warnings also
-      # go out as desktop notifications (systembus-notify is inert without a graphical session).
+      # wall alone reaches no one on a Wayland desktop, so warnings also go out as desktop
+      # notifications (systembus-notify is inert without a graphical session). The homelab has
+      # Postfix, which turns on mail to root.
       services.smartd = {
         enable = true;
         autodetect = true;

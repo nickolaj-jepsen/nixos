@@ -518,6 +518,16 @@ printf 'DISCORD_WEBHOOK_SYS_INFO=%s\n' "$(wl-paste -n)" \
 Deploy: the switch restarts home-assistant, and the other readers are
 one-shots. Revoke the old one with `curl -X DELETE '<old URL>'`.
 
+**`mailbox-org-smtp.age`**: mailbox.org, Settings, Security, Email app-passwords.
+Allow SMTP only: whoever can read the mailbox can reset the account's password.
+
+```bash
+printf '[smtp.mailbox.org]:465 %s:%s\n' '<main address>' "$(wl-paste -n)" \
+  | just secret set mailbox-org-smtp --force
+```
+
+Deploy: the switch restarts postfix. Then delete the old app password.
+
 **`romm-env.age`** (`DB_PASSWD` is certain; **Confirm** the rest: an auth secret
 key, `OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`, metadata-provider keys). `just secret edit`, then:
 
@@ -729,6 +739,7 @@ Internal services
 - [ ] `navidrome-env.age` (contents confirmed)
 - [ ] `grafana-cloud-env.age`
 - [ ] `discord-webhook-sys-info.age`
+- [ ] `mailbox-org-smtp.age`
 
 API keys
 
