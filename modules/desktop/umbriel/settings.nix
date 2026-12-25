@@ -285,6 +285,18 @@
                 # Untagged XWayland content is never detected.
                 hdr = "auto";
               }
+              {
+                # Firefox's and Chromium's titles. Pinned implies floating; no size, so the video keeps its shape.
+                match.title = "^Picture[- ]in[- ][Pp]icture$";
+                default_pinned = true;
+                default_focused = false;
+                focus_on_activate = false;
+                default_position = {
+                  x = 20;
+                  y = 20;
+                  anchor = "bottom_right";
+                };
+              }
             ]
             ++ lib.optionals config.fireproof.dev.enable [
               {
