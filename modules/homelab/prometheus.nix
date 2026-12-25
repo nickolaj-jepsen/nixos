@@ -42,11 +42,12 @@
           enable = true;
           listenAddress = "127.0.0.1";
         };
-        # Per-unit cgroup CPU/memory (node_exporter's systemd collector gives unit
-        # *state* only). Feeds the Services dashboard's "top services by resource".
+        # Only for the DataPoolUnmounted alert: node_exporter's systemd collector skips
+        # mounts. Unfiltered, this is ~11 series per unit, half of Grafana Cloud's free 10k.
         systemd = {
           enable = true;
           listenAddress = "127.0.0.1";
+          extraFlags = ["--systemd.collector.unit-include=mnt-data.*[.]mount"];
         };
       };
 
