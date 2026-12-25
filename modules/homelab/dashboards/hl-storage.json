@@ -1478,7 +1478,7 @@
             ]
           }
         },
-        "description": "Measured every 3 hours and before compression, so the sum can pass what the disk has in use. Docker's images and some folders of a few GB, such as /var/cache, are not listed. All lines share one scale, so a flat line is a small change.",
+        "description": "Measured every 3 hours and before compression, so the sum can pass what the disk has in use. Docker's images and some smaller folders are not listed. All lines share one scale, so a flat line is a small change.",
         "id": 10,
         "links": [],
         "title": "What fills the system disk?",
@@ -1521,6 +1521,10 @@
                       "value": [
                         {
                           "options": {
+                            "caches": {
+                              "index": 12,
+                              "text": "Caches (/var/cache)"
+                            },
                             "containers": {
                               "index": 10,
                               "text": "Containers"
@@ -2194,7 +2198,7 @@
                         "kind": "ElementReference",
                         "name": "parts"
                       },
-                      "height": 14,
+                      "height": 15,
                       "width": 24,
                       "x": 0,
                       "y": 5
@@ -2210,7 +2214,7 @@
                       "height": 12,
                       "width": 24,
                       "x": 0,
-                      "y": 19
+                      "y": 20
                     }
                   }
                 ]
