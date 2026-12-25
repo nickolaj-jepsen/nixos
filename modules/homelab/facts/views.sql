@@ -61,8 +61,10 @@ select s.day, s.source, s.session_tail, 'not recorded', 'phoenix', s.turns, s.tu
 from facts.llm_session_day s
 where s.source not like 'claude%' or not exists (select from facts.claude_usage u where u.session_tail = s.session_tail);
 
+-- A load never empties a value, so a row that turned from upgrade into new still has the old file's size.
 create view report.media_import as
-select hour, case app when 'sonarr' then 'TV' else 'Films' end as library, kind, resolution, bytes, replaced_bytes from facts.media_import;
+select hour, case app when 'sonarr' then 'TV' else 'Films' end as library, kind, resolution, bytes,
+  case when kind = 'upgrade' then replaced_bytes end as replaced_bytes from facts.media_import;
 
 create view report.library_day as
 select day, case app when 'sonarr' then 'TV' else 'Films' end as library, resolution, codec, files, bytes from facts.library_day;
