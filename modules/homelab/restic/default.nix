@@ -52,12 +52,28 @@
       # "Last successful backup" gauge for node_exporter's textfile collector.
       # ExecStartPost runs only on success, so a stale gauge means a backup that
       # silently didn't run — that's what the BackupStale alert (../alerts) watches.
+      # restic prints the sizes only in its log, so they are read back from this run's journal.
       systemd.services.restic-backups-homelab.serviceConfig.ExecStartPost = lib.getExe (pkgs.writeShellApplication {
         name = "restic-freshness-gauge";
-        runtimeInputs = [pkgs.coreutils];
+        runtimeInputs = [pkgs.coreutils pkgs.gawk pkgs.systemd];
         text = ''
           dir=/var/lib/node-exporter-textfile
-          printf 'homelab_restic_last_success_timestamp_seconds %s\n' "$(date +%s)" >"$dir/restic.prom.tmp"
+          {
+            printf 'homelab_restic_last_success_timestamp_seconds %s\n' "$(date +%s)"
+            journalctl --sync || true
+            journalctl _SYSTEMD_INVOCATION_ID="$INVOCATION_ID" -o cat --no-pager | awk '
+              function bytes(n, unit) {
+                return sprintf("%.0f", n * 1024 ^ (index("BKMGT", substr(unit, 1, 1)) - 1))
+              }
+              /^Added to the repository: / { print "homelab_restic_added_bytes " bytes($5, $6) }
+              /^processed [0-9]+ files, / {
+                print "homelab_restic_files " $2
+                print "homelab_restic_processed_bytes " bytes($4, $5)
+                n = split($7, part, ":"); seconds = 0
+                for (i = 1; i <= n; i++) seconds = seconds * 60 + part[i]
+                print "homelab_restic_duration_seconds " seconds
+              }' || true
+          } >"$dir/restic.prom.tmp"
           mv "$dir/restic.prom.tmp" "$dir/restic.prom"
         '';
       });
