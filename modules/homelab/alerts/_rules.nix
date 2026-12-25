@@ -5,6 +5,17 @@
   inherit (thresholds) backupStaleHours diskWarnPercent diskFullPercent;
   hour = 3600;
   day = 24 * hour;
+
+  # Units whose failure has a rule of its own below; ServiceDown takes all the others.
+  ownRule = {
+    dump = "postgresqlBackup.service|mysql-backup.service|backup-vaultwarden.service";
+    scrub = "btrfs-scrub.*";
+    restic = "restic-backups-homelab.service";
+    recyclarr = "recyclarr.service";
+    arrDump = "arr-db-dump.service";
+    restoreTest = "media-restore-verify.service";
+    mediaScan = "(media-integrity|subtitle-coverage|jellyfin-storage)[.]service";
+  };
 in {
   HostRaidFailure = {
     uid = "aejsz37qycoaoc";
@@ -26,6 +37,30 @@ in {
     for = "10m";
     noData = "Alerting";
     summary = "Homelab server is down";
+  };
+
+  # The rules treat missing data as fine, so a dead exporter would keep its own ones green.
+  MetricsTargetDown = {
+    uid = "homelab-metrics-target-down";
+    severity = "info";
+    expr = "up{instance=\"homelab\"}";
+    below = 1;
+    for = "10m";
+    summary = "No metrics from {{ $labels.job }}";
+    description = "Alloy cannot scrape this target, so alerts that read its metrics cannot fire. Check the exporter's unit on homelab.";
+  };
+
+  GrafanaSeriesNearLimit = {
+    uid = "grafana-series-near-limit";
+    severity = "info";
+    source = "usage";
+    expr = "max(grafanacloud_instance_active_series)";
+    above = 9000;
+    for = "1h";
+    summary = "Grafana Cloud is close to its 10,000 free series";
+    description = ''
+      Find what grew with: topk(20, count by (__name__, job) ({__name__!=""}))
+        active series = {{ $value }}'';
   };
 
   HostFilesystemDeviceError = {
@@ -94,19 +129,20 @@ in {
   CertExpiringSoon = {
     uid = "bfppf5axq68sgd";
     severity = "info";
-    expr = "probe_ssl_earliest_cert_expiry - time()";
+    # The gauge reads every configured cert on disk; the probe sees the one Nextcloud really serves.
+    expr = "(homelab_cert_expiry_timestamp_seconds or label_replace(probe_ssl_earliest_cert_expiry, \"domain\", \"$1\", \"instance\", \"https?://([^/]+).*\")) - time()";
     below = 14 * day;
     for = "1h";
-    summary = "TLS cert expiring within 14d ({{ $labels.instance }})";
+    summary = "TLS cert expiring within 14d ({{ $labels.domain }})";
     description = ''
-      Certificate for {{ $labels.instance }} (job {{ $labels.job }}) expires in less than 14 days
+      Certificate for {{ $labels.domain }} (job {{ $labels.job }}) expires in less than 14 days. Check its acme-*.service journal on homelab.
         VALUE (seconds left) = {{ $value }}'';
   };
 
   DumpBackupFailed = {
     uid = "bfppf5mlvlekge";
     severity = "urgent";
-    expr = "node_systemd_unit_state{name=~\"postgresqlBackup.service|mysql-backup.service|backup-vaultwarden.service\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{name=~\"${ownRule.dump}\",state=\"failed\"}";
     for = "5m";
     summary = "Pre-backup dump failed ({{ $labels.name }})";
     description = ''
@@ -117,7 +153,7 @@ in {
   BtrfsScrubFailed = {
     uid = "afppf5xk0kmpsf";
     severity = "urgent";
-    expr = "node_systemd_unit_state{name=~\"btrfs-scrub.*\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{name=~\"${ownRule.scrub}\",state=\"failed\"}";
     for = "5m";
     summary = "Btrfs scrub failed ({{ $labels.name }})";
     description = ''
@@ -128,9 +164,9 @@ in {
   ServiceDown = {
     uid = "cfppfcp0ct2wwd";
     severity = "info";
-    expr = "node_systemd_unit_state{name=~\"postgresql.service|mysql.service|nginx.service|kanidm.service|oauth2-proxy.service|atticd.service|vaultwarden.service|postfix.service\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{state=\"failed\",name!~\"${builtins.concatStringsSep "|" (builtins.attrValues ownRule)}\"} == 1";
     for = "5m";
-    summary = "Service failed: {{ $labels.name }}";
+    summary = "Unit failed: {{ $labels.name }}";
     description = ''
       {{ $labels.name }} on {{ $labels.instance }} is in failed state
         VALUE = {{ $value }}'';
@@ -189,7 +225,7 @@ in {
   ResticBackupFailed = {
     uid = "afppfr8n31blsb";
     severity = "urgent";
-    expr = "node_systemd_unit_state{name=\"restic-backups-homelab.service\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{name=\"${ownRule.restic}\",state=\"failed\"}";
     for = "5m";
     summary = "Restic backup run failed";
     description = ''
@@ -285,7 +321,7 @@ in {
   RecyclarrSyncFailed = {
     uid = "ag79zqzv42ghsf";
     severity = "info";
-    expr = "(time() - homelab_arr_sync_timestamp_seconds{instance=\"homelab\"} > bool 93600) or node_systemd_unit_state{instance=\"homelab\",name=\"recyclarr.service\",state=\"failed\"}";
+    expr = "(time() - homelab_arr_sync_timestamp_seconds{instance=\"homelab\"} > bool 93600) or node_systemd_unit_state{instance=\"homelab\",name=\"${ownRule.recyclarr}\",state=\"failed\"}";
     for = "2m";
     summary = "Recyclarr failed or last sync older than 26 hours";
     description = "Check the recyclarr.service journal and the daily timer.";
@@ -303,7 +339,7 @@ in {
   ArrDatabaseDumpFailed = {
     uid = "cg79zr0g27sw0e";
     severity = "urgent";
-    expr = "node_systemd_unit_state{instance=\"homelab\",name=\"arr-db-dump.service\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{instance=\"homelab\",name=\"${ownRule.arrDump}\",state=\"failed\"}";
     for = "2m";
     summary = "Arr database dump failed";
     description = "At least one database could not be verified and exported. Check arr-db-dump.service.";
@@ -362,7 +398,7 @@ in {
   MediaRestoreFailed = {
     uid = "bg7a9n2k2h0qof";
     severity = "info";
-    expr = "node_systemd_unit_state{instance=\"homelab\",name=\"media-restore-verify.service\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{instance=\"homelab\",name=\"${ownRule.restoreTest}\",state=\"failed\"}";
     for = "3m";
     summary = "Database restore test failed";
     description = "Look at journalctl -u media-restore-verify; it names each database that failed. A failed verification does not modify live databases.";
@@ -371,7 +407,7 @@ in {
   MediaScanFailed = {
     uid = "dg7aat34oi7swd";
     severity = "info";
-    expr = "node_systemd_unit_state{instance=\"homelab\",name=~\"(media-integrity|subtitle-coverage|jellyfin-storage)[.]service\",state=\"failed\"}";
+    expr = "node_systemd_unit_state{instance=\"homelab\",name=~\"${ownRule.mediaScan}\",state=\"failed\"}";
     for = "5m";
     summary = "{{ $labels.name }} failed";
     description = "Check the unit journal on homelab. Last published data may be stale.";

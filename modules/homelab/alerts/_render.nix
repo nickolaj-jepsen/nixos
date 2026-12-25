@@ -6,8 +6,9 @@
   folderUid = "dejsz81vi1eyob";
   group = "1m";
 
-  query = {
+  query = rec {
     prometheus = {
+      type = "prometheus";
       uid = "grafanacloud-prom";
       model = {
         editorMode = "code";
@@ -17,7 +18,10 @@
       };
       queryType = "";
     };
+    # Grafana Cloud's own metrics about this account.
+    usage = prometheus // {uid = "grafanacloud-usage";};
     loki = {
+      type = "loki";
       uid = "grafanacloud-logs";
       model.queryType = "instant";
       queryType = "instant";
@@ -29,8 +33,7 @@
   };
 
   render = title: rule: let
-    type = rule.source or "prometheus";
-    source = query.${type};
+    source = query.${rule.source or "prometheus"};
   in {
     inherit title;
     inherit (rule) uid;
@@ -64,8 +67,7 @@
             refId = "A";
             inherit (rule) expr;
             datasource = {
-              inherit type;
-              inherit (source) uid;
+              inherit (source) type uid;
             };
           };
       }
