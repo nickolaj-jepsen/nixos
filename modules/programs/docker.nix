@@ -18,6 +18,14 @@
         enableOnBoot = lib.mkDefault false;
         # No storageDriver: Docker's btrfs driver is slower and hits early ENOSPC; it picks
         # overlayfs on a fresh /var/lib/docker and keeps an existing driver's data.
+
+        # Published ports bypass the NixOS firewall, so they bind to loopback unless a container asks
+        # for 0.0.0.0. `ip` covers the default bridge, the other key compose's networks. Not on the
+        # homelab, whose containers modules/homelab/exposure.nix checks one by one.
+        daemon.settings = lib.mkIf (!config.fireproof.homelab.enable) {
+          ip = "127.0.0.1";
+          default-network-opts.bridge."com.docker.network.bridge.host_binding_ipv4" = "127.0.0.1";
+        };
       };
       virtualisation.oci-containers = {
         backend = "docker";
