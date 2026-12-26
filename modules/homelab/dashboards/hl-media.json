@@ -646,7 +646,7 @@
             "transformations": []
           }
         },
-        "description": "Replacements is the share that came in for files that were already here. Hours are from Jellyfin's play log, all accounts together; a video left on pause can make one month too high.",
+        "description": "Replacements is the share that came in for files that were already here. Hours are from Jellyfin's play log, all accounts together.",
         "id": 2,
         "links": [],
         "title": "${perhour} in the last seven months",
