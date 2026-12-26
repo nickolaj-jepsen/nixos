@@ -10,5 +10,6 @@
 
   nixos = {
     fireproof.networkmanager.enable = true;
+    fireproof.pocketnix.remote.enable = true;
   };
 }

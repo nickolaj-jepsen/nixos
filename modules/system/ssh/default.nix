@@ -1,5 +1,5 @@
 # ~/.ssh/id_ed25519 is a plain file that exists only on its host; git holds the public half (hosts/<host>/keys/ssh.pub).
-# keys/ holds the public keys that are no host's: the break-glass key and Herdr's mobile client.
+# keys/ holds the public keys that are no host's: the break-glass key and the phone apps' (Herdr, pocketnix).
 {config, ...}: let
   inherit (config.flake) trustedHosts;
   # A host's SSH public key in git. `just deploy-remote` writes it; a host that only went
@@ -15,6 +15,9 @@
   # Herdr's mobile client key. Unlike the one above it is not in the fleet-wide list:
   # it only lands on hosts with fireproof.herdr-core.mobile.enable.
   mobileKey = builtins.readFile ./keys/herdr-mobile.pub;
+  # The pocketnix app's key, for hosts with fireproof.pocketnix.remote.enable. Adding `permitopen`
+  # to its options would refuse every unix-socket forward, which is how the app reaches its agent.
+  pocketnixKey = builtins.readFile ./keys/pocketnix.pub;
   # builtins-only so the list is shared across all three module halves without lib at this scope.
   publicKeys = [backupKey] ++ map (h: builtins.readFile (hostKey h)) trustedHosts;
   # Each .pub already ends in "\n"; strip it so the joined file is one key per line, no blanks.
@@ -76,7 +79,8 @@ in {
 
     users.users.${username}.openssh.authorizedKeys.keys =
       publicKeys
-      ++ lib.optional config.fireproof.herdr-core.mobile.enable mobileKey;
+      ++ lib.optional config.fireproof.herdr-core.mobile.enable mobileKey
+      ++ lib.optional config.fireproof.pocketnix.remote.enable pocketnixKey;
   };
 
   # darwin: harden the native macOS sshd. Remote Login itself is enabled once by hand

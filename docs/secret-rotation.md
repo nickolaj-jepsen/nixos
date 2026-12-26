@@ -152,8 +152,8 @@ flowchart LR
   needs a switch on **every** host before the new key works everywhere.
 - The same key material is the sshd host key, so clients hold it in
   `known_hosts` (nothing in the repo pins it except nixbuild's own key).
-- The break-glass key (`modules/system/ssh/keys/backup.pub`) and `herdr-mobile.pub`
-  beside it never had a private half in git. No roll needed for this event.
+- The break-glass key (`modules/system/ssh/keys/backup.pub`), `herdr-mobile.pub`
+  and `pocketnix.pub` beside it never had a private half in git. No roll needed for this event.
 - phone-vm's old key did, on the `feat/phone-vm` branch. `just provision phone-vm`
   gives the guest a new one; the old one stops being trusted when it does.
 - The AO key (`ssh-key-ao.age`) is a separate, work-owned key loaded
