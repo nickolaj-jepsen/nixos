@@ -19,13 +19,13 @@ restore_view() {
     done
 }
 
-# A second launch of Steam or VODKA only raises the window it already has, on whatever monitor.
+# A second launch of Steam or PengVIn only raises the window it already has, on whatever monitor.
 # Fails while one was left elsewhere, so `watch` retries: a locked session refuses the focus, and
 # an app that is starting can take it before the move.
 bring_apps() {
   local id ids shown view
   ids=$(umbriel windows --json |
-    jq -r '.[] | select(.output != "sunshine" and (.app_id | test("^(steam$|steam_app_|vodka-launcher$)"))) | .id') || return
+    jq -r '.[] | select(.output != "sunshine" and (.app_id | test("^(steam$|steam_app_|pengvin$|pengvin-title$)"))) | .id') || return
   [[ $ids ]] || return 0
   # An open launcher keeps the focus, so each try would only flip the monitors back and forth.
   umbriel layers --json | jq -e 'any(.[]; .mapped and .keyboard_interactivity == "exclusive")' >/dev/null && return 1

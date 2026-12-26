@@ -20,8 +20,8 @@
     fireproof.desktop.sunshine.enable = true;
     services.sunshine.applications.apps = [
       {
-        name = "VODKA";
-        detached = ["umbriel msg spawn vodka"];
+        name = "PengVIn";
+        detached = ["umbriel msg spawn pengvin gui"];
       }
     ];
     services.mullvad-vpn = {
@@ -48,7 +48,7 @@
         '';
       })
       pkgs.jellyfin-media-player
-      pkgs.vodka
+      pkgs.pengvin
     ];
   };
 }
