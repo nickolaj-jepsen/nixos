@@ -35,6 +35,8 @@
     boot.kernelModules = ["it87"];
 
     # The boot stub reads and hashes the whole initrd, so its size is loader time.
+    # Tighter zstd cuts stub read/hash time while keeping decompression negligible.
+    boot.initrd.compressorArgs = ["-19" "-T0"];
     # The RTX 5070 Ti (Blackwell) loads gsp_ga10x.bin; gsp_tu10x.bin is Turing's, ~15 MB packed.
     hardware.nvidia.package =
       driver
@@ -61,11 +63,44 @@
       pkiBundle = "/var/lib/sbctl";
       # The most systemd-pcrlock can predict.
       configurationLimit = 4;
+      bootCounting.initialTries = 3;
+      settings.reboot-for-bitlocker = true;
       # Every rebuild updates the policy in the TPM, so a LUKS slot bound to it keeps working.
       # 4 covers the loader and, through the stub's hashes, the kernel, initrd and command line.
       measuredBoot = {
         enable = true;
         pcrs = [0 4 7];
+      };
+    };
+
+    systemd.targets.boot-complete = {
+      after = ["multi-user.target" "greetd.service"];
+      requires = ["greetd.service"];
+    };
+
+    # Upstream pcrlock units declare Before=sysinit.target (which drop-ins cannot clear); trigger
+    # them in a separate transaction after greetd so /boot and TPM writes stay off the boot path.
+    systemd.services.systemd-pcrlock-make-policy.wantedBy = lib.mkForce [];
+    systemd.targets.sysinit.wants = lib.mkForce [];
+    systemd.services.pcrlock-refresh = let
+      pcrs = config.boot.lanzaboote.measuredBoot.pcrs;
+      pcr = n: lib.elem n pcrs;
+      pcrlockUnits =
+        lib.optionals (pcr 0 || pcr 2) ["systemd-pcrlock-firmware-code.service"]
+        ++ lib.optionals (pcr 1 || pcr 3) ["systemd-pcrlock-firmware-config.service"]
+        ++ lib.optionals (pcr 7) [
+          "systemd-pcrlock-secureboot-policy.service"
+          "systemd-pcrlock-secureboot-authority.service"
+        ]
+        ++ ["systemd-pcrlock-make-policy.service"];
+    in {
+      description = "Refresh TPM PCR policy after boot";
+      wantedBy = ["multi-user.target"];
+      after = ["greetd.service" "local-fs.target"];
+      restartIfChanged = false;
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${config.systemd.package}/bin/systemctl start --no-block ${lib.concatStringsSep " " pcrlockUnits}";
       };
     };
   };

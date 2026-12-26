@@ -77,14 +77,20 @@
       ${plymouth} deactivate
     '';
     # Plymouth's framebuffer is freed when it exits, which blanks the screen unless a compositor
-    # has already replaced it; without one the plain quit brings the console back. comm is cut to
-    # 15 characters, so noctalia-greeter-compositor shows as noctalia-greete and the wrapped
-    # umbriel as .umbriel-wrappe.
+    # has already replaced it; without one the plain quit brings the console back.
     handoffFinish = pkgs.writeShellScript "plymouth-handoff-finish" ''
       ${plymouth} --ping || exit 0
+      compositor_ready() {
+        ${config.systemd.package}/bin/systemctl --user --machine="${config.fireproof.username}@.host" is-active --quiet umbriel.service 2>/dev/null && return 0
+        for sock in /tmp/noctalia-runtime-*/wayland-*; do
+          [ -S "$sock" ] && return 0
+        done
+        return 1
+      }
       for _ in $(seq 300); do
-        if ${lib.getExe' pkgs.procps "pgrep"} -x '\.?umbriel(-wrappe)?|noctalia-greete' >/dev/null; then
-          sleep 2
+        if compositor_ready; then
+          # Let the first DRM page flip settle; umbriel paints the matching background immediately.
+          sleep 0.3
           exec ${plymouth} quit --retain-splash
         fi
         sleep 0.1
@@ -125,13 +131,16 @@
         # Colour 0 is the console background, so any console that does show is the same Flexoki.
         console.colors = [c.bg c.red c.green c.yellow c.blue c.magenta c.cyan c.fg c.muted c.red c.green c.yellow c.blue c.magenta c.cyan c.whiteAlt];
 
-        # The second shows the menu, for Windows and older generations; reboot-windows bypasses it via BootNext.
-        boot.loader.timeout = 1;
+        # Hide the menu on normal boots; holding Space opens it, and reboot-windows uses BootNext.
+        boot.loader.timeout = 0;
+        boot.loader.systemd-boot.consoleMode = lib.mkDefault "max";
+        boot.lanzaboote.settings.log-level = lib.mkIf config.boot.lanzaboote.enable (lib.mkDefault "err");
 
         # GDM's handoff: deactivate before the greeter starts, quit --retain-splash once the
-        # compositor has drawn. Plymouth's own quit unit would hide the splash before greetd even starts.
+        # compositor has drawn. Plymouth's own quit units would hide the splash or hold multi-user.target.
         services.greetd.greeterManagesPlymouth = true;
         systemd.services.plymouth-quit.wantedBy = lib.mkForce [];
+        systemd.services.plymouth-quit-wait.wantedBy = lib.mkForce [];
         systemd.services.greetd = {
           serviceConfig = {
             ExecStartPre = ["-${handoffStart}"];

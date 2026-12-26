@@ -35,6 +35,7 @@ SEEK_STEPS, NOISE, FRONT = 8, 18, 4
 LABELS = {
     "passphrase": "passphrase",
     "pin": "security key PIN",
+    "tpm_pin": "TPM PIN",
     "recovery": "recovery key",
     "touch": "touch security key",
 }
