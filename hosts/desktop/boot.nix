@@ -70,6 +70,12 @@
       measuredBoot = {
         enable = true;
         pcrs = [0 4 7];
+        # The Z390 AORUS ULTRA (AMI 5.13) emits no EV_EFI_ACTION record into PCR 4; keeping
+        # 350-action-efi-application makes systemd-pcrlock drop PCR 4 from the policy.
+        upstreamStaticMeasurements = lib.mkForce [
+          "500-separator.pcrlock.d/300-0x00000000.pcrlock"
+          "400-secureboot-separator.pcrlock.d/300-0x00000000.pcrlock"
+        ];
       };
     };
 

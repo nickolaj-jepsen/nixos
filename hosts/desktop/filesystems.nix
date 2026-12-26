@@ -40,7 +40,7 @@
         device = "/dev/disk/by-partuuid/811a3c22-daaf-47d8-9b19-94adf986df12";
         fsType = "vfat";
         # Keep /boot off the critical boot path and unmounted when idle.
-        options = ["umask=0077" "noauto" "x-systemd.automount" "x-systemd.idle-timeout=5min"];
+        options = ["umask=0077" "nofail" "noauto" "x-systemd.automount" "x-systemd.idle-timeout=5min"];
       };
     };
 
