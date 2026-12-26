@@ -425,6 +425,136 @@
         }
       }
     },
+    "cleanup": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "-- hours: garbage-collection.interval in modules/homelab/attic/default.nix\n-- a run marks and removes in one go, so anything still waiting is what the last run could not take\n-- 65535: the most pieces one run removes (attic, server/src/gc.rs)\nwith setup as (select 48 as hours),\nspan as (select max(day) as newest, greatest(min(day), max(day) - 6) as oldest from report.cache_day),\nadded as (\n  select max(s.newest) - max(s.oldest) + 1 as days, sum(c.added_bytes)::numeric / (max(s.newest) - max(s.oldest) + 1) as per_day\n  from report.cache_day c join span s on c.day >= s.oldest),\nqueue as (\n  select day, coalesce(waiting_bytes, 0)::numeric as waiting,\n    65535 * coalesce(waiting_bytes::numeric / nullif(waiting_chunks, 0), live_bytes::numeric / nullif(live_chunks, 0)) as per_run\n  from report.cache_day where waiting_chunks is not null order by day desc limit 1),\nplan as (\n  select *, per_run * 24 / hours as removable, day < (now() at time zone 'Europe/Copenhagen')::date - 3 as stale\n  from setup cross join added cross join queue)\nselect x.what as \"Now\", x.bytes::float8 as \"Size\", x.note as \"Details\"\nfrom plan cross join lateral (values\n  (1, 'Waiting for removal', waiting, case\n    when stale then 'not measured since ' || to_char(day, 'FMDD FMMonth')\n    when waiting = 0 and removable < per_day then 'nothing piles up yet'\n    when waiting = 0 then 'clean-up keeps up'\n    when removable < per_day then 'grows by up to ' || to_char((per_day - removable) / 1e9, 'FM990.0') || ' GB a day'\n    when waiting <= per_run then 'gone with the next run'\n    else 'gone within ' || coalesce(nullif(ceil(waiting / nullif(removable - per_day, 0)), 1) || ' days', 'a day') end),\n  (2, 'Added per day', per_day, 'average of the last ' || days || ' days'),\n  (3, 'Can be removed per day', removable, 'one run every ' || case when hours % 24 = 0 and hours > 24 then hours / 24 || ' days' else hours || ' hours' end || ', about ' || to_char(per_run / 1e9, 'FM990.0') || ' GB each')\n) as x(nr, what, bytes, note)\norder by x.nr"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "One run removes at most 65,535 pieces of files. While pieces wait, keeping things for a shorter time frees nothing.",
+        "id": 11,
+        "links": [],
+        "title": "Can the Nix cache's clean-up keep up?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No numbers from the cache yet",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Now"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 190
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Size"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 95
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Details"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "pattern": "^(grows by|not measured).*",
+                            "result": {
+                              "color": "orange",
+                              "index": 0
+                            }
+                          },
+                          "type": "regex"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
     "disks": {
       "kind": "Panel",
       "spec": {
@@ -884,7 +1014,7 @@
                     "group": "prometheus",
                     "kind": "DataQuery",
                     "spec": {
-                      "expr": "-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]) * 86400",
+                      "expr": "label_replace(label_replace(label_join(\ncount_values by (mountpoint) ('hi', round(max by (mountpoint) (\n  label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[3d:10m]), 'w', '3', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]), 'w', '7', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[13d:10m]), 'w', '13', '', '')) * 86400 / 1e9, 0.1))\n* on (mountpoint) group_left (lo) count_values by (mountpoint) ('lo', round(min by (mountpoint) (\n  label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[3d:10m]), 'w', '3', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]), 'w', '7', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[13d:10m]), 'w', '13', '', '')) * 86400 / 1e9, 0.1))\n, 'growth', ' to ', 'lo', 'hi'), 'growth', '$1 GB', 'growth', '(.+)'), 'growth', 'not growing', 'growth', '(-.*|0) to (-.*|0) GB')",
                       "format": "table",
                       "instant": true,
                       "range": false
@@ -957,6 +1087,27 @@
                   },
                   "refId": "F"
                 }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "clamp_max(clamp_min(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'}) - 0.15 * max by (mountpoint) (node_filesystem_size_bytes{mountpoint=~'/|/mnt/data'}), 0) / 86400 / clamp_min(max by (mountpoint) (\n  label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[3d:10m]), 'w', '3', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[7d:10m]), 'w', '7', '', '')\n  or label_replace(-deriv(max by (mountpoint) (node_filesystem_avail_bytes{mountpoint=~'/|/mnt/data'})[13d:10m]), 'w', '13', '', '')), 1), 3650)",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "G"
+                }
               }
             ],
             "queryOptions": {},
@@ -992,7 +1143,8 @@
                         "mountpoint",
                         "Value #A",
                         "Value #B",
-                        "Value #C",
+                        "growth",
+                        "Value #G",
                         "Value #D",
                         "Value #E",
                         "Trend #F"
@@ -1000,11 +1152,31 @@
                     }
                   }
                 }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {},
+                    "indexByName": {
+                      "Trend #F": 7,
+                      "Value #A": 1,
+                      "Value #B": 2,
+                      "Value #D": 5,
+                      "Value #E": 6,
+                      "Value #G": 4,
+                      "growth": 3,
+                      "mountpoint": 0
+                    },
+                    "renameByName": {}
+                  }
+                }
               }
             ]
           }
         },
-        "description": "The range comes from the growth over the last 3, 7 and 13 days, because one trend misleads after a big copy. The alert warns at 85% and is urgent at 95%.",
+        "description": "The ranges come from trend lines through the last 3, 7 and 13 days, because one big copy misleads. The alert warns at 85%, here at the soonest, and is urgent at 95%.",
         "id": 1,
         "links": [],
         "title": "When does each disk fill?",
@@ -1043,7 +1215,7 @@
                     },
                     {
                       "id": "custom.width",
-                      "value": 150
+                      "value": 120
                     },
                     {
                       "id": "mappings",
@@ -1141,14 +1313,14 @@
                     },
                     {
                       "id": "custom.width",
-                      "value": 110
+                      "value": 100
                     }
                   ]
                 },
                 {
                   "matcher": {
                     "id": "byName",
-                    "options": "Value #C"
+                    "options": "growth"
                   },
                   "properties": [
                     {
@@ -1156,25 +1328,25 @@
                       "value": "Grows per day"
                     },
                     {
-                      "id": "unit",
-                      "value": "decbytes"
-                    },
-                    {
-                      "id": "decimals",
-                      "value": 1
-                    },
-                    {
                       "id": "custom.width",
-                      "value": 150
+                      "value": 155
+                    },
+                    {
+                      "id": "custom.align",
+                      "value": "right"
                     }
                   ]
                 },
                 {
                   "matcher": {
-                    "id": "byRegexp",
-                    "options": "Value #[DE]"
+                    "id": "byName",
+                    "options": "Value #G"
                   },
                   "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "85% alert in"
+                    },
                     {
                       "id": "unit",
                       "value": "suffix: days"
@@ -1185,7 +1357,7 @@
                     },
                     {
                       "id": "custom.width",
-                      "value": 175
+                      "value": 120
                     },
                     {
                       "id": "custom.cellOptions",
@@ -1204,7 +1376,7 @@
                           },
                           {
                             "color": "text",
-                            "value": 30
+                            "value": 14
                           }
                         ]
                       }
@@ -1214,9 +1386,19 @@
                       "value": [
                         {
                           "options": {
+                            "from": 0,
+                            "result": {
+                              "index": 1,
+                              "text": "now"
+                            },
+                            "to": 0.5
+                          },
+                          "type": "range"
+                        },
+                        {
+                          "options": {
                             "from": 365,
                             "result": {
-                              "color": "text",
                               "index": 0,
                               "text": "over a year"
                             },
@@ -1237,6 +1419,34 @@
                     {
                       "id": "displayName",
                       "value": "Full at the soonest"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "suffix: days"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 160
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "from": 365,
+                            "result": {
+                              "index": 0,
+                              "text": "over a year"
+                            },
+                            "to": 99999
+                          },
+                          "type": "range"
+                        }
+                      ]
                     }
                   ]
                 },
@@ -1249,6 +1459,34 @@
                     {
                       "id": "displayName",
                       "value": "Full at the latest"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "suffix: days"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "from": 365,
+                            "result": {
+                              "index": 0,
+                              "text": "over a year"
+                            },
+                            "to": 99999
+                          },
+                          "type": "range"
+                        }
+                      ]
                     }
                   ]
                 },
@@ -1335,7 +1573,7 @@
                     "group": "prometheus",
                     "kind": "DataQuery",
                     "spec": {
-                      "expr": "sum by (part) (delta(homelab_disk_part_bytes{instance='homelab'}[$__range])) / on () group_left () clamp_max(max(changes(node_textfile_mtime_seconds{file=~'.*/disk-parts.prom'}[$__range])), 1) and on (part) homelab_disk_part_bytes{instance='homelab'}",
+                      "expr": "sum by (part) (delta(homelab_disk_part_bytes{instance='homelab'}[$__range])) / on () group_left () clamp_max(max(changes(node_textfile_mtime_seconds{file=~'.*/disk-parts.prom'}[$__range])), 1) and on (part) homelab_disk_part_bytes{instance='homelab'} and on () (max(max_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end())) - min(min_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end()))) >= 0.9 * $__range_s - 1200",
                       "format": "table",
                       "instant": true,
                       "range": false
@@ -1377,7 +1615,7 @@
                     "group": "prometheus",
                     "kind": "DataQuery",
                     "spec": {
-                      "expr": "(max by (part) (homelab_disk_part_bytes{instance='homelab'}) - min by (part) (min_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end())))\n/ on () group_left () clamp_min(max(max_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end()) - min_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end())), 1e9)\nand on (part) (homelab_disk_part_bytes{instance='homelab'} @ end())",
+                      "expr": "(max by (part) (homelab_disk_part_bytes{instance='homelab'}) - min by (part) (min_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end())))\n/ on () group_left () clamp_min(max(max_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end()) - min_over_time(homelab_disk_part_bytes{instance='homelab'}[$__range] @ end())), 1e9)\nand on (part) (homelab_disk_part_bytes{instance='homelab'} @ end())\nand on () (max(max_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end())) - min(min_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end()))) >= 0.4 * $__range_s",
                       "instant": false,
                       "interval": "30m",
                       "legendFormat": "{{part}}",
@@ -1399,7 +1637,7 @@
                     "group": "prometheus",
                     "kind": "DataQuery",
                     "spec": {
-                      "expr": "sum by (part) (delta(homelab_disk_part_bytes{instance='homelab'}[$__range])) + max by (part) (homelab_disk_part_bytes{instance='homelab'}) / 1e6",
+                      "expr": "max by (part) (homelab_disk_part_bytes{instance='homelab'}) and on () (max(max_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end())) - min(min_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end()))) < 0.4 * $__range_s\nor sum by (part) (delta(homelab_disk_part_bytes{instance='homelab'}[$__range])) + max by (part) (homelab_disk_part_bytes{instance='homelab'}) / 1e6",
                       "format": "table",
                       "instant": true,
                       "range": false
@@ -1407,6 +1645,27 @@
                     "version": "v0"
                   },
                   "refId": "S"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "grafanacloud-prom"
+                    },
+                    "group": "prometheus",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "expr": "sum by (part) (delta(homelab_disk_part_bytes{instance='homelab'}[$__range])) / on () group_left () clamp_max(max(changes(node_textfile_mtime_seconds{file=~'.*/disk-parts.prom'}[$__range])), 1) and on (part) homelab_disk_part_bytes{instance='homelab'} and on () (max(max_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end())) - min(min_over_time(timestamp(homelab_disk_part_bytes{instance='homelab'})[$__range:10m] @ end()))) < 0.9 * $__range_s - 1200",
+                      "format": "table",
+                      "instant": true,
+                      "range": false
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "G"
                 }
               }
             ],
@@ -1453,7 +1712,7 @@
                 "spec": {
                   "options": {
                     "include": {
-                      "names": ["part", "Value #A", "Value #B", "Value #C", "Trend #D"]
+                      "names": ["part", "Value #A", "Value #B", "Value #G", "Value #C", "Trend #D"]
                     }
                   }
                 }
@@ -1465,10 +1724,11 @@
                   "options": {
                     "excludeByName": {},
                     "indexByName": {
-                      "Trend #D": 4,
+                      "Trend #D": 5,
                       "Value #A": 1,
                       "Value #B": 2,
-                      "Value #C": 3,
+                      "Value #C": 4,
+                      "Value #G": 3,
                       "part": 0
                     },
                     "renameByName": {}
@@ -1478,7 +1738,7 @@
             ]
           }
         },
-        "description": "Measured every 3 hours and before compression, so the sum can pass what the disk has in use. Docker's images and some smaller folders are not listed. All lines share one scale, so a flat line is a small change.",
+        "description": "Sizes are before compression, so the sum can pass what the disk has in use. Sorted by size at first, and by growth once enough of the period is measured.",
         "id": 10,
         "links": [],
         "title": "What fills the system disk?",
@@ -1679,7 +1939,7 @@
                   "properties": [
                     {
                       "id": "displayName",
-                      "value": "Measured since"
+                      "value": "First measured"
                     },
                     {
                       "id": "unit",
@@ -1725,6 +1985,54 @@
                         "fixedColor": "blue",
                         "mode": "fixed"
                       }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Value #G"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Change so far"
+                    },
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 180
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "match": "nan",
+                            "result": {
+                              "index": 0,
+                              "text": "measured once"
+                            }
+                          },
+                          "type": "special"
+                        },
+                        {
+                          "options": {
+                            "0": {
+                              "index": 1,
+                              "text": "none"
+                            }
+                          },
+                          "type": "value"
+                        }
+                      ]
                     }
                   ]
                 }
@@ -2026,6 +2334,107 @@
         }
       }
     },
+    "whatif": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "-- a run marks and removes in one go, so anything still waiting is what the last run could not take\n-- 65535: the most pieces one run removes (attic, server/src/gc.rs)\nwith span as (select max(day) as newest, greatest(min(day), max(day) - 6) as oldest from report.cache_day),\nadded as (\n  select max(s.newest) - max(s.oldest) + 1 as days, sum(c.added_bytes)::numeric / (max(s.newest) - max(s.oldest) + 1) as per_day\n  from report.cache_day c join span s on c.day >= s.oldest),\nqueue as (\n  select day, coalesce(waiting_bytes, 0)::numeric as waiting,\n    65535 * coalesce(waiting_bytes::numeric / nullif(waiting_chunks, 0), live_bytes::numeric / nullif(live_chunks, 0)) as per_run\n  from report.cache_day where waiting_chunks is not null order by day desc limit 1),\nplan as (\n  select h, waiting, per_run, per_day, per_run * 24 / h as removable\n  from added cross join queue cross join unnest(array[24, 12, 6]) as h)\nselect case when h = 24 then 'every day' else 'every ' || h || ' hours' end as \"If it ran\", removable::float8 as \"Can remove per day\",\n  case\n    when removable < per_day then 'Falls behind by up to ' || to_char((per_day - removable) / 1e9, 'FM990.0') || ' GB a day'\n    when waiting <= per_run then 'Keeps up'\n    else 'Removes the ' || to_char(waiting / 1e9, 'FM990.0') || ' GB within ' || coalesce(nullif(ceil(waiting / nullif(removable - per_day, 0)), 1) || ' days', 'a day') end as \"What would happen\"\nfrom plan order by h desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Worked out from the numbers on the left, for a week like the last one.",
+        "id": 12,
+        "links": [],
+        "title": "How often should the clean-up run?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No numbers from the cache yet",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "If it ran"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Can remove per day"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 175
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
     "writes": {
       "kind": "Panel",
       "spec": {
@@ -2209,11 +2618,37 @@
                     "spec": {
                       "element": {
                         "kind": "ElementReference",
+                        "name": "cleanup"
+                      },
+                      "height": 6,
+                      "width": 12,
+                      "x": 0,
+                      "y": 20
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
                         "name": "used"
                       },
                       "height": 12,
                       "width": 24,
                       "x": 0,
+                      "y": 26
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "whatif"
+                      },
+                      "height": 6,
+                      "width": 12,
+                      "x": 12,
                       "y": 20
                     }
                   }

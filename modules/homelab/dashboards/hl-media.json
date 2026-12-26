@@ -1,5 +1,35 @@
 {
-  "annotations": [],
+  "annotations": [
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": false,
+        "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [1]
+        },
+        "hide": true,
+        "iconColor": "purple",
+        "name": "Rules changed",
+        "query": {
+          "datasource": {
+            "name": "homelab-metrics"
+          },
+          "group": "grafana-postgresql-datasource",
+          "kind": "DataQuery",
+          "spec": {
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "select timestamptz '2026-09-12 23:24+02' as time, 'Rules for replacing files added (recyclarr)' as text\nunion all select timestamptz '2026-12-14 20:21+01', 'Rules made stricter: a new copy must score 50 points more (upgradeStep)'\nunion all select timestamptz '2026-12-26 00:01+01', 'Releases with audio description are rejected, so copies that have it may be replaced'",
+            "refId": "Rules"
+          },
+          "version": "v0"
+        }
+      }
+    }
+  ],
   "cursorSync": "Crosshair",
   "description": "What came in, and was it worth it?",
   "editable": true,
@@ -399,6 +429,567 @@
                             }
                           },
                           "type": "value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "made": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with l as (select library || ', ' || resolution as part, sum(files) as files, sum(bytes) as bytes, coalesce(sum(bytes) filter (where codec = 'H.265'), 0) / sum(bytes) as h265 from report.library_day where day = (select max(day) from report.library_day) group by 1),\nr as (select 'Recycle bin' as part, null::numeric as files, sum(bytes) as bytes, null::numeric as h265 from report.recycle_day where day = (select max(day) from report.recycle_day))\nselect part as \"Part\", bytes as \"Size\", files as \"Files\", bytes / files as \"Size of a file\", h265 as \"In H.265\"\nfrom (select * from l union all select * from r) as x where bytes is not null order by part = 'Recycle bin', bytes desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "A replaced file waits in the recycle bin for about a week before the space comes free. H.265 makes smaller files than H.264 at the same quality.",
+        "id": 3,
+        "links": [],
+        "title": "What is the library made of?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Part"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 150
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Size"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Files"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "locale"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 100
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Size of a file"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 135
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "In H.265"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "perhour": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with e as (select max(day)::timestamp at time zone 'Europe/Copenhagen' as until from report.library_day),\nm as (select until, generate_series(date_add(date_trunc('month', until - interval '1 day', 'Europe/Copenhagen'), interval '-6 months', 'Europe/Copenhagen'), until - interval '1 day', interval '1 month', 'Europe/Copenhagen') as month from e),\ni as (select date_trunc('month', hour, 'Europe/Copenhagen') as month, sum(bytes) as bytes, coalesce(sum(bytes) filter (where kind = 'upgrade'), 0) as replaced from report.media_import group by 1),\nh as (select month::timestamp at time zone 'Europe/Copenhagen' as month, sum(plays) as plays, sum(hours) as hours from report.watch_month group by 1)\nselect to_char(m.month at time zone 'Europe/Copenhagen', 'FMMonth') || case when date_add(m.month, interval '1 month', 'Europe/Copenhagen') > m.until then ' so far' else '' end as \"Month\",\n  coalesce(i.bytes, 0) as \"Came in\", i.replaced / nullif(i.bytes, 0) as \"Replacements\", coalesce(h.plays, 0) as \"Plays\", coalesce(h.hours, 0) as \"Watched\"\nfrom m left join i using (month) left join h using (month) order by m.month desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Replacements is the share that came in for files that were already here. Hours are from Jellyfin's play log, all accounts together; a video left on pause can make one month too high.",
+        "id": 2,
+        "links": [],
+        "title": "${perhour} in the last seven months",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Month"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 145
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Came in"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "custom.footer.reducers",
+                      "value": ["sum"]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Replacements"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Plays"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 90
+                    },
+                    {
+                      "id": "custom.footer.reducers",
+                      "value": ["sum"]
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Watched"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "suffix: h"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 100
+                    },
+                    {
+                      "id": "custom.footer.reducers",
+                      "value": ["sum"]
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "replaced": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with e as (select max(day)::timestamp at time zone 'Europe/Copenhagen' as until from report.library_day),\nu as (select library, hour, bytes, replaced_bytes, hour >= until - interval '30 days' as recent from report.media_import, e where kind = 'upgrade' and hour < until and hour >= until - interval '60 days'),\n-- Two copies of a new episode in one go: the loader counts the first one as a replacement of itself.\ni as (select *, bytes = replaced_bytes as same from u where not (bytes = replaced_bytes and exists (select 1 from u as n where n.library = u.library and n.hour = u.hour and n.replaced_bytes = u.bytes and n.bytes <> u.bytes))),\ns as (select library, count(*) as files, sum(bytes) as bytes, max(hour) as last from i where recent and same group by 1)\nselect l.library as \"Library\", count(*) filter (where recent) as \"Files replaced\", count(*) filter (where not recent) as \"The 30 days before\",\n  coalesce(sum(i.bytes) filter (where recent), 0) as \"Came in for them\", coalesce(sum(i.bytes - replaced_bytes) filter (where recent), 0) as \"Library grew by\",\n  coalesce(max(round(s.bytes / 1e9, 1) || ' GB, ' || s.files || case when s.files = 1 then ' file, ' else ' files, ' end || case when s.last < until - interval '7 days' then 'ended ' else 'last ' end || to_char(s.last at time zone 'Europe/Copenhagen', 'FMDD Mon')), 'nothing') as \"Downloaded for nothing\"\nfrom (values (1, 'TV'), (2, 'Films')) as l (place, library) cross join e left join i using (library) left join s using (library) group by l.place, l.library order by l.place"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Downloaded for nothing: the new copy had exactly the size of the old one; orange for a week after the last one. Look in the history of Radarr (films) or Sonarr (TV) for one title that is fetched again and again.",
+        "id": 9,
+        "links": [],
+        "title": "How many files were replaced in the 30 days up to ${counted}, and how much came in for them?",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Library"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 90
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Files replaced"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "The 30 days before"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 170
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Came in for them"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Library grew by"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "decbytes"
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "blue",
+                            "value": null
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Downloaded for nothing"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 230
+                    },
+                    {
+                      "id": "custom.align",
+                      "value": "right"
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "options": {
+                            "pattern": "/, last /",
+                            "result": {
+                              "color": "orange",
+                              "index": 0
+                            }
+                          },
+                          "type": "regex"
                         }
                       ]
                     }
@@ -1101,72 +1692,387 @@
           "version": ""
         }
       }
+    },
+    "unplayed": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with p as (select kind, unplayed_items::numeric / nullif(items, 0) as share, unplayed_bytes as bytes from report.played_day where day = (select max(day) from report.played_day))\nselect max(share) filter (where kind <> 'film') as \"Episodes\", max(bytes) filter (where kind <> 'film') as \"Size of those episodes\",\n  max(share) filter (where kind = 'film') as \"Films\", max(bytes) filter (where kind = 'film') as \"Size of those films\" from p"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Jellyfin has kept count since December 2025. What was watched in Plex before that is not counted here.",
+        "id": 4,
+        "links": [],
+        "title": "How much was never played in Jellyfin?",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                },
+                "unit": "decbytes"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^(Episodes|Films)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "horizontal",
+              "reduceOptions": {
+                "calcs": ["lastNotNull"],
+                "fields": "",
+                "values": false
+              },
+              "text": {
+                "titleSize": 14,
+                "valueSize": 28
+              },
+              "textMode": "value_and_name"
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "weekly": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "time_series",
+                      "rawQuery": true,
+                      "rawSql": "with w as (select generate_series(date_add(date_trunc('week', $__timeFrom()::timestamptz, 'Europe/Copenhagen'), interval '1 week', 'Europe/Copenhagen'), max(day)::timestamp at time zone 'Europe/Copenhagen', interval '1 week', 'Europe/Copenhagen') as week from report.library_day),\ni as (select date_trunc('week', hour, 'Europe/Copenhagen') as week, library, kind, sum(bytes) as bytes from report.media_import where hour >= $__timeFrom()::timestamptz group by 1, 2, 3)\nselect w.week as time,\n  coalesce(sum(bytes) filter (where kind = 'new'), 0) as \"New files\",\n  coalesce(sum(bytes) filter (where kind = 'upgrade' and library = 'TV'), 0) as \"TV, replaced\",\n  coalesce(sum(bytes) filter (where kind = 'upgrade' and library = 'Films'), 0) as \"Films, replaced\"\nfrom w left join i using (week) group by 1 order by 1"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {
+              "hideTimeOverride": true,
+              "timeFrom": "26w"
+            },
+            "transformations": []
+          }
+        },
+        "description": "Replaced means that Sonarr or Radarr downloaded a new copy of a file that was already here. The last bar is this week so far. The purple lines are changes of the rules in modules/homelab/recyclarr: point at the foot of one to read what changed.",
+        "id": 1,
+        "links": [],
+        "title": "What came in each week, last 26 weeks",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "axisWidth": 70,
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.8,
+                  "drawStyle": "bars",
+                  "fillOpacity": 80,
+                  "lineWidth": 0,
+                  "showPoints": "never",
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "min": 0,
+                "unit": "decbytes"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "New files"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "TV, replaced"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Films, replaced"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "calcs": ["sum"],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
     }
   },
   "layout": {
-    "kind": "RowsLayout",
+    "kind": "TabsLayout",
     "spec": {
-      "rows": [
+      "tabs": [
         {
-          "kind": "RowsLayoutRow",
+          "kind": "TabsLayoutTab",
           "spec": {
-            "collapse": false,
-            "hideHeader": true,
             "layout": {
-              "kind": "AutoGridLayout",
+              "kind": "RowsLayout",
               "spec": {
-                "columnWidthMode": "standard",
-                "items": [
+                "rows": [
                   {
-                    "kind": "AutoGridLayoutItem",
+                    "kind": "RowsLayoutRow",
                     "spec": {
-                      "conditionalRendering": {
-                        "kind": "ConditionalRenderingGroup",
+                      "collapse": false,
+                      "hideHeader": true,
+                      "layout": {
+                        "kind": "AutoGridLayout",
                         "spec": {
-                          "condition": "and",
+                          "columnWidthMode": "standard",
                           "items": [
                             {
-                              "kind": "ConditionalRenderingData",
+                              "kind": "AutoGridLayoutItem",
                               "spec": {
-                                "value": true
+                                "conditionalRendering": {
+                                  "kind": "ConditionalRenderingGroup",
+                                  "spec": {
+                                    "condition": "and",
+                                    "items": [
+                                      {
+                                        "kind": "ConditionalRenderingData",
+                                        "spec": {
+                                          "value": true
+                                        }
+                                      }
+                                    ],
+                                    "visibility": "show"
+                                  }
+                                },
+                                "element": {
+                                  "kind": "ElementReference",
+                                  "name": "stuck"
+                                }
+                              }
+                            },
+                            {
+                              "kind": "AutoGridLayoutItem",
+                              "spec": {
+                                "element": {
+                                  "kind": "ElementReference",
+                                  "name": "replaced"
+                                }
                               }
                             }
                           ],
-                          "visibility": "show"
+                          "maxColumnCount": 1,
+                          "rowHeightMode": "short"
                         }
                       },
-                      "element": {
-                        "kind": "ElementReference",
-                        "name": "stuck"
-                      }
+                      "title": "Stuck"
                     }
                   },
                   {
-                    "kind": "AutoGridLayoutItem",
+                    "kind": "RowsLayoutRow",
                     "spec": {
-                      "element": {
-                        "kind": "ElementReference",
-                        "name": "subtitles"
-                      }
+                      "collapse": false,
+                      "hideHeader": true,
+                      "layout": {
+                        "kind": "GridLayout",
+                        "spec": {
+                          "items": [
+                            {
+                              "kind": "GridLayoutItem",
+                              "spec": {
+                                "element": {
+                                  "kind": "ElementReference",
+                                  "name": "weekly"
+                                },
+                                "height": 8,
+                                "width": 24,
+                                "x": 0,
+                                "y": 0
+                              }
+                            },
+                            {
+                              "kind": "GridLayoutItem",
+                              "spec": {
+                                "element": {
+                                  "kind": "ElementReference",
+                                  "name": "perhour"
+                                },
+                                "height": 10,
+                                "width": 15,
+                                "x": 0,
+                                "y": 8
+                              }
+                            },
+                            {
+                              "kind": "GridLayoutItem",
+                              "spec": {
+                                "element": {
+                                  "kind": "ElementReference",
+                                  "name": "unplayed"
+                                },
+                                "height": 10,
+                                "width": 9,
+                                "x": 15,
+                                "y": 8
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "title": "What came in"
                     }
                   }
-                ],
-                "maxColumnCount": 1,
-                "rowHeightMode": "short"
+                ]
               }
             },
-            "title": "Stuck"
+            "title": "Downloads"
           }
         },
         {
-          "kind": "RowsLayoutRow",
+          "kind": "TabsLayoutTab",
           "spec": {
-            "collapse": false,
-            "hideHeader": true,
             "layout": {
               "kind": "GridLayout",
               "spec": {
                 "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "made"
+                      },
+                      "height": 10,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "subtitles"
+                      },
+                      "height": 5,
+                      "width": 24,
+                      "x": 0,
+                      "y": 10
+                    }
+                  },
                   {
                     "kind": "GridLayoutItem",
                     "spec": {
@@ -1177,7 +2083,7 @@
                       "height": 7,
                       "width": 6,
                       "x": 0,
-                      "y": 0
+                      "y": 15
                     }
                   },
                   {
@@ -1190,7 +2096,7 @@
                       "height": 7,
                       "width": 18,
                       "x": 6,
-                      "y": 0
+                      "y": 15
                     }
                   }
                 ]
@@ -1228,5 +2134,76 @@
     "weekStart": "monday"
   },
   "title": "Media",
-  "variables": []
+  "variables": [
+    {
+      "kind": "QueryVariable",
+      "spec": {
+        "allowCustomValue": false,
+        "current": {
+          "text": "24 December",
+          "value": "24 December"
+        },
+        "hide": "hideVariable",
+        "includeAll": false,
+        "label": "Counted until",
+        "multi": false,
+        "name": "counted",
+        "options": [],
+        "query": {
+          "datasource": {
+            "name": "homelab-metrics"
+          },
+          "group": "grafana-postgresql-datasource",
+          "kind": "DataQuery",
+          "spec": {
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "select to_char(max(day) - 1, 'FMDD FMMonth') from report.library_day",
+            "refId": "Counted"
+          },
+          "version": "v0"
+        },
+        "refresh": "onDashboardLoad",
+        "regex": "",
+        "skipUrlSync": true,
+        "sort": "disabled"
+      }
+    },
+    {
+      "kind": "QueryVariable",
+      "spec": {
+        "allowCustomValue": false,
+        "current": {
+          "text": "About 120 GB came in for each hour watched",
+          "value": "About 120 GB came in for each hour watched"
+        },
+        "hide": "hideVariable",
+        "includeAll": false,
+        "label": "Came in for each hour watched",
+        "multi": false,
+        "name": "perhour",
+        "options": [],
+        "query": {
+          "datasource": {
+            "name": "homelab-metrics"
+          },
+          "group": "grafana-postgresql-datasource",
+          "kind": "DataQuery",
+          "spec": {
+            "editorMode": "code",
+            "format": "table",
+            "rawQuery": true,
+            "rawSql": "with e as (select date_add(date_trunc('month', max(day)::timestamp at time zone 'Europe/Copenhagen' - interval '1 day', 'Europe/Copenhagen'), interval '-6 months', 'Europe/Copenhagen') as since from report.library_day),\nx as (select (select sum(bytes) from report.media_import where hour >= since) / 1e9 / nullif((select sum(hours) from report.watch_month where month >= (since at time zone 'Europe/Copenhagen')::date), 0) as gb from e)\nselect coalesce('About ' || round(gb::numeric, 1 - floor(log(gb::numeric))::int) || ' GB came in for each hour watched', 'Nothing was watched') from x",
+            "refId": "PerHour"
+          },
+          "version": "v0"
+        },
+        "refresh": "onDashboardLoad",
+        "regex": "",
+        "skipUrlSync": true,
+        "sort": "disabled"
+      }
+    }
+  ]
 }

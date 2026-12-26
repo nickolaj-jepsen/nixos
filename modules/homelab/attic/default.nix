@@ -59,6 +59,7 @@
             max-size = 262144;
           };
           garbage-collection = {
+            # Also written as hours in panel 11 of the hl-storage dashboard.
             interval = "2 days";
             default-retention-period = "7 days";
           };

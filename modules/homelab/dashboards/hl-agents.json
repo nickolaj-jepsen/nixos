@@ -1,0 +1,2179 @@
+{
+  "annotations": [],
+  "cursorSync": "Off",
+  "description": "Where do my agent tokens go, and what should I change?",
+  "editable": true,
+  "elements": {
+    "days": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "time_series",
+                      "rawQuery": true,
+                      "rawSql": "with c as (select date_trunc('day', hour, 'Europe/Copenhagen') as day, case when model like 'claude-%' then initcap(regexp_replace(regexp_replace(substr(model, 8), '-(\\d+)-(\\d+)$', ' \\1.\\2'), '-(\\d+)$', ' \\1')) else regexp_replace(model, '^.*/', '') end as model, sum(usd) as usd\n  from agent_cost where $__timeFilter(hour) and not unpriced group by 1, 2),\ntop as (select model, row_number() over (order by sum(usd) desc) as n from c group by 1),\ng as (select c.day, case when top.n <= 5 then model else 'Other models' end as metric, sum(c.usd) as usd from c join top using (model) group by 1, 2),\ndays as (select generate_series(date_trunc('day', $__timeFrom()::timestamptz, 'Europe/Copenhagen'), $__timeTo()::timestamptz, interval '1 day', 'Europe/Copenhagen') as day),\nm as (select metric, sum(usd) as usd from g group by 1)\n-- every day needs every model, or the bars are stacked wrong\nselect d.day as time, m.metric, round(coalesce(g.usd, 0), 2) as value\nfrom days d cross join m left join g on g.day = d.day and g.metric = m.metric\norder by 1, m.metric = 'Other models', m.usd desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "At API list price; the first day and today are not whole days. A colour is a family of models, a shade is a version.",
+        "id": 1,
+        "links": [],
+        "title": "Cost per day, by model",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "#B07D2B",
+                  "mode": "shades"
+                },
+                "custom": {
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.7,
+                  "drawStyle": "bars",
+                  "fillOpacity": 85,
+                  "lineWidth": 0,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "decimals": 0,
+                "min": 0,
+                "noValue": "No calls in this period",
+                "unit": "prefix:$"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Opus/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "shades"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Fable/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "shades"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Sonnet/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "purple",
+                        "mode": "shades"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Other models"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Opus 5.6"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Opus 5.5"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "light-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Fable 5.2"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Sonnet 5.5"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "purple",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Sonnet 5.6"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-purple",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Fable 5.1"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "calcs": ["sum"],
+                "displayMode": "table",
+                "placement": "right",
+                "showLegend": true,
+                "sortBy": "Total",
+                "sortDesc": true
+              },
+              "tooltip": {
+                "hideZeros": true,
+                "mode": "multi",
+                "sort": "desc"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "gaps": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with a as (select *, case when source like 'claude%' and measured_by = 'transcripts' then 1 when source like 'claude%' then 2 when source = 'pi' then 3 else 4 end as n from agent_cost),\nk (n, name, part) as (values (1, 'Claude on this desktop', 'claude transcripts'), (2, 'Claude on other machines', 'agents'), (3, 'pi', 'agents'), (4, 'Apps that call a model', 'agents')),\ns as (select n, sum(usd) as usd, sum(calls) as calls, coalesce(sum(calls) filter (where unpriced), 0) as unpriced, sum(usd) filter (where subagent) / nullif(sum(usd), 0) as sub from a where $__timeFilter(hour) group by 1),\nh as (select n, min(hour) filter (where not subagent) as since from a group by 1)\nselect k.name as \"Agent\", nullif(round(s.usd), 0) as \"Cost counted\",\n  case when s.calls is null and h.since > $__timeTo()::timestamptz then 'Everything: not recorded yet in this period'\n    when s.calls is null then 'No calls in this period'\n    when k.n = 1 and h.since > $__timeFrom()::timestamptz then 'The main agents before ' || to_char(h.since at time zone 'Europe/Copenhagen', 'FMDD FMMonth YYYY') || ': only their subagents were kept'\n    when k.n = 2 then 'Their subagents' || coalesce('. On this desktop those are ' || round(100 * (select sub from s where n = 1)) || '% of the cost', '')\n    when s.unpriced = s.calls then 'All of it: none of the ' || s.calls || ' calls has a list price'\n    when s.unpriced > 0 then round(100.0 * s.unpriced / s.calls) || '% of the calls have no list price'\n    else 'Nothing that we know of' end as \"What is missing\",\n  h.since as \"Counted since\", f.newest as \"Loaded up to\"\nfrom k left join s using (n) left join h using (n) left join freshness f using (part) order by k.n"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "All of it comes in once an hour, Claude on this desktop only while the desktop is on. The full list price is higher by what is missing.",
+        "id": 9,
+        "links": [],
+        "title": "What these numbers miss",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Agent"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 220
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Cost counted"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "prefix:$"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "none"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Counted since"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "time:D MMM YYYY"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 140
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Loaded up to"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "dateTimeFromNow"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 140
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "hours": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "time_series",
+                      "rawQuery": true,
+                      "rawSql": "with c as (select date_trunc('day', hour, 'Europe/Copenhagen') as day, extract(hour from hour at time zone 'Europe/Copenhagen')::int / 2 * 2 as h, sum(calls) as calls from agent_cost where $__timeFilter(hour) and source <> 'other' group by 1, 2),\ndays as (select generate_series(date_trunc('day', greatest($__timeFrom()::timestamptz, (select min(hour) from agent_cost)), 'Europe/Copenhagen'), $__timeTo()::timestamptz, interval '1 day', 'Europe/Copenhagen') as day)\nselect d.day as time, to_char(h, 'FM00') || '-' || to_char(h + 2, 'FM00') as metric, case when d.day + (h + 2) * interval '1 hour' > $__timeFrom()::timestamptz and d.day + h * interval '1 hour' <= $__timeTo()::timestamptz then coalesce(c.calls, 0) end as value\nfrom days d cross join generate_series(0, 22, 2) h left join c using (day, h)\nunion all -- without a row this panel says that the data has no time field\nselect t, 'No calls in this period', null from (values ($__timeFrom()::timestamptz), ($__timeTo()::timestamptz)) v (t) where not exists (select from days)\norder by 1, 2"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "With the subagents of Claude on this desktop. The newest hour or two can still be empty.",
+        "id": 8,
+        "links": [],
+        "title": "When the agents work: calls to a model per 2 hours",
+        "vizConfig": {
+          "group": "status-history",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "custom": {
+                  "fillOpacity": 95,
+                  "lineWidth": 0
+                },
+                "decimals": 0,
+                "min": 0,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "rgba(128,128,128,0.08)",
+                      "value": null
+                    },
+                    {
+                      "color": "rgba(50,116,217,0.25)",
+                      "value": 1
+                    },
+                    {
+                      "color": "rgba(50,116,217,0.5)",
+                      "value": 200
+                    },
+                    {
+                      "color": "rgba(50,116,217,0.75)",
+                      "value": 600
+                    },
+                    {
+                      "color": "rgba(50,116,217,1)",
+                      "value": 1200
+                    }
+                  ]
+                },
+                "unit": "none"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colWidth": 0.95,
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "rowHeight": 0.95,
+              "showValue": "never",
+              "tooltip": {
+                "mode": "single"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "kinds": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "-- The totals are in the names: an axis would cut its last label ($2000 became $200), and values in stacked bars land beside the wrong part.\nwith c as (select case source when 'claude-code' then 'Claude' when 'claude-work' then 'Claude, work' when 'pi' then 'pi' else 'Apps' end || case when source not like 'claude%' then '' when subagent then ': subagents' else ': main' end as agent, n, kind, sum(v.usd) as usd\n  from agent_cost cross join lateral (values (1, 'Writing the cache', cache_write_usd), (2, 'Reading the cache', cache_read_usd), (3, 'Output', output_usd), (4, 'New input', input_usd)) v (n, kind, usd)\n  where $__timeFilter(hour) and not unpriced group by 1, 2, 3)\nselect agent || ' $' || round(sum(usd) over (partition by agent)) as \"Agent\", kind || ' ' || round(100 * sum(usd) over (partition by kind) / nullif(sum(usd) over (), 0)) || '%' as \"Kind\", round(usd) as \"Cost\"\nfrom c order by sum(usd) over (partition by agent) desc, agent, n"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "groupingToMatrix",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "columnField": "Kind",
+                    "rowField": "Agent",
+                    "valueField": "Cost"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "The percentages are of all agents together. Writing the cache is text sent for the first time, or again after a long pause; reading it is the whole conversation, sent again with every call.",
+        "id": 4,
+        "links": [],
+        "title": "Which tokens cost the most, and which agents use them?",
+        "vizConfig": {
+          "group": "barchart",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "gray",
+                  "mode": "fixed"
+                },
+                "custom": {
+                  "axisSoftMin": 0,
+                  "fillOpacity": 85,
+                  "lineWidth": 0
+                },
+                "decimals": 0,
+                "min": 0,
+                "noValue": "No calls in this period",
+                "unit": "prefix:$"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Writing the cache/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#0E7C7B",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Reading the cache/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#5FC4BC",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Output/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "#E0B400",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byType",
+                    "options": "number"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.axisPlacement",
+                      "value": "hidden"
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "barRadius": 0,
+              "barWidth": 0.7,
+              "fullHighlight": false,
+              "groupWidth": 0.7,
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "orientation": "horizontal",
+              "showValue": "never",
+              "stacking": "normal",
+              "tooltip": {
+                "mode": "multi",
+                "sort": "none"
+              },
+              "xField": "Agent\\Kind",
+              "xTickLabelRotation": 0,
+              "xTickLabelSpacing": 0
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "models": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "-- Calls and cost are complete here; Phoenix has only a part of Claude's calls, enough for times and context.\n-- On 21 and 22 December 2026 Phoenix wrote Opus 5.6 as claude-opus-5.\nwith used as (select model, sum(calls) as calls, max(hour) as last_used, sum(usd) filter (where not unpriced) / nullif(sum(calls) filter (where not unpriced), 0) as per_call\n  from agent_cost where $__timeFilter(hour) and not subagent and (measured_by = 'transcripts' or source = 'pi') group by 1),\nspeed as (select case when model = 'claude-opus-5' and hour < '2026-12-23' then 'claude-opus-5-6' else model end as model,\n  percentile_cont(0.5) within group (order by seconds) as usual, percentile_cont(0.95) within group (order by seconds) as slow,\n  percentile_cont(0.5) within group (order by output_tokens / seconds) filter (where output_tokens >= 200) as tps,\n  percentile_cont(0.5) within group (order by context_tokens) as context, percentile_cont(0.95) within group (order by context_tokens) as large\n  from llm_call where $__timeFilter(hour) and not whole_turn and not subagent and source <> 'other' and seconds > 0 group by 1 having count(*) >= 20)\nselect case when model = 'unpriced' then 'pi, models with no price' when model like 'claude-%' then initcap(regexp_replace(regexp_replace(substr(model, 8), '-(\\d+)-(\\d+)$', ' \\1.\\2'), '-(\\d+)$', ' \\1')) else regexp_replace(model, '^.*/', '') end as \"Model\",\n  calls as \"Calls\", last_used as \"Last used\", round(usual::numeric, 1) as \"Usual answer\", round(slow::numeric, 1) as \"Slow answer\", round(tps::numeric) as \"Tokens/s\",\n  context::int as \"Usual context\", large::int as \"Large context\", round(per_call, 3) as \"Cost per call\"\nfrom used left join speed using (model) where calls >= 50 order by model = 'unpriced', calls desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "pi, and Claude on this desktop; the subagents are on the Cost tab. Calls and cost are complete, but times and context come from the calls that Phoenix recorded, about 1 in 3 of Claude's; 1 call in 20 is above slow answer and large context.",
+        "id": 7,
+        "links": [],
+        "title": "Main agents: speed, context and cost per call, by model",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No calls in this period",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Calls"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Last used"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "time:D MMM"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 100
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Usual answer"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 140
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Slow answer"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Tokens/s"
+                  },
+                  "properties": [
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 105
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Usual context"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "short"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 135
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Large context"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "short"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 135
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Cost per call"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "prefix:$"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 3
+                    },
+                    {
+                      "id": "noValue",
+                      "value": "no price"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/ (answer|context)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "now": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with e as (select now() as at, date_trunc('hour', now()) + interval '1 hour' as t, date_trunc('month', now(), 'Europe/Copenhagen') as m),\nb as (select *, date_subtract(m, interval '1 month', 'Europe/Copenhagen') as pm, date_subtract(at, interval '1 month', 'Europe/Copenhagen') as pt, (select min(hour) from agent_cost where source = 'pi') as complete_from,\n  (select min(hour) from agent_cost where not subagent) as first, (select extract(epoch from at - newest) / 3600 from freshness where part = 'claude transcripts') as age from e),\ns as (select sum(usd) filter (where hour >= t - interval '7 days') as w1, sum(usd) filter (where hour >= m) as m1, sum(usd) filter (where hour < pt and complete_from <= pm) as m0\n  from b join agent_cost on hour >= least(pm, t - interval '7 days')),\n-- only blocks that lie wholly after the first record of a main agent; a block without calls counts as zero\nu as (select avg(usd) as usual, count(*) as n from (select k, coalesce(sum(usd), 0) as usd from b cross join generate_series(1, 8) k left join agent_cost on hour >= t - (k + 1) * interval '7 days' and hour < t - k * interval '7 days'\n  where t - (k + 1) * interval '7 days' >= first group by k) w)\nselect r.name, r.value from s cross join u cross join b cross join lateral (values\n  (1, 'Last 7 days', '$' || round(coalesce(w1, 0))),\n  (2, 'Usual week' || case when u.n < 8 then ' (average of ' || u.n || ')' else '' end, '$' || round(usual)),\n  (3, 'Against a usual week', to_char(round(100 * (coalesce(w1, 0) / nullif(usual, 0) - 1)), 'FMS999990') || '%'),\n  (4, to_char(at at time zone 'Europe/Copenhagen', 'FMMonth') || ' so far', '$' || round(coalesce(m1, 0))),\n  (5, 'Same part of ' || to_char(pm at time zone 'Europe/Copenhagen', 'FMMonth'), '$' || round(m0)),\n  (6, 'Newest data', case when age < 1 then 'under 1 h ago' when age < 48 then round(age) || ' h ago' else round(age / 24) || ' days ago' end)\n) r (i, name, value) where r.value is not null order by r.i"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "rowsToFields",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "mappings": [
+                      {
+                        "fieldName": "name",
+                        "handlerKey": "field.name"
+                      },
+                      {
+                        "fieldName": "value",
+                        "handlerKey": "field.value"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "You pay subscriptions, so use this to compare, not as a bill. A usual week is the average of the 8 weeks before the last 7 days; pi and Claude on other machines are missing from it before 23 November 2026.",
+        "id": 2,
+        "links": [],
+        "title": "What the tokens would cost at API list price. This is not money paid.",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "decimals": 0
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "none",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "reduceOptions": {
+                "calcs": ["lastNotNull"],
+                "fields": "/.*/",
+                "values": false
+              },
+              "text": {
+                "titleSize": 14,
+                "valueSize": 28
+              },
+              "textMode": "value_and_name",
+              "wideLayout": false
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "repos": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with c as (select repo, sum(usd) as usd from agent_cost where $__timeFilter(hour) group by 1),\nr as (select repo, row_number() over (order by repo in ('other', 'not recorded'), usd desc) as n, usd >= 0.005 * sum(usd) over () as big from c),\ng as (select a.usd, a.subagent, a.hour, case when r.repo = 'not recorded' then 'Not recorded' when r.repo = 'other' or r.n > 8 or not r.big then 'Other' when r.repo = 'work' then 'All work repositories' else r.repo end as name\n  from agent_cost a join r using (repo) where $__timeFilter(a.hour))\nselect name as \"Repository\", round(sum(usd)) as \"Cost\", round(sum(usd) / nullif(sum(sum(usd)) over (), 0), 3) as \"Share\",\n  case when name <> 'Not recorded' then round(coalesce(sum(usd) filter (where subagent), 0) / nullif(sum(usd), 0), 2) end as \"Subagents\", count(distinct date_trunc('day', hour, 'Europe/Copenhagen')) as \"Days\"\nfrom g group by 1 order by name = 'Not recorded', name = 'Other', sum(usd) desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Other is all smaller ones and folders that are not a repository of yours; Not recorded is pi and Claude on other machines. Subagents is their part of the cost, Days the days with any use.",
+        "id": 3,
+        "links": [],
+        "title": "Cost by repository",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No calls in this period",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Repository"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 200
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Cost"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "prefix:$"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "fieldMinMax",
+                      "value": true
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Share"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 85
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Subagents"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 120
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Days"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "sessions": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "select max(day) as \"Last used\", case source when 'claude-code' then 'Claude' when 'claude-work' then 'Claude, work' else source end as \"Agent\",\n  case when count(distinct repo) > 1 then 'several' else max(repo) end as \"Repository\", session_tail as \"Session\", sum(turns) as \"Turns\", sum(calls) as \"Calls\", round(sum(usd) / nullif(sum(calls), 0), 2) as \"Cost per call\",\n  -- without a main agent the share would read 100%\n  case when max(max_context_tokens) is not null then round(sum(subagent_usd) / nullif(sum(usd), 0), 2) end as \"Subagents\", round(sum(usd)) as \"Cost\", round(sum(usd) / nullif(sum(sum(usd)) over (), 0), 3) as \"Share\"\nfrom agent_session where day between ($__timeFrom()::timestamptz at time zone 'Europe/Copenhagen')::date and ($__timeTo()::timestamptz at time zone 'Europe/Copenhagen')::date\ngroup by source, session_tail order by sum(usd) desc limit 15"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Cost and calls count only the days in this period, and Turns is missing for many sessions before 10 December 2026. Session is the end of the session id: `find ~/.claude* -name '*CODE.jsonl'` finds its transcript on the machine that ran it.",
+        "id": 5,
+        "links": [],
+        "title": "The 15 most expensive sessions",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No sessions in this period",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Last used"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "time:D MMM"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Agent"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Repository"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 165
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Session"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 125
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Turns"
+                  },
+                  "properties": [
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Calls"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 70
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Cost per call"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "prefix:$"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 2
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 130
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Subagents"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 110
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Cost"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "prefix:$"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 0
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "fieldMinMax",
+                      "value": true
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "mode": "basic",
+                        "type": "gauge",
+                        "valueDisplayMode": "text"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Share"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 75
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "subagents": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "time_series",
+                      "rawQuery": true,
+                      "rawSql": "with c as (select date_trunc('day', hour, 'Europe/Copenhagen') as day, case when model like 'claude-%' then initcap(regexp_replace(regexp_replace(substr(model, 8), '-(\\d+)-(\\d+)$', ' \\1.\\2'), '-(\\d+)$', ' \\1')) else regexp_replace(model, '^.*/', '') end as model, sum(usd) as usd\n  from agent_cost where $__timeFilter(hour) and subagent and not unpriced group by 1, 2),\ntop as (select model, row_number() over (order by sum(usd) desc) as n from c group by 1 having sum(usd) >= 1),\ng as (select c.day, case when top.n <= 5 then model else 'Other models' end as model, sum(c.usd) as usd from c join top using (model) group by 1, 2),\ndays as (select generate_series(date_trunc('day', $__timeFrom()::timestamptz, 'Europe/Copenhagen'), $__timeTo()::timestamptz, interval '1 day', 'Europe/Copenhagen') as day),\nm as (select model, sum(usd) as usd, model as metric from g group by 1)\n-- every day needs every model, or the bars are stacked wrong\nselect d.day as time, m.metric, round(coalesce(g.usd, 0), 2) as value\nfrom days d cross join m left join g on g.day = d.day and g.model = m.model\norder by 1, m.model = 'Other models', m.usd desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Claude on this desktop, at API list price. The price of one call says little: since 18 December 2026 an Opus agent makes about 20 heavy calls in place of 70 light ones, for about the same cost.",
+        "id": 11,
+        "links": [],
+        "title": "Subagents: cost per day, by model",
+        "vizConfig": {
+          "group": "timeseries",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "#B07D2B",
+                  "mode": "shades"
+                },
+                "custom": {
+                  "barAlignment": 1,
+                  "barWidthFactor": 0.7,
+                  "drawStyle": "bars",
+                  "fillOpacity": 85,
+                  "lineWidth": 0,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "normal"
+                  }
+                },
+                "decimals": 0,
+                "min": 0,
+                "noValue": "No subagents in this period",
+                "unit": "prefix:$"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Opus/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "shades"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Fable/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "shades"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Sonnet/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "purple",
+                        "mode": "shades"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Other models/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Opus 5\\.6/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Opus 5\\.5/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "light-blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Fable 5\\.2/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Sonnet 5\\.5/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "purple",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Sonnet 5\\.6/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-purple",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Fable 5\\.1/"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "super-light-green",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "calcs": ["sum"],
+                "displayMode": "table",
+                "placement": "right",
+                "showLegend": true,
+                "sortBy": "Total",
+                "sortDesc": true
+              },
+              "tooltip": {
+                "hideZeros": true,
+                "mode": "multi",
+                "sort": "desc"
+              }
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "tools": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with c as (select case tool when 'Other' then 'Other tools' else tool end as tool, source = 'pi' as pi, failed, seconds from tool_call where $__timeFilter(hour) and source <> 'other'),\ng as (select tool, count(*) as n, count(*) filter (where not pi) as cn, count(*) filter (where not pi and failed) as ce, percentile_cont(0.95) within group (order by seconds) filter (where not pi) as cs,\n  count(*) filter (where pi) as pn, count(*) filter (where pi and failed) as pe, percentile_cont(0.95) within group (order by seconds) filter (where pi) as ps from c group by 1)\nselect tool, n as \"All calls\", nullif(cn, 0) as \"Claude calls\", case when cn >= 20 then round(ce::numeric / cn, 4) end as \"Claude error rate\", case when cn >= 40 then round(cs::numeric, 2) end as \"Claude slow time\",\n  nullif(pn, 0) as \"pi calls\", case when pn >= 20 then round(pe::numeric / pn, 4) end as \"pi error rate\", case when pn >= 40 then round(ps::numeric, 2) end as \"pi slow time\"\nfrom g where n >= 20 order by n desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              },
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "time_series",
+                      "rawQuery": true,
+                      "rawSql": "with c as (select (hour at time zone 'Europe/Copenhagen')::date as day, case tool when 'Other' then 'Other tools' else tool end as tool, count(*) as n, count(*) filter (where failed) as errors from tool_call where $__timeFilter(hour) and source <> 'other' group by 1, 2)\n-- a day is 24 hours here whatever the clocks do, or the line has holes; and no zeros before the first recording\nselect d.day::date::timestamp as time, t.tool, coalesce(c.errors, 0) as value\nfrom generate_series(greatest(($__timeFrom()::timestamptz at time zone 'Europe/Copenhagen')::date, (select min(hour at time zone 'Europe/Copenhagen')::date from tool_call))::timestamp, ($__timeTo()::timestamptz at time zone 'Europe/Copenhagen')::date::timestamp, interval '1 day') as d (day)\ncross join (select tool from c group by 1 having sum(n) >= 20 and sum(errors) >= 10) t left join c on c.day = d.day::date and c.tool = t.tool order by 1"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "B"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": [
+              {
+                "group": "timeSeriesTable",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "B": {
+                      "timeField": "Time"
+                    }
+                  }
+                }
+              },
+              {
+                "group": "joinByField",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "byField": "tool",
+                    "mode": "outer"
+                  }
+                }
+              },
+              {
+                "group": "sortBy",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "sort": [
+                      {
+                        "desc": true,
+                        "field": "All calls"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "group": "organize",
+                "kind": "Transformation",
+                "spec": {
+                  "options": {
+                    "excludeByName": {
+                      "All calls": true
+                    },
+                    "indexByName": {},
+                    "renameByName": {}
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "About 1 in 3 calls of Claude's main agents were recorded and none of their edits, so trust the rates and times, not the counts. 1 call in 20 takes longer than the slow time; a rate needs 20 calls, a time 40, and the line 10 errors in Claude and pi together. Each line has its own scale.",
+        "id": 6,
+        "links": [],
+        "title": "Which tools fail or are slow, in Claude and in pi? From a sample of the calls",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "noValue": "No tool calls in this period",
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "tool"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Tool"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 145
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/ calls$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 125
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/ error rate$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "percentunit"
+                    },
+                    {
+                      "id": "decimals",
+                      "value": 1
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 155
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/ slow time$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "unit",
+                      "value": "s"
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 160
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "pi calls"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 95
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^pi (error rate|slow time)$/"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.width",
+                      "value": 125
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byRegexp",
+                    "options": "/^Trend/"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Errors per day"
+                    },
+                    {
+                      "id": "min",
+                      "value": 0
+                    },
+                    {
+                      "id": "noValue",
+                      "value": " "
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "fillOpacity": 10,
+                        "gradientMode": "none",
+                        "hideValue": true,
+                        "lineWidth": 2,
+                        "type": "sparkline"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": ""
+        }
+      }
+    },
+    "weeks": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "homelab-metrics"
+                    },
+                    "group": "grafana-postgresql-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "editorMode": "code",
+                      "format": "table",
+                      "rawQuery": true,
+                      "rawSql": "with e as (select date_trunc('hour', now()) + interval '1 hour' as t)\nselect to_char((t - (k + 1) * interval '7 days') at time zone 'Europe/Copenhagen', 'FMDD Mon') as \"7 days from\", round(coalesce(sum(usd), 0)) as \"Cost\"\nfrom e cross join generate_series(0, 11) k left join agent_cost on hour >= t - (k + 1) * interval '7 days' and hour < t - k * interval '7 days'\ngroup by t, k order by k desc"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Each bar is 7 full days counted back from now, named by its first day, so the last one can be compared with the others. pi and Claude on other machines are counted from 23 November 2026 on.",
+        "id": 10,
+        "links": [],
+        "title": "Cost per 7 days, last 12 weeks",
+        "vizConfig": {
+          "group": "barchart",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                },
+                "custom": {
+                  "fillOpacity": 85,
+                  "lineWidth": 0
+                },
+                "decimals": 0,
+                "min": 0,
+                "unit": "prefix:$"
+              },
+              "overrides": []
+            },
+            "options": {
+              "barRadius": 0,
+              "barWidth": 0.75,
+              "fullHighlight": false,
+              "groupWidth": 0.7,
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": false
+              },
+              "orientation": "vertical",
+              "showValue": "never",
+              "stacking": "none",
+              "tooltip": {
+                "mode": "single",
+                "sort": "none"
+              },
+              "xField": "7 days from",
+              "xTickLabelRotation": 0,
+              "xTickLabelSpacing": 100
+            }
+          },
+          "version": ""
+        }
+      }
+    }
+  },
+  "layout": {
+    "kind": "TabsLayout",
+    "spec": {
+      "tabs": [
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "now"
+                      },
+                      "height": 4,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "days"
+                      },
+                      "height": 9,
+                      "width": 16,
+                      "x": 0,
+                      "y": 4
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "weeks"
+                      },
+                      "height": 9,
+                      "width": 8,
+                      "x": 16,
+                      "y": 4
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "subagents"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 13
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "repos"
+                      },
+                      "height": 12,
+                      "width": 14,
+                      "x": 0,
+                      "y": 22
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "kinds"
+                      },
+                      "height": 12,
+                      "width": 10,
+                      "x": 14,
+                      "y": 22
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "sessions"
+                      },
+                      "height": 17,
+                      "width": 24,
+                      "x": 0,
+                      "y": 34
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "gaps"
+                      },
+                      "height": 7,
+                      "width": 24,
+                      "x": 0,
+                      "y": 51
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Cost"
+          }
+        },
+        {
+          "kind": "TabsLayoutTab",
+          "spec": {
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "tools"
+                      },
+                      "height": 21,
+                      "width": 24,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "models"
+                      },
+                      "height": 12,
+                      "width": 24,
+                      "x": 0,
+                      "y": 21
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "hours"
+                      },
+                      "height": 9,
+                      "width": 24,
+                      "x": 0,
+                      "y": 33
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "Work"
+          }
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": ["hl"],
+      "targetBlank": false,
+      "title": "Homelab",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "preload": false,
+  "tags": ["hl"],
+  "timeSettings": {
+    "autoRefresh": "",
+    "autoRefreshIntervals": ["5m", "15m", "1h"],
+    "fiscalYearStartMonth": 0,
+    "from": "now-30d",
+    "hideTimepicker": false,
+    "timezone": "browser",
+    "to": "now",
+    "weekStart": "monday"
+  },
+  "title": "Agents",
+  "variables": []
+}
