@@ -60,7 +60,7 @@
           };
           garbage-collection = {
             # Also written as hours in panel 11 of the hl-storage dashboard.
-            interval = "2 days";
+            interval = "12 hours";
             default-retention-period = "7 days";
           };
         };
