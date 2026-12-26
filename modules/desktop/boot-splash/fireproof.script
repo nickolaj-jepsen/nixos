@@ -4,6 +4,8 @@
 # character selects one more byte of it; a wrong passphrase retracts the selection; the root
 # mount seeks into the data segment and decrypts the btrfs superblock until _BHRfS_M is selected.
 # While it waits for input a muted label names what it wants (touch, PIN, passphrase).
+# Auto-unlock (no prompt) accelerates the decrypt wave; non-LUKS hosts show the plain btrfs
+# superblock directly and fade edges-first on shutdown.
 # `plymouth update --status=handoff` fades it to the bare background the compositor starts from; shutdown
 # re-encrypts and runs back to the LUKS magic. Lengths are pixels, times seconds.
 
@@ -23,6 +25,7 @@ LABEL_ROW = 10;
 BEAT = 1.6;  # security-token rhythm: a double beat
 BEAT2 = 0.28;
 HANDOFF = 0.45; # plymouth-handoff-start deactivates 0.5 s after the handoff status
+HAS_LUKS = @hasLuks@;
 
 pair_count = 0;
 
@@ -217,16 +220,26 @@ fun sel_len(st)
   return Math.Min(sel_n, MAX_SEL);
 }
 
+# Auto-unlock (TPM/keyfile, no prompt) skips the post-keyslot hold and runs faster so the
+# decrypt wave finishes before stage 2 hands off to the compositor.
+fun accept_t(st)
+{
+  if (interacted) return st;
+  return st * 1.4 + 0.25;
+}
+
 fun list_alpha(st)
 {
-  if (state == "accept") return 1 - smooth(0.25, 0.45, st);
+  if (!HAS_LUKS) return 0;
+  if (state == "accept") return 1 - smooth(0.25, 0.45, accept_t(st));
   if (state == "down") return smooth(1.3, 1.5, st);
   return 1;
 }
 
 fun seg_alpha(st)
 {
-  if (state == "accept") return smooth(0.35, 0.5, st);
+  if (!HAS_LUKS) return 1;
+  if (state == "accept") return smooth(0.35, 0.5, accept_t(st));
   if (state == "down") return smooth(0, 0.3, st) * (1 - smooth(1.3, 1.45, st));
   return 0;
 }
@@ -234,7 +247,8 @@ fun seg_alpha(st)
 # How far the view has sought from the keyslot to the superblock, 0 to 1.
 fun seek(st)
 {
-  if (state == "accept") return smooth(0.35, 1.0, st);
+  if (!HAS_LUKS) return 1;
+  if (state == "accept") return smooth(0.35, 1.0, accept_t(st));
   if (state == "down") return 1 - smooth(1.05, 1.4, st);
   return 0;
 }
@@ -310,9 +324,21 @@ fun wave_count(x, r)
 
 fun seg_row(r, st, x0, y, a)
 {
+  if (!HAS_LUKS) {
+    name = "p-" + r;
+    if (seg_full_name[r] != name) {
+      seg_full[r].SetImage(img(name));
+      global.seg_full_name[r] = name;
+    }
+    seg_full[r].SetPosition(x0, y, 1);
+    seg_full[r].SetOpacity(a);
+    global.seg_full_seen[r] = tick;
+    return;
+  }
   if (state == "accept") {
-    pa = wave_count((st - 1.08) / 0.6, r);
-    pf = wave_count((st - 1.0) / 0.6, r);
+    at = accept_t(st);
+    pa = wave_count((at - 1.08) / 0.6, r);
+    pf = wave_count((at - 1.0) / 0.6, r);
   } else {
     pa = wave_count((1.05 - st) / 0.55, r);
     pf = wave_count((1.13 - st) / 0.55, r);
@@ -361,15 +387,33 @@ fun draw_seg(st, x0, y0, A)
     }
     return;
   }
-  for (r = 0; r < SEG_ROWS; r++)
-    seg_row(r, st, x0, y0 + (r - MAGIC_ROW) * CH, edge_alpha(Math.Abs(r - MAGIC_ROW)) * A);
+  for (r = 0; r < SEG_ROWS; r++) {
+    d = Math.Abs(r - MAGIC_ROW);
+    ra = edge_alpha(d) * A;
+    if (!HAS_LUKS && state == "down") ra = ra * smooth(0, 0.2, 1 - d / HALF - smooth(0.6, 1.2, st) * 1.05); # edges first
+    if (ra > 0.004) seg_row(r, st, x0, y0 + (r - MAGIC_ROW) * CH, ra);
+  }
+  if (!HAS_LUKS) {
+    k = 0;
+    if (state == "accept") k = round(8 * smooth(0, 0.35, st));
+    if (state == "down") k = round(8 * (1 - smooth(0.1, 0.45, st)));
+    pair_show("mg", "magic", 0, k, x0, y0, 3, A);
+    if (state == "boot")
+      cursor_show(MAGIC_HEX, 0, x0, y0, A * (0.35 + 0.65 * clamp01(heart(st))));
+    else if (state == "accept")
+      cursor_show(MAGIC_HEX, k, x0, y0, A * (1 - 0.65 * smooth(0.35, 0.75, st) * (1 - clamp01(heart(st - 0.75)))));
+    else if (state == "down")
+      cursor_show(MAGIC_HEX, k, x0, y0, A * (1 - smooth(0.45, 0.75, st)));
+    return;
+  }
   # The selection settles on the magic after decrypting and leaves before re-encrypting.
   k = 0;
-  if (state == "accept") k = round(8 * smooth(1.65, 1.9, st));
+  at = accept_t(st);
+  if (state == "accept") k = round(8 * smooth(1.65, 1.9, at));
   if (state == "down") k = round(8 * (1 - smooth(0.3, 0.6, st)));
   pair_show("mg", "magic", 0, k, x0, y0, 3, A);
-  if (state == "accept" && st > 1.65) # then the cursor beats until the handoff
-    cursor_show(MAGIC_HEX, k, x0, y0, A * (1 - 0.65 * smooth(1.9, 2.3, st) * (1 - clamp01(heart(st - 2.3)))));
+  if (state == "accept" && at > 1.65) # then the cursor beats until the handoff
+    cursor_show(MAGIC_HEX, k, x0, y0, A * (1 - 0.65 * smooth(1.9, 2.3, at) * (1 - clamp01(heart(at - 2.3)))));
   if (state == "down" && st < 1.05) {
     if (st < 0.7) cursor_show(MAGIC_HEX, k, x0, y0, A); else cursor_show(0, k, x0, y0, A);
   }
@@ -404,7 +448,7 @@ fun hide_unused()
 
 fun step(st)
 {
-  if (state == "boot") { # a reading cursor: 16 bytes in ~0.22 s, a squeezed "*" line at once
+  if (HAS_LUKS && state == "boot") { # a reading cursor: 16 bytes in ~0.22 s, a squeezed "*" line at once
     if (dump_star[target]) global.head = head + 160 / FPS; else global.head = head + 72 / FPS;
     if (head >= 16) {
       global.head = 0;
@@ -478,7 +522,7 @@ fun display_password(prompt, bullets)
     else if (contains(prompt, "PIN")) global.label_kind = "pin";
     else if (!contains(prompt, "passphrase") && contains(prompt, "recovery key")) global.label_kind = "recovery";
   }
-  if (state == "verify" || state == "accept") {
+  if ((state == "verify" || state == "accept") && interacted) {
     # A new prompt after an answered one: cryptsetup rejected the passphrase.
     global.wrong_len = Math.Min(sel_n, MAX_SEL);
     global.sel_n = 0;
@@ -543,8 +587,7 @@ fun hide_message(text)
 
 fun unlocked()
 {
-  if (!interacted) return;
-  if (state == "verify" || state == "key" || state == "prompt") go("accept");
+  if (state == "boot" || state == "verify" || state == "key" || state == "prompt") go("accept");
 }
 
 fun update_status(status)

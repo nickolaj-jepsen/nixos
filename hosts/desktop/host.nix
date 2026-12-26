@@ -16,7 +16,6 @@
     # Every LUKS slot takes a passphrase or PIN, so the boot prompt already needs a human. Never
     # enroll a TPM slot without a PIN.
     fireproof.desktop.autologin.enable = true;
-    fireproof.desktop.boot-splash.enable = true;
     fireproof.desktop.sunshine.enable = true;
     services.sunshine.applications.apps = [
       {

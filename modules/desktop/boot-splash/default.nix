@@ -36,7 +36,13 @@
       '';
 
     script = pkgs.replaceVars ./fireproof.script (
-      {font = "${font.monoFamily} 14";}
+      {
+        font = "${font.monoFamily} 14";
+        hasLuks =
+          if config.boot.initrd.luks.devices != {}
+          then "1"
+          else "0";
+      }
       // rgb "bg" c.bg
       // rgb "muted" c.muted
     );
