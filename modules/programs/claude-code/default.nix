@@ -30,8 +30,10 @@
       runtimeInputs = [config.programs.direnv.package];
       text = ''
         [ -n "''${CLAUDE_ENV_FILE:-}" ] || exit 0
+        # Overwrite: Claude Code keeps this file across resumes and compactions, and puts it on the
+        # command line of every Bash call. Appended copies pass the kernel's 128 KB limit (E2BIG).
         # A blocked or missing .envrc exports nothing; don't surface it as a hook error on every cd.
-        direnv export bash >>"$CLAUDE_ENV_FILE" 2>/dev/null || true
+        direnv export bash >"$CLAUDE_ENV_FILE" 2>/dev/null || true
       '';
     };
 
