@@ -1,4 +1,4 @@
-# Google Antigravity: the CLI (`agy`) and the desktop app, with the skills, context and MCP
+# Google Antigravity: the CLI (`agy`) and the desktop app, with the plugins, skills, context and MCP
 # servers every other agent gets. The app, the CLI and the IDE all read ~/.gemini/config, so
 # one copy there serves them all. Both packages come from nixpkgs-unstable; on the Mac the app
 # is the `antigravity` cask. No LSP: Antigravity documents no way to configure a server.
@@ -22,9 +22,18 @@
     homeDir = config.home.homeDirectory;
     phoenix = import ./phoenix-client/_client.nix {inherit config;};
     agentScope = import ./_agent-scope.nix {inherit pkgs lib;};
+    agyPlugins = lib.filterAttrs (_: plugin: plugin.agy != null) config.fireproof.agents.plugins;
     agy = pkgs.writeShellScriptBin "agy" ''
       # It otherwise updates itself in the background, past the version pinned here.
       export AGY_CLI_DISABLE_AUTO_UPDATE=true
+      # program-resume (agents) reports the wrapper's name and args rather than the unwrapped store
+      # binary, and isolates the terminal's token from commands agy runs.
+      AGY_PROGRAM_RESUME_ARGV=$(${lib.getExe pkgs.jq} -cn '$ARGS.positional' --args -- agy "$@")
+      export AGY_PROGRAM_RESUME_ARGV
+      if [ -n "''${OSC7577_TOKEN:-}" ]; then
+        export AGY_OSC7577_TOKEN="$OSC7577_TOKEN"
+        unset OSC7577_TOKEN
+      fi
       ${agentScope "agy"}
       exec ${lib.getExe pkgs.unstable.antigravity-cli} "$@"
     '';
@@ -149,6 +158,7 @@
           {
             ".gemini/antigravity-cli/keybindings.json".text = builtins.toJSON keybindings;
           }
+          // lib.mapAttrs' (name: plugin: lib.nameValuePair ".gemini/config/plugins/${name}" {source = plugin.agy;}) agyPlugins
           // lib.mapAttrs' (name: source: lib.nameValuePair ".gemini/config/skills/${name}" {inherit source;})
           config.fireproof.agents.skills;
 
