@@ -11,11 +11,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798172612,
-        "narHash": "sha256-TsQVKZ4beqHmZdl7UJ3yDjOrfjwVF1wKsCAFAHyeDEQ=",
+        "lastModified": 1798251303,
+        "narHash": "sha256-7SuxW42P5/JsRSmYeBos6fm3ntfhkOjIczLeDFTdoJQ=",
         "owner": "nickolaj-jepsen",
         "repo": "agents",
-        "rev": "0d255e977169e5b288613d1eddf9a65159db3529",
+        "rev": "ca55c76c6cf4ebb2a6a488f6b0a4e853eec0e2c0",
         "type": "github"
       },
       "original": {
@@ -159,10 +159,10 @@
       },
       "locked": {
         "dir": "pkgs/firefox-addons",
-        "lastModified": 1798171359,
-        "narHash": "sha256-1RqIe9S60XSzEKCMxwzkfhLmXId6vwdvY7+IDrI4yOs=",
+        "lastModified": 1798257765,
+        "narHash": "sha256-FPDPYDoqLf9dgI4KdF4bC8UxRTcjbvARBmq6Pgyxgkg=",
         "ref": "refs/heads/master",
-        "rev": "eae51043545e96eb41f9bbb9348649ec91515eb3",
+        "rev": "c4da2830742fc9d94310ad306cb169c28056f6ce",
         "shallow": true,
         "type": "git",
         "url": "https://gitlab.com/rycee/nur-expressions.git"
@@ -383,11 +383,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1798174472,
-        "narHash": "sha256-MVXZNW8lMje1Ace0aBS/7se4RyB9lpo4EE6zCPW7aHg=",
+        "lastModified": 1798262269,
+        "narHash": "sha256-DHYiaC0jzvgepLDApMOinVOfh2Vlq+GlFMRBOIvlf4M=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "0418597c840a54ff5825bf0ff1e3ab9c5a65fef2",
+        "rev": "3ec6643b352f69889721925045d028515a5515e7",
         "type": "github"
       },
       "original": {
@@ -399,11 +399,11 @@
     "homebrew-core": {
       "flake": false,
       "locked": {
-        "lastModified": 1798161187,
-        "narHash": "sha256-KLAyxdQ//SaPLFwUfLaiSu/9gPPnkNnXbkx1s2Mo9FU=",
+        "lastModified": 1798261596,
+        "narHash": "sha256-CmkySfukKfytGkpPe6A58YZpi1EwMCnNf/BzvchZya8=",
         "owner": "homebrew",
         "repo": "homebrew-core",
-        "rev": "86573f75e6564a2829df50bf49185330447a81dc",
+        "rev": "cd48aced257a14dcfba6edeace0dad33bd9c8773",
         "type": "github"
       },
       "original": {
@@ -517,11 +517,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798147730,
-        "narHash": "sha256-kaAXKUAAtqNYkIb3HJeMvbA5V65EkLpBl/z9vE4rkoo=",
+        "lastModified": 1798255337,
+        "narHash": "sha256-FaQpzcTto38SpXL+nk+0UaopqLKWkeVrcOqocaT6X+Q=",
         "owner": "noctalia-dev",
         "repo": "luciole",
-        "rev": "a464c8ffe9d1814eccd499f53a93901bef4ddc02",
+        "rev": "868397dbc46871925cf61e6501437ea791fab099",
         "type": "github"
       },
       "original": {
@@ -662,11 +662,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798176205,
-        "narHash": "sha256-HKnWgwphldVFfs+G2V+0YVHX+LC1ad6aYtTqPGfEfnc=",
+        "lastModified": 1798262507,
+        "narHash": "sha256-H88sIGUsGL5bsPxVA2hqW+9J/iC0C+q2s3AHJbwShMg=",
         "owner": "nix-community",
         "repo": "nix-vscode-extensions",
-        "rev": "7b1f029cd3308e20a0485eda9ea62b88cb1b11dd",
+        "rev": "14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a",
         "type": "github"
       },
       "original": {
@@ -699,11 +699,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797608485,
-        "narHash": "sha256-95JD6PrVk9i9JTyS5B64dw3dOohSVrzmCT9a17V7rQA=",
+        "lastModified": 1798124377,
+        "narHash": "sha256-qWpDb9WQbLE+mhv1HopnS7mwTG49rnNwUIyt8JVHcLw=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "c07e0e3f01bc17f8be24dc6bb4a783472827aa70",
+        "rev": "c19049229601aacb0ccad688b11a677251b0ccf7",
         "type": "github"
       },
       "original": {
@@ -763,11 +763,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1797460341,
-        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {
@@ -911,11 +911,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797563930,
-        "narHash": "sha256-FLakDeFqDwIC3eVns09p7IZgRsb3RhBaRRDr1aXnC/s=",
+        "lastModified": 1798203465,
+        "narHash": "sha256-/PgaLvJ+pQE1vzpFeGuCKaWp3Q4vJSiclBrtifpPiHc=",
         "owner": "NotAShelf",
         "repo": "nvf",
-        "rev": "4c963ff4b6daef0ea57fe6a2e10ebc9e5b07e9d6",
+        "rev": "eddbe3036b445226e258c069a79312fe4635b6f6",
         "type": "github"
       },
       "original": {
@@ -934,11 +934,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798114200,
-        "narHash": "sha256-MYa4p0aq0ozMiK4ej7bX4JYHmSIhm96SIiCKXJx+B1o=",
+        "lastModified": 1798200141,
+        "narHash": "sha256-VbPkyyOpQkmkIBPl40WSx8s492IeyHiztL2BYi6Zuyg=",
         "owner": "karaolidis",
         "repo": "nix-obsidian-extensions",
-        "rev": "b2f1504e19bb9ba67bb1dbf108153f5a36446e69",
+        "rev": "1fe4b0a60ba5e6c7ade54d2c8d8a7d6888a8e91d",
         "type": "github"
       },
       "original": {
@@ -956,11 +956,11 @@
         "zig-overlay": "zig-overlay"
       },
       "locked": {
-        "lastModified": 1798171148,
-        "narHash": "sha256-+/sEcDhSbYhleRwEXv9v/C9Tw+ByjsG9YOSpIl7ow9k=",
+        "lastModified": 1798234064,
+        "narHash": "sha256-LQTyp5kS0p+2FNJHn/CQaA1s2g6UEITBlZK6g+bENnc=",
         "owner": "nickolaj-jepsen",
         "repo": "pocketnix",
-        "rev": "f729018372bcbf5e98d6a07a74492cd1321e9547",
+        "rev": "39b8554198c57374a691684cdd65b82efb2a09be",
         "type": "github"
       },
       "original": {
@@ -1238,11 +1238,11 @@
         "timeless-fonts-src": "timeless-fonts-src"
       },
       "locked": {
-        "lastModified": 1798099393,
-        "narHash": "sha256-+Y4EsoM6QDppTKU584IHGCMJHHqUyQFrtPlEw832dgo=",
+        "lastModified": 1798241309,
+        "narHash": "sha256-yR86Mj7d6ndY9E2UjYOA8SzAlpI13b4zlc8tecAZ1/s=",
         "ref": "refs/heads/master",
-        "rev": "b7fbcb9daa5687821ecafb14e40e7dc1dbcd0630",
-        "revCount": 7726,
+        "rev": "4d1fb87b42000396ce073d156833e16be0e3e1bf",
+        "revCount": 7727,
         "type": "git",
         "url": "https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is"
       },
