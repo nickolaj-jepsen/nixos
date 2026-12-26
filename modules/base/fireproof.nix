@@ -290,7 +290,7 @@ let
       networkd.enable = lib.mkEnableOption "systemd-networkd wired networking";
       networkmanager.enable = c config.fireproof.desktop.enable "NetworkManager, which Noctalia's Network page reads.";
       pocketnix.enable = lib.mkEnableOption "a pocketnix guest: NixOS run by the pocketnix app under Android's AVF";
-      pocketnix.remote.enable = c config.fireproof.desktop.enable "SSH logins with the key of the pocketnix app, which reaches this host as a remote machine";
+      pocketnix.remote.enable = c config.fireproof.desktop.enable "the pocketnix app's remote agent and SSH logins with the app's key, so it reaches this host as a remote machine";
 
       hardware = {
         physical = c (!config.fireproof.wsl.enable && !config.fireproof.pocketnix.enable) "Whether this is a physical machine (not WSL/VM). Gates baseline hardware hygiene for physical machines.";
