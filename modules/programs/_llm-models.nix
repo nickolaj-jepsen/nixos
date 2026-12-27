@@ -82,6 +82,21 @@ in {
       args = kvQ4 ++ mtp ++ ["--ubatch-size 256"];
     };
 
+    # KV stays f16: only 13 of the 52 layers cache past a 2k window, ~13 MiB per
+    # 1k ctx. No DFlash draft: it garbles tool calls (ggml-org/llama.cpp#35393) and
+    # crashes CUDA on long prompts (#36051). ubatch 256, not 512: CUDA flash attention
+    # loses recall past ~32k, more so with a larger ubatch (#35562).
+    # The template has no thinking off switch, only low to xhigh.
+    "muse-glimmer-1.5-30b" = {
+      name = "Muse Glimmer 1.5 30B";
+      weights = {
+        file = "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf";
+        url = "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf";
+      };
+      ctx = 131072;
+      args = ["--ubatch-size 256" "--top-k 64" "--reasoning-effort high"];
+    };
+
     "bonsai-2.5-27b" = bonsai25;
     "bonsai-2.5-27b-long" = bonsai25-long;
 
