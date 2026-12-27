@@ -10,6 +10,7 @@
     ...
   }: let
     c = config.fireproof.theme.colors;
+    inherit (config.fireproof.theme) syntax;
     vaultCfg = config.programs.obsidian.vaults;
 
     app = {
@@ -91,19 +92,14 @@
                 headings = lib.range 1 6;
                 # Heading bar width in px: h1 widest, narrowing to 2.
                 barWidth = n: lib.max 2 (7 - n);
-                # VS Code's syntax theme (vscode/theme.nix uses "Darcula Theme from IntelliJ").
-                darcula = {
-                  normal = "A9B7C6";
-                  comment = "808080";
-                  function = "FFC66D";
-                  important = "CC7832";
-                  keyword = "CC7832";
-                  operator = "A9B7C6";
-                  property = "9876AA";
-                  punctuation = "A9B7C6";
-                  string = "6A8759";
-                  tag = "FFC66D";
-                  value = "6897BB";
+                # As in the editors: vscode/_syntax-theme.nix.
+                code = {
+                  inherit (syntax) comment function keyword punctuation string tag;
+                  normal = syntax.text;
+                  important = syntax.keyword;
+                  operator = syntax.punctuation;
+                  property = syntax.variable;
+                  value = syntax.number;
                 };
               in ''
                 /* Doubled class outranks Border's .theme-dark.theme-dark-background-* palettes. */
@@ -139,8 +135,8 @@
                   --code-background-dark: #${c.bgAlt};
                   --code-border-dark: none;
                   --inline-code-background-dark: #${c.bgAlt};
-                  --inline-code-normal: #${darcula.normal};
-                ${lib.concatStrings (lib.mapAttrsToList (name: hex: "  --code-${name}: #${hex};\n") darcula)}
+                  --inline-code-normal: #${code.normal};
+                ${lib.concatStrings (lib.mapAttrsToList (name: hex: "  --code-${name}: #${hex};\n") code)}
 
                   /* Heading bars fade from fg (h1) toward the editor background instead of Border's rainbow. */
                 ${lib.concatMapStrings (n: "  --h${toString n}-accent-color: color-mix(in srgb, #${c.fg} ${toString (100 - (n - 1) * 100 / 6)}%, var(--background-primary));\n") headings}
@@ -158,11 +154,6 @@
                     }
                   '')
                   headings}
-                /* Darcula bolds keywords. */
-                .theme-dark :is(.markdown-rendered .token.keyword, .cm-s-obsidian span.cm-keyword) {
-                  font-weight: bold;
-                }
-
                 /* umbriel draws no decorations and closes windows itself; drop Obsidian's min/max/close. */
                 body.mod-linux .titlebar-button-container.mod-right {
                   display: none;

@@ -9,8 +9,8 @@
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && config.fireproof.dev.enable) {
       programs.vscode.profiles.default.userSettings = {
-        # Keep Darcula for syntax highlighting
-        "workbench.colorTheme" = "Darcula Theme from IntelliJ";
+        # Syntax colors only: _syntax-theme.nix
+        "workbench.colorTheme" = "Fireproof";
         "window.titleBarStyle" = "custom";
         "window.controlsStyle" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux "hidden"; # umbriel manages the window
 
@@ -57,6 +57,7 @@
           "editor.lineHighlightBackground" = "#${c.bgAlt}";
           "editor.selectionBackground" = "#${c.accent}44";
           "editor.selectionHighlightBackground" = "#${c.accent}22";
+          "editor.inactiveSelectionBackground" = "#${c.ui}";
           "editorCursor.foreground" = "#${c.accent}";
           "editorLineNumber.foreground" = "#${c.muted}";
           "editorLineNumber.activeForeground" = "#${c.fg}";
@@ -135,6 +136,7 @@
           "list.activeSelectionForeground" = "#${c.fg}";
           "list.inactiveSelectionBackground" = "#${c.uiAlt}";
           "list.hoverBackground" = "#${c.ui}";
+          "list.dropBackground" = "#${c.uiAlt}";
           "list.highlightForeground" = "#${c.accent}";
 
           # Scrollbar

@@ -67,7 +67,7 @@
           marketplaceReleases.streetsidesoftware.code-spell-checker-danish
 
           # Theme
-          marketplaceReleases.trinm1709.dracula-theme-from-intellij
+          (pkgs.callPackage ./_syntax-theme.nix {inherit (config.fireproof.theme) syntax;})
 
           # Keybindings
           k--kato.intellij-idea-keybindings
