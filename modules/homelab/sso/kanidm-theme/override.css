@@ -1,8 +1,8 @@
 /*
  * The look of the Zitadel login Kanidm replaces: Flexoki dark only, the repo's
  * monospace font, the flame logo. nginx serves this in place of Kanidm's empty
- * /pkg/override.css, after a block kanidm.nix writes with the --fp-* palette
- * (from fireproof.theme.colors) and the @font-face rules.
+ * /pkg/override.css, after a block kanidm.nix writes with the --fp-* color
+ * roles (from fireproof.theme.roles) and the @font-face rules.
  *
  * Kanidm's UI is Bootstrap 5.3; style.js sets data-bs-theme from the OS
  * preference, so both modes get the dark palette.
@@ -15,136 +15,136 @@
   --bs-body-font-family: var(--fp-font), ui-monospace, monospace;
   --bs-body-bg: var(--fp-bg);
   --bs-body-bg-rgb: var(--fp-bg-rgb);
-  --bs-body-color: var(--fp-fg);
-  --bs-body-color-rgb: var(--fp-fg-rgb);
-  --bs-emphasis-color: var(--fp-whiteAlt);
-  --bs-emphasis-color-rgb: var(--fp-whiteAlt-rgb);
-  --bs-heading-color: var(--fp-whiteAlt);
-  --bs-secondary-color: var(--fp-fgAlt);
-  --bs-secondary-color-rgb: var(--fp-fgAlt-rgb);
-  --bs-secondary-bg: var(--fp-ui);
-  --bs-secondary-bg-rgb: var(--fp-ui-rgb);
-  --bs-tertiary-color: var(--fp-muted);
-  --bs-tertiary-color-rgb: var(--fp-muted-rgb);
-  --bs-tertiary-bg: var(--fp-bgAlt);
-  --bs-tertiary-bg-rgb: var(--fp-bgAlt-rgb);
-  --bs-border-color: var(--fp-ui);
-  --bs-border-color-translucent: rgba(var(--fp-fg-rgb), 0.15);
+  --bs-body-color: var(--fp-text);
+  --bs-body-color-rgb: var(--fp-text-rgb);
+  --bs-emphasis-color: var(--fp-text-strong);
+  --bs-emphasis-color-rgb: var(--fp-text-strong-rgb);
+  --bs-heading-color: var(--fp-text-strong);
+  --bs-secondary-color: var(--fp-text-soft);
+  --bs-secondary-color-rgb: var(--fp-text-soft-rgb);
+  --bs-secondary-bg: var(--fp-bg-fill);
+  --bs-secondary-bg-rgb: var(--fp-bg-fill-rgb);
+  --bs-tertiary-color: var(--fp-text-quiet);
+  --bs-tertiary-color-rgb: var(--fp-text-quiet-rgb);
+  --bs-tertiary-bg: var(--fp-bg-raised);
+  --bs-tertiary-bg-rgb: var(--fp-bg-raised-rgb);
+  --bs-border-color: var(--fp-rule);
+  --bs-border-color-translucent: rgba(var(--fp-text-rgb), 0.15);
 
   --bs-primary: var(--fp-accent);
   --bs-primary-rgb: var(--fp-accent-rgb);
   --bs-primary-text-emphasis: var(--fp-accent);
-  --bs-primary-bg-subtle: var(--fp-accentContainer);
+  --bs-primary-bg-subtle: rgba(var(--fp-accent-rgb), 0.12);
   --bs-primary-border-subtle: var(--fp-accent);
 
   --bs-link-color: var(--fp-accent);
   --bs-link-color-rgb: var(--fp-accent-rgb);
-  --bs-link-hover-color: var(--fp-orange);
-  --bs-link-hover-color-rgb: var(--fp-orange-rgb);
+  --bs-link-hover-color: var(--fp-accent-hover);
+  --bs-link-hover-color-rgb: var(--fp-accent-hover-rgb);
   --bs-focus-ring-color: rgba(var(--fp-accent-rgb), 0.35);
 
   /* alert-info carries "Authenticate to access <app>": a quiet card, not blue. */
-  --bs-info: var(--fp-blue);
-  --bs-info-rgb: var(--fp-blue-rgb);
-  --bs-info-text-emphasis: var(--fp-fg);
-  --bs-info-bg-subtle: var(--fp-bgAlt);
-  --bs-info-border-subtle: var(--fp-ui);
+  --bs-info: var(--fp-info);
+  --bs-info-rgb: var(--fp-info-rgb);
+  --bs-info-text-emphasis: var(--fp-text);
+  --bs-info-bg-subtle: var(--fp-bg-raised);
+  --bs-info-border-subtle: var(--fp-rule);
 
-  --bs-danger: var(--fp-red);
-  --bs-danger-rgb: var(--fp-red-rgb);
-  --bs-danger-text-emphasis: var(--fp-red);
-  --bs-danger-bg-subtle: rgba(var(--fp-red-rgb), 0.12);
-  --bs-danger-border-subtle: var(--fp-redAlt);
-  --bs-success: var(--fp-green);
-  --bs-success-rgb: var(--fp-green-rgb);
-  --bs-success-text-emphasis: var(--fp-green);
-  --bs-success-bg-subtle: rgba(var(--fp-green-rgb), 0.12);
-  --bs-success-border-subtle: var(--fp-greenAlt);
-  --bs-warning: var(--fp-yellow);
-  --bs-warning-rgb: var(--fp-yellow-rgb);
-  --bs-warning-text-emphasis: var(--fp-yellow);
-  --bs-warning-bg-subtle: rgba(var(--fp-yellow-rgb), 0.12);
-  --bs-warning-border-subtle: var(--fp-yellowAlt);
+  --bs-danger: var(--fp-danger);
+  --bs-danger-rgb: var(--fp-danger-rgb);
+  --bs-danger-text-emphasis: var(--fp-danger);
+  --bs-danger-bg-subtle: rgba(var(--fp-danger-rgb), 0.12);
+  --bs-danger-border-subtle: var(--fp-danger);
+  --bs-success: var(--fp-success);
+  --bs-success-rgb: var(--fp-success-rgb);
+  --bs-success-text-emphasis: var(--fp-success);
+  --bs-success-bg-subtle: rgba(var(--fp-success-rgb), 0.12);
+  --bs-success-border-subtle: var(--fp-success);
+  --bs-warning: var(--fp-warning);
+  --bs-warning-rgb: var(--fp-warning-rgb);
+  --bs-warning-text-emphasis: var(--fp-warning);
+  --bs-warning-bg-subtle: rgba(var(--fp-warning-rgb), 0.12);
+  --bs-warning-border-subtle: var(--fp-warning);
 
-  --bs-form-valid-color: var(--fp-green);
-  --bs-form-valid-border-color: var(--fp-green);
-  --bs-form-invalid-color: var(--fp-red);
-  --bs-form-invalid-border-color: var(--fp-red);
+  --bs-form-valid-color: var(--fp-success);
+  --bs-form-valid-border-color: var(--fp-success);
+  --bs-form-invalid-color: var(--fp-danger);
+  --bs-form-invalid-border-color: var(--fp-danger);
 }
 
 /* Bootstrap gives each button variant literal colors, not the palette variables. */
 .btn-primary {
-  --bs-btn-color: var(--fp-black);
+  --bs-btn-color: var(--fp-text-on-accent);
   --bs-btn-bg: var(--fp-accent);
   --bs-btn-border-color: var(--fp-accent);
-  --bs-btn-hover-color: var(--fp-black);
-  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-accent) 85%, white);
-  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-accent) 85%, white);
+  --bs-btn-hover-color: var(--fp-text-on-accent);
+  --bs-btn-hover-bg: var(--fp-accent-hover);
+  --bs-btn-hover-border-color: var(--fp-accent-hover);
   --bs-btn-focus-shadow-rgb: var(--fp-accent-rgb);
-  --bs-btn-active-color: var(--fp-black);
-  --bs-btn-active-bg: color-mix(in srgb, var(--fp-accent) 80%, black);
-  --bs-btn-active-border-color: color-mix(in srgb, var(--fp-accent) 80%, black);
-  --bs-btn-disabled-color: var(--fp-black);
+  --bs-btn-active-color: var(--fp-text-on-accent);
+  --bs-btn-active-bg: var(--fp-accent-active);
+  --bs-btn-active-border-color: var(--fp-accent-active);
+  --bs-btn-disabled-color: var(--fp-text-on-accent);
   --bs-btn-disabled-bg: var(--fp-accent);
   --bs-btn-disabled-border-color: var(--fp-accent);
 }
 
 .btn-secondary {
-  --bs-btn-color: var(--fp-fg);
-  --bs-btn-bg: var(--fp-ui);
-  --bs-btn-border-color: var(--fp-ui);
-  --bs-btn-hover-color: var(--fp-whiteAlt);
-  --bs-btn-hover-bg: var(--fp-uiAlt);
-  --bs-btn-hover-border-color: var(--fp-uiAlt);
-  --bs-btn-focus-shadow-rgb: var(--fp-ui-rgb);
-  --bs-btn-active-color: var(--fp-whiteAlt);
-  --bs-btn-active-bg: var(--fp-uiAlt);
-  --bs-btn-active-border-color: var(--fp-uiAlt);
-  --bs-btn-disabled-color: var(--fp-muted);
-  --bs-btn-disabled-bg: var(--fp-ui);
-  --bs-btn-disabled-border-color: var(--fp-ui);
+  --bs-btn-color: var(--fp-text);
+  --bs-btn-bg: var(--fp-bg-fill);
+  --bs-btn-border-color: var(--fp-bg-fill);
+  --bs-btn-hover-color: var(--fp-text-strong);
+  --bs-btn-hover-bg: var(--fp-bg-fill-strong);
+  --bs-btn-hover-border-color: var(--fp-bg-fill-strong);
+  --bs-btn-focus-shadow-rgb: var(--fp-bg-fill-rgb);
+  --bs-btn-active-color: var(--fp-text-strong);
+  --bs-btn-active-bg: var(--fp-bg-fill-strong);
+  --bs-btn-active-border-color: var(--fp-bg-fill-strong);
+  --bs-btn-disabled-color: var(--fp-text-quiet);
+  --bs-btn-disabled-bg: var(--fp-bg-fill);
+  --bs-btn-disabled-border-color: var(--fp-bg-fill);
 }
 
 .btn-danger {
-  --bs-btn-color: var(--fp-black);
-  --bs-btn-bg: var(--fp-red);
-  --bs-btn-border-color: var(--fp-red);
-  --bs-btn-hover-color: var(--fp-black);
-  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-red) 85%, white);
-  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-red) 85%, white);
-  --bs-btn-focus-shadow-rgb: var(--fp-red-rgb);
-  --bs-btn-active-color: var(--fp-black);
-  --bs-btn-active-bg: var(--fp-redAlt);
-  --bs-btn-active-border-color: var(--fp-redAlt);
+  --bs-btn-color: var(--fp-text-on-accent);
+  --bs-btn-bg: var(--fp-danger);
+  --bs-btn-border-color: var(--fp-danger);
+  --bs-btn-hover-color: var(--fp-text-on-accent);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-danger) 85%, white);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-danger) 85%, white);
+  --bs-btn-focus-shadow-rgb: var(--fp-danger-rgb);
+  --bs-btn-active-color: var(--fp-text-on-accent);
+  --bs-btn-active-bg: color-mix(in srgb, var(--fp-danger) 80%, black);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--fp-danger) 80%, black);
 }
 
 .btn-outline-danger {
-  --bs-btn-color: var(--fp-red);
-  --bs-btn-border-color: var(--fp-red);
-  --bs-btn-hover-color: var(--fp-black);
-  --bs-btn-hover-bg: var(--fp-red);
-  --bs-btn-hover-border-color: var(--fp-red);
-  --bs-btn-active-color: var(--fp-black);
-  --bs-btn-active-bg: var(--fp-red);
-  --bs-btn-active-border-color: var(--fp-red);
+  --bs-btn-color: var(--fp-danger);
+  --bs-btn-border-color: var(--fp-danger);
+  --bs-btn-hover-color: var(--fp-text-on-accent);
+  --bs-btn-hover-bg: var(--fp-danger);
+  --bs-btn-hover-border-color: var(--fp-danger);
+  --bs-btn-active-color: var(--fp-text-on-accent);
+  --bs-btn-active-bg: var(--fp-danger);
+  --bs-btn-active-border-color: var(--fp-danger);
 }
 
 .btn-success {
-  --bs-btn-color: var(--fp-black);
-  --bs-btn-bg: var(--fp-green);
-  --bs-btn-border-color: var(--fp-green);
-  --bs-btn-hover-color: var(--fp-black);
-  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-green) 85%, white);
-  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-green) 85%, white);
+  --bs-btn-color: var(--fp-text-on-accent);
+  --bs-btn-bg: var(--fp-success);
+  --bs-btn-border-color: var(--fp-success);
+  --bs-btn-hover-color: var(--fp-text-on-accent);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-success) 85%, white);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-success) 85%, white);
 }
 
 .btn-warning {
-  --bs-btn-color: var(--fp-black);
-  --bs-btn-bg: var(--fp-yellow);
-  --bs-btn-border-color: var(--fp-yellow);
-  --bs-btn-hover-color: var(--fp-black);
-  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-yellow) 85%, white);
-  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-yellow) 85%, white);
+  --bs-btn-color: var(--fp-text-on-accent);
+  --bs-btn-bg: var(--fp-warning);
+  --bs-btn-border-color: var(--fp-warning);
+  --bs-btn-hover-color: var(--fp-text-on-accent);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--fp-warning) 85%, white);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--fp-warning) 85%, white);
 }
 
 /* Bootstrap's focus glow is a literal blue. */
@@ -160,10 +160,10 @@
 }
 
 .list-group {
-  --bs-list-group-bg: var(--fp-bgAlt);
+  --bs-list-group-bg: var(--fp-bg-raised);
   --bs-list-group-active-bg: var(--fp-accent);
   --bs-list-group-active-border-color: var(--fp-accent);
-  --bs-list-group-active-color: var(--fp-black);
+  --bs-list-group-active-color: var(--fp-text-on-accent);
 }
 
 /* The footer bar Zitadel had, a shade darker than the page. */
@@ -180,6 +180,6 @@
 
 /* style.css paints the TOTP box with light-mode shadows. */
 .totp-display-container {
-  background-color: var(--fp-bgAlt);
+  background-color: var(--fp-bg-raised);
   box-shadow: none;
 }

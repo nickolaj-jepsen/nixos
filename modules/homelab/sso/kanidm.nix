@@ -42,13 +42,15 @@
     fromEnv = config.fireproof.homelab.kanidm.clientSecretsFromEnv;
     fromEnvDir = "/run/kanidm-client-secrets";
 
-    # The theme: kanidm-theme/override.css, behind the palette and font it reads.
+    # The theme: kanidm-theme/override.css, behind the roles and font it reads.
     # Its own store path: a bare ./path would put the whole flake source in the closure.
     themeDir = builtins.path {
       path = ./kanidm-theme;
       name = "kanidm-theme";
     };
-    inherit (config.fireproof.theme) colors font;
+    inherit (config.fireproof.theme) colors roles font;
+    # textOnAccent becomes --fp-text-on-accent, the name it has in the design system's own CSS.
+    kebab = lib.replaceStrings lib.upperChars (map (c: "-${c}") lib.lowerChars);
     themeFonts =
       pkgs.runCommand "kanidm-theme-fonts" {
         nativeBuildInputs = [(pkgs.python3.withPackages (p: [p.fonttools p.brotli]))];
@@ -82,10 +84,10 @@
       :root {
         --fp-font: "${font.monoFamily}";
       ${lib.concatStrings (lib.mapAttrsToList (name: hex: ''
-          --fp-${name}: #${hex};
-          --fp-${name}-rgb: ${fpLib.hexToRgb hex};
+          --fp-${kebab name}: #${hex};
+          --fp-${kebab name}-rgb: ${fpLib.hexToRgb hex};
         '')
-        colors)}}
+        (roles // {inherit (colors) black;}))}}
       ${builtins.readFile "${themeDir}/override.css"}
     '';
     # Served in place of Kanidm's own files, which cache-busting keeps for a release.
