@@ -11,7 +11,7 @@
   }: let
     autologin = pkgs.writers.writePython3Bin "greetd-autologin" {doCheck = false;} (builtins.readFile ./autologin.py);
     always = config.fireproof.desktop.autologin.enable;
-    palette = import ../noctalia/_palette.nix config.fireproof.theme.colors;
+    palette = import ../noctalia/_palette.nix config.fireproof.theme;
     cursor = fpLib.mkCursor pkgs;
     system = pkgs.stdenv.hostPlatform.system;
     inherit (inputs.walldye.packages.${system}.default) mkWallpaper;

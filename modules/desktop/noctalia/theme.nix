@@ -5,7 +5,7 @@
     pkgs,
     ...
   }: let
-    palette = import ./_palette.nix config.fireproof.theme.colors;
+    palette = import ./_palette.nix config.fireproof.theme;
   in {
     config = lib.mkIf (config.fireproof.desktop.enable && pkgs.stdenv.hostPlatform.isLinux) {
       programs.noctalia = {

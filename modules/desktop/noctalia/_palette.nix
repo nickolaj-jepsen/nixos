@@ -1,27 +1,33 @@
-# fireproof.theme.colors as Noctalia's 16 palette roles; the shell derives the *_container steps.
+# fireproof.theme as Noctalia's 16 palette roles; the shell derives the *_container steps.
 # Shared by the shell (HM) and the greeter (NixOS), which still spells two roles the v4 way.
-c: let
-  hex = name: "#${c.${name}}";
+{
+  colors,
+  roles,
+  ...
+}: let
+  hex = name: "#${colors.${name}}";
+  role = name: "#${roles.${name}}";
 in rec {
   shell = {
-    primary = hex "accent";
-    on_primary = hex "whiteAlt";
+    primary = role "accent";
+    on_primary = role "textOnAccent";
     # The accent again: Noctalia draws focus rings and selections in secondary, DMS in the accent.
-    secondary = hex "accent";
-    on_secondary = hex "whiteAlt";
+    secondary = role "accent";
+    on_secondary = role "textOnAccent";
     tertiary = hex "cyan";
     on_tertiary = hex "black";
-    error = hex "red";
-    on_error = hex "whiteAlt";
-    surface = hex "bg";
-    on_surface = hex "fg";
-    on_surface_variant = hex "fgAlt";
-    surface_container = hex "bgAlt";
-    outline_variant = hex "uiAlt";
+    error = role "danger";
+    # Black, as on the accent: white on this red is too faint.
+    on_error = role "textOnAccent";
+    surface = role "bg";
+    on_surface = role "text";
+    on_surface_variant = role "textSoft";
+    surface_container = role "bgRaised";
+    outline_variant = role "rule";
     shadow = hex "black";
     # The lightest UI tone, so hover lightens rather than darkens on the near-black surfaces.
-    hover = hex "uiAlt";
-    on_hover = hex "whiteAlt";
+    hover = role "bgFillStrong";
+    on_hover = role "textStrong";
   };
 
   # Required, though the docs call it optional: without it the shell rejects the whole palette
