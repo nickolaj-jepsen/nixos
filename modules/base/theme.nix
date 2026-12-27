@@ -51,6 +51,15 @@
       magentaAlt = mkColorOption design.colors.magentaAlt "Dark magenta";
     };
 
+    # Colors by their job rather than their hue. Each is held to 4.5:1 where it is used as text, so
+    # `danger` and `info` are lighter than `colors.red` and `colors.blue`. What each one is for:
+    # packages/design/docs/color.md in fireproof-design.
+    options.fireproof.theme.roles =
+      lib.mapAttrs (name: hex: mkColorOption hex "The `${name}` color role") design.roles;
+
+    options.fireproof.theme.syntax =
+      lib.mapAttrs (name: hex: mkColorOption hex "Color of `${name}` in highlighted code") design.syntax;
+
     options.fireproof.theme.ansi = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       readOnly = true;
