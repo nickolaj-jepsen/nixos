@@ -391,6 +391,24 @@ in {
               apiKey = "!cat ${config.age.secrets.command-code-api-key.path}";
               # The API answers 400 `session_id_required` without one, and the extension leaves it off.
               compat.sendSessionAffinityHeaders = true;
+              # Replaces the catalog entry, which is text only and on /messages. That route
+              # answers 400 to an image in a tool result; /chat/completions takes them.
+              models = [
+                {
+                  id = "deepseek/deepseek-v4.1-flash";
+                  name = "DeepSeek V4.1 Flash";
+                  api = "openai-completions";
+                  baseUrl = "https://api.commandcode.ai/provider/v1";
+                  reasoning = true;
+                  input = ["text" "image"];
+                  contextWindow = 1000000;
+                  maxTokens = 32768;
+                  compat = {
+                    supportsDeveloperRole = false;
+                    maxTokensField = "max_tokens";
+                  };
+                }
+              ];
             };
             # API credits; a `/login anthropic` OAuth credential would take precedence.
             anthropic.apiKey = "!cat ${config.age.secrets.anthropic-api-key.path}";

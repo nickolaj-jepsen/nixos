@@ -19,7 +19,7 @@ in {
   }: let
     mcpServers = lib.mapAttrs (_: lib.filterAttrs (_: v: v != null && v != {} && v != [])) config.programs.mcp.servers;
     # The CLI's providers that carry a key; the others sign in on Roam's page. Not
-    # command-code: its models come from a CLI extension, and Roam refuses an entry with none.
+    # command-code: only one of its models is declared, the rest come from a CLI extension.
     cliProviders = (builtins.fromJSON config.home.file.".pi/agent/models.json".text).providers;
     providers = lib.filterAttrs (name: provider: lib.hasPrefix "!" (provider.apiKey or "") && name != "command-code") cliProviders;
   in {

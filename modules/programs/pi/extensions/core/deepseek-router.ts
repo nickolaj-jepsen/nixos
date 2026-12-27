@@ -122,7 +122,7 @@ export default function (pi: ExtensionAPI) {
     thinkingLevels: ["low", "medium", "high", "xhigh"],
     contextWindow: 1_000_000,
     maxTokens: 32_768,
-    input: ["text"],
+    input: ["text", "image"],
     async route(request, ctx) {
       const { failed, reason, state, signal } = request;
       // Also keep the physical model when manually switching to auto, and when
