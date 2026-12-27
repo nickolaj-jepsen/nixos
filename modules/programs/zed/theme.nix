@@ -245,23 +245,21 @@
                   }
                 ];
 
-                # Syntax — user-supplied palette
+                # Syntax — the design system's, as in vscode/_syntax-theme.nix
                 syntax = let
-                  sAttribute = "#dedede";
-                  sComment = "#7a7a7a";
-                  sConstant = "#937dff";
-                  sFunction = "#f0be6e";
-                  sKeyword = "#d97934";
-                  sNumber = "#99c2ff";
-                  sOperator = "#6aa68c";
-                  sProperty = "#bd87c9";
-                  sBracket = "#fcd247";
-                  sDelimiter = "#7a7a7a";
-                  sString = "#63945c";
-                  sTag = "#f0be6e";
-                  sType = "#f0be6e";
-                  sVariable = "#dedede";
-                  sHint = "#7a7a7a";
+                  color = name: "#${config.fireproof.theme.syntax.${name}}";
+                  sAttribute = color "tag";
+                  sComment = color "comment";
+                  sConstant = color "number";
+                  sFunction = color "function";
+                  sKeyword = color "keyword";
+                  sNumber = color "number";
+                  sProperty = color "variable";
+                  sPunctuation = color "punctuation";
+                  sString = color "string";
+                  sTag = color "tag";
+                  sType = color "type";
+                  sVariable = color "text";
                 in {
                   attribute = {color = sAttribute;};
                   boolean = {color = sConstant;};
@@ -288,43 +286,43 @@
                   function = {color = sFunction;};
                   "function.method" = {color = sFunction;};
                   "function.builtin" = {color = sFunction;};
-                  hint = {color = sHint;};
+                  hint = {color = sComment;};
                   keyword = {color = sKeyword;};
-                  label = {color = sNumber;};
+                  label = {color = sKeyword;};
                   link_text = {
-                    color = sNumber;
+                    color = sProperty;
                     font_style = "italic";
                   };
-                  link_uri = {color = sNumber;};
+                  link_uri = {color = sProperty;};
                   number = {color = sNumber;};
-                  operator = {color = sOperator;};
+                  operator = {color = sPunctuation;};
                   predictive = {
-                    color = sHint;
+                    color = sComment;
                     font_style = "italic";
                   };
                   preproc = {color = sKeyword;};
                   primary = {color = sVariable;};
                   property = {color = sProperty;};
-                  punctuation = {color = sVariable;};
-                  "punctuation.bracket" = {color = sBracket;};
-                  "punctuation.delimiter" = {color = sDelimiter;};
-                  "punctuation.list_marker" = {color = hex "accent";};
-                  "punctuation.special" = {color = sProperty;};
+                  punctuation = {color = sPunctuation;};
+                  "punctuation.bracket" = {color = sPunctuation;};
+                  "punctuation.delimiter" = {color = sPunctuation;};
+                  "punctuation.list_marker" = {color = sPunctuation;};
+                  "punctuation.special" = {color = sPunctuation;};
                   string = {color = sString;};
-                  "string.escape" = {color = sKeyword;};
-                  "string.regex" = {color = sOperator;};
-                  "string.special" = {color = sConstant;};
+                  "string.escape" = {color = sConstant;};
+                  "string.regex" = {color = sString;};
+                  "string.special" = {color = sString;};
                   "string.special.symbol" = {color = sConstant;};
                   tag = {color = sTag;};
                   "text.literal" = {color = sString;};
                   title = {
-                    color = hex "accent";
+                    color = sVariable;
                     font_weight = 700;
                   };
                   type = {color = sType;};
                   "type.builtin" = {color = sType;};
                   variable = {color = sVariable;};
-                  "variable.special" = {color = sProperty;};
+                  "variable.special" = {color = sKeyword;};
                   variant = {color = sType;};
                 };
               };
