@@ -22,6 +22,7 @@
     ...
   }: let
     c = config.fireproof.theme.colors;
+    r = config.fireproof.theme.roles;
 
     themeCss = ''
       @define-color bg #${c.bg};
@@ -52,10 +53,16 @@
       @define-color white #${c.white};
       @define-color white-alt #${c.whiteAlt};
 
+      /* Roles: what a color is for */
+      @define-color text-on-accent #${r.textOnAccent};
+      @define-color success #${r.success};
+      @define-color warning #${r.warning};
+      @define-color danger #${r.danger};
+
       /* Adwaita stuff */
       @define-color accent_color @accent;
       @define-color accent_bg_color @accent;
-      @define-color accent_fg_color @fg;
+      @define-color accent_fg_color @text-on-accent;
 
       @define-color window_bg_color @bg;
       @define-color window_fg_color @fg;
@@ -90,18 +97,18 @@
       @define-color thumbnail_bg_color @bg-alt;
       @define-color thumbnail_fg_color @fg;
 
-      @define-color warning_bg_color @red;
-      @define-color warning_fg_color @fg;
-      @define-color warning_color @red;
-      @define-color error_bg_color @red;
-      @define-color error_fg_color @fg;
-      @define-color error_color @red;
-      @define-color success_bg_color @green;
-      @define-color success_fg_color @fg;
-      @define-color success_color @green;
-      @define-color destructive_bg_color @red;
-      @define-color destructive_fg_color @fg;
-      @define-color destructive_color @red;
+      @define-color warning_bg_color @warning;
+      @define-color warning_fg_color @text-on-accent;
+      @define-color warning_color @warning;
+      @define-color error_bg_color @danger;
+      @define-color error_fg_color @text-on-accent;
+      @define-color error_color @danger;
+      @define-color success_bg_color @success;
+      @define-color success_fg_color @text-on-accent;
+      @define-color success_color @success;
+      @define-color destructive_bg_color @danger;
+      @define-color destructive_fg_color @text-on-accent;
+      @define-color destructive_color @danger;
     '';
   in {
     config = lib.mkIf (config.fireproof.gui.enable && pkgs.stdenv.hostPlatform.isLinux) {
