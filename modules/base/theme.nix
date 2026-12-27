@@ -1,5 +1,7 @@
-# Flexoki-inspired (https://stephango.com/flexoki); emitted to both classes so HM can read colors without an osConfig bridge.
-let
+# The colors of the fireproof-design input; emitted to both classes so HM can read them without an osConfig bridge.
+{inputs, ...}: let
+  design = inputs.fireproof-design.lib.theme.dark;
+
   themeOptions = {
     config,
     lib,
@@ -14,39 +16,39 @@ let
       };
   in {
     options.fireproof.theme.colors = {
-      bg = mkColorOption "1C1B1A" "Primary background color";
-      bgAlt = mkColorOption "282726" "Alternative background color";
+      bg = mkColorOption design.colors.bg "Primary background color";
+      bgAlt = mkColorOption design.colors.bgAlt "Alternative background color";
 
-      fg = mkColorOption "DAD8CE" "Primary foreground/text color";
-      fgAlt = mkColorOption "B7B5AC" "Alternative foreground color";
+      fg = mkColorOption design.colors.fg "Primary foreground/text color";
+      fgAlt = mkColorOption design.colors.fgAlt "Alternative foreground color";
 
-      muted = mkColorOption "878580" "Muted/disabled text color";
-      ui = mkColorOption "343331" "UI element background";
-      uiAlt = mkColorOption "403E3C" "Alternative UI element background";
+      muted = mkColorOption design.colors.muted "Muted/disabled text color";
+      ui = mkColorOption design.colors.ui "UI element background";
+      uiAlt = mkColorOption design.colors.uiAlt "Alternative UI element background";
 
-      black = mkColorOption "100F0F" "Black (darkest)";
-      white = mkColorOption "DAD8CE" "White (same as fg)";
-      whiteAlt = mkColorOption "F2F0E5" "Bright white";
+      black = mkColorOption design.colors.black "Black (darkest)";
+      white = mkColorOption design.colors.white "White (same as fg)";
+      whiteAlt = mkColorOption design.colors.whiteAlt "Bright white";
 
-      accent = mkColorOption "CF6A4C" "Primary accent color";
-      accentContainer = mkColorOption "6B3528" "Dark container tone derived from accent";
+      accent = mkColorOption design.colors.accent "Primary accent color";
+      accentContainer = mkColorOption design.colors.accentContainer "Dark container tone derived from accent";
 
-      red = mkColorOption "D14D41" "Red (errors, destructive)";
-      redAlt = mkColorOption "AF3029" "Dark red";
-      orange = mkColorOption "DA702C" "Orange (warnings)";
-      orangeAlt = mkColorOption "BC5215" "Dark orange";
-      yellow = mkColorOption "D0A215" "Yellow (caution)";
-      yellowAlt = mkColorOption "AD8301" "Dark yellow";
-      green = mkColorOption "879A39" "Green (success)";
-      greenAlt = mkColorOption "66800B" "Dark green";
-      cyan = mkColorOption "3AA99F" "Cyan";
-      cyanAlt = mkColorOption "24837B" "Dark cyan";
-      blue = mkColorOption "4385BE" "Blue (info, links)";
-      blueAlt = mkColorOption "205EA6" "Dark blue";
-      purple = mkColorOption "8B7EC8" "Purple";
-      purpleAlt = mkColorOption "5E409D" "Dark purple";
-      magenta = mkColorOption "CE5D97" "Magenta";
-      magentaAlt = mkColorOption "A02F6F" "Dark magenta";
+      red = mkColorOption design.colors.red "Red (errors, destructive)";
+      redAlt = mkColorOption design.colors.redAlt "Dark red";
+      orange = mkColorOption design.colors.orange "Orange (warnings)";
+      orangeAlt = mkColorOption design.colors.orangeAlt "Dark orange";
+      yellow = mkColorOption design.colors.yellow "Yellow (caution)";
+      yellowAlt = mkColorOption design.colors.yellowAlt "Dark yellow";
+      green = mkColorOption design.colors.green "Green (success)";
+      greenAlt = mkColorOption design.colors.greenAlt "Dark green";
+      cyan = mkColorOption design.colors.cyan "Cyan";
+      cyanAlt = mkColorOption design.colors.cyanAlt "Dark cyan";
+      blue = mkColorOption design.colors.blue "Blue (info, links)";
+      blueAlt = mkColorOption design.colors.blueAlt "Dark blue";
+      purple = mkColorOption design.colors.purple "Purple";
+      purpleAlt = mkColorOption design.colors.purpleAlt "Dark purple";
+      magenta = mkColorOption design.colors.magenta "Magenta";
+      magentaAlt = mkColorOption design.colors.magentaAlt "Dark magenta";
     };
 
     options.fireproof.theme.ansi = lib.mkOption {

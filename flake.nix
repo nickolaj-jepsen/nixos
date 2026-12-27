@@ -118,6 +118,12 @@
     # Only its e2e dev shell uses umbriel.
     niri-dynamic-workspaces.inputs.umbriel.follows = "";
 
+    # The design system: modules/base/theme.nix takes its colours from lib.theme.
+    fireproof-design.url = "github:nickolaj-jepsen/fireproof-design";
+    fireproof-design.inputs.nixpkgs.follows = "nixpkgs";
+    fireproof-design.inputs.flake-parts.follows = "flake-parts";
+    fireproof-design.inputs.treefmt-nix.follows = "treefmt-nix";
+
     fnug.url = "github:nickolaj-jepsen/fnug";
     fnug.inputs.nixpkgs.follows = "nixpkgs";
     fnug.inputs.flake-parts.follows = "flake-parts";
