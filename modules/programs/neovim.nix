@@ -75,6 +75,67 @@
           };
         };
 
+        # Code in the design system's colors, as in vscode/_syntax-theme.nix. Not through the slots
+        # above: diagnostics, diffs and menus draw from the same ones. The @ groups link to these.
+        highlight = let
+          paint = color: groups: lib.genAttrs groups (_: {fg = "#${config.fireproof.theme.syntax.${color}}";});
+        in
+          lib.mergeAttrsList [
+            (paint "text" ["TSVariable" "TSNamespace"])
+            (paint "comment" ["Comment" "TSComment"])
+            (paint "punctuation" [
+              "Delimiter"
+              "Operator"
+              "SpecialChar"
+              "TSOperator"
+              "TSPunctBracket"
+              "TSPunctDelimiter"
+              "TSPunctSpecial"
+              "TSTagDelimiter"
+            ])
+            (paint "keyword" [
+              "Conditional"
+              "Define"
+              "Exception"
+              "Include"
+              "Keyword"
+              "Label"
+              "Macro"
+              "PreProc"
+              "Repeat"
+              "Statement"
+              "StorageClass"
+              "Structure"
+              "TSConditional"
+              "TSException"
+              "TSInclude"
+              "TSKeyword"
+              "TSKeywordFunction"
+              "TSKeywordOperator"
+              "TSLabel"
+              "TSRepeat"
+              "TSVariableBuiltin"
+            ])
+            (paint "string" ["Character" "String" "TSCharacter" "TSLiteral" "TSString" "TSStringRegex" "TSSymbol"])
+            (paint "function" ["Function" "TSFuncBuiltin" "TSFuncMacro" "TSFunction" "TSMethod"])
+            (paint "type" ["TSConstructor" "TSType" "TSTypeBuiltin" "Type" "Typedef"])
+            (paint "number" [
+              "Boolean"
+              "Constant"
+              "Float"
+              "Number"
+              "TSBoolean"
+              "TSConstBuiltin"
+              "TSConstMacro"
+              "TSConstant"
+              "TSFloat"
+              "TSNumber"
+              "TSStringEscape"
+            ])
+            (paint "variable" ["Identifier" "TSField" "TSProperty"])
+            (paint "tag" ["TSAttribute" "TSParameter" "TSParameterReference" "TSTag" "Tag"])
+          ];
+
         lsp = {
           enable = true;
           formatOnSave = true;
