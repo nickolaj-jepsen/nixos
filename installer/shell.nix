@@ -14,9 +14,10 @@ in {
     modules.nixos.theme
     modules.nixos.core
     modules.nixos.fish
-    modules.nixos.time
     modules.nixos.keyd
   ];
+
+  time.timeZone = "Europe/Copenhagen";
 
   # Terminfo for every terminal there is builds and ships dozens of terminal emulators.
   environment.enableAllTerminfo = lib.mkForce false;
@@ -31,10 +32,7 @@ in {
         core
         fish
         git
-        just
-        modern-cli
         neovim
-        zoxide
       ];
       fireproof = {
         inherit username;

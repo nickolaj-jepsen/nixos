@@ -1,8 +1,5 @@
-{inputs, ...}: {
+{
   flake.modules.nixos.core = {pkgs, ...}: {
-    imports = [inputs.nix-index-database.nixosModules.nix-index];
-    programs.nix-index-database.comma.enable = true;
-
     environment.enableAllTerminfo = true;
 
     # Fundamental system utilities that should stay system-level
@@ -15,10 +12,6 @@
       gnused
       lshw
     ];
-  };
-  flake.modules.darwin.core = _: {
-    imports = [inputs.nix-index-database.darwinModules.nix-index];
-    programs.nix-index-database.comma.enable = true;
   };
   flake.modules.homeManager.core = {
     config,

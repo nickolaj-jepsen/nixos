@@ -5,8 +5,12 @@
     ...
   }: {
     # Declares disko.* for the hosts' disk-configuration.nix cards.
-    imports = [inputs.disko.nixosModules.disko];
+    imports = [
+      inputs.disko.nixosModules.disko
+      inputs.nix-index-database.nixosModules.nix-index
+    ];
 
+    programs.nix-index-database.comma.enable = true;
     programs.nix-ld.enable = true;
     time.timeZone = "Europe/Copenhagen";
 
@@ -36,6 +40,8 @@
   };
 
   flake.modules.darwin.baseline = _: {
+    imports = [inputs.nix-index-database.darwinModules.nix-index];
+    programs.nix-index-database.comma.enable = true;
     time.timeZone = "Europe/Copenhagen";
   };
 }
