@@ -86,7 +86,10 @@ in {
     # 1k ctx. No DFlash draft: it garbles tool calls (ggml-org/llama.cpp#35393) and
     # crashes CUDA on long prompts (#36051). ubatch 256, not 512: CUDA flash attention
     # loses recall past ~32k, more so with a larger ubatch (#35562).
-    # The template has no thinking off switch, only low to xhigh.
+    # The template has no thinking off switch, only low to xhigh. Hard coding tasks
+    # solved: high 9/10, medium 12/16, low 10/16.
+    # No --spec-type ngram-mod either: 1.4-2x on edits and as exact up to ~60k ctx, but at
+    # ~117k it dropped code while copying (5 of 9 exact, 8 of 9 without).
     "muse-glimmer-1.5-30b" = {
       name = "Muse Glimmer 1.5 30B";
       weights = {
