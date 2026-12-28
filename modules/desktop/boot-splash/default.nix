@@ -104,16 +104,7 @@
       exec ${plymouth} quit
     '';
   in {
-    config = lib.mkMerge [
-      {
-        assertions = [
-          {
-            assertion = !config.fireproof.desktop.boot-splash.enable || config.fireproof.desktop.enable;
-            message = "fireproof.desktop.boot-splash.enable requires fireproof.desktop.enable.";
-          }
-        ];
-      }
-      (lib.mkIf (config.fireproof.desktop.enable && config.fireproof.desktop.boot-splash.enable) {
+    config = lib.mkIf config.fireproof.desktop.enable {
         boot.plymouth = {
           enable = true;
           theme = "fireproof";
@@ -176,7 +167,6 @@
                 --replace-fail "kd_setmode(terminal::KdMode::Text)" "kd_setmode(terminal::KdMode::Graphics)"
             '';
         });
-      })
-    ];
+      };
   };
 }

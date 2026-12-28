@@ -63,6 +63,40 @@
 
     acceptsByHand = lib.any (s: lib.hasInfix "ACCEPT" s || lib.hasInfix "nixos-fw-accept" s || lib.hasInfix " accept" s) [fw.extraCommands (fw.extraInputRules or "")];
   in {
+    options.fireproof.homelab.exposure = {
+      ports = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = {};
+        example = {"tcp/443" = "nginx";};
+        description = "Firewall openings and why: \"<proto>/<port>\", or \"<interface>:<proto>/<port>\" for one interface.";
+      };
+      publicVhosts = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = {};
+        description = "nginx vhosts served without the SSO gate, and why.";
+      };
+      ungatedLocations = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.attrsOf lib.types.str);
+        default = {};
+        example = {"radarr.example.com"."/api" = "API-key clients";};
+        description = "Locations that switch the gate off inside an SSO-gated vhost, and why: vhost, then location.";
+      };
+      tunnels = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.submodule {
+          options = {
+            target = lib.mkOption {
+              type = lib.types.str;
+              example = "127.0.0.1:5432";
+              description = "The one address the other end can reach.";
+            };
+            reason = lib.mkOption {type = lib.types.str;};
+          };
+        });
+        default = {};
+        description = "Services that connect out and let the other end in, past the firewall: systemd service, then what it reaches and why.";
+      };
+    };
+
     config = lib.mkIf config.fireproof.homelab.enable {
       assertions =
         declared "firewall opening" openPorts (lib.attrNames cfg.ports)

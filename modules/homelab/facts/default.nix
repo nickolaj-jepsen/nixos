@@ -139,11 +139,11 @@
             sql() { psql -XAtq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$@"; }
             sql -d ${user} -v version=${builtins.hashFile "sha256" ./views.sql} -f ${sql}/setup.sql
             sql -d atticd -f ${sql}/grants-atticd.sql
-            ${lib.optionalString cfg.phoenix.enable "sql -d phoenix -f ${sql}/grants-phoenix.sql"}
+            sql -d phoenix -f ${sql}/grants-phoenix.sql
           '';
         };
 
-        facts-phoenix = lib.mkIf cfg.phoenix.enable (loader "agent usage from Phoenix" "phoenix" {});
+        facts-phoenix = loader "agent usage from Phoenix" "phoenix" {};
         facts-cache = loader "the binary cache's day" "cache" {};
         facts-media = loader "the media library's day" "media /run/facts-media" {
           # Tonight's dumps, when the backup is still making them.
@@ -159,7 +159,7 @@
       };
 
       systemd.timers = {
-        facts-phoenix = lib.mkIf cfg.phoenix.enable (timer "*:07");
+        facts-phoenix = timer "*:07";
         # Late, so the day it writes is nearly whole. It reads all of atticd's chunk table.
         facts-cache = timer "23:45";
         facts-media = timer "00:45";

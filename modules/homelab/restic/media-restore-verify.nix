@@ -84,10 +84,8 @@
           }
 
           sqlite var/backup/jellyfin/jellyfin.db
-          ${lib.optionalString config.fireproof.homelab.jellyfinPlugins.enable ''
-            sqlite var/backup/jellyfin/playback_reporting.db
-            sqlite var/backup/jellyfin/introskipper/introskipper-v2.db
-          ''}
+          sqlite var/backup/jellyfin/playback_reporting.db
+          sqlite var/backup/jellyfin/introskipper/introskipper-v2.db
           for app in radarr sonarr lidarr bazarr prowlarr sabnzbd; do
             sqlite "var/backup/arr/$app.sql"
           done

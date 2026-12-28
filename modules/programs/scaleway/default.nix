@@ -30,7 +30,7 @@
   }: let
     inherit (config.home) homeDirectory;
   in {
-    config = lib.mkIf config.fireproof.dev.scaleway.enable {
+    config = lib.mkIf (config.fireproof.dev.enable && config.fireproof.work.enable) {
       # The SDK warns unless the config is exactly 0600, so the 0400 below
       # tripped it on every call (on stdout, corrupting `-o json`). Flag only bits
       # beyond 0600, as proposed upstream (nickolaj-jepsen/scaleway-sdk-go,

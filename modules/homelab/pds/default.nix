@@ -22,7 +22,7 @@
   in {
     imports = [inputs.tranquil.nixosModules.default];
 
-    config = lib.mkIf (cfg.enable && cfg.pds.enable) {
+    config = lib.mkIf cfg.enable {
       age.secrets.tranquil-env = {
         file = ./tranquil-env.age;
         description = "Tranquil PDS JWT_SECRET, DPOP_SECRET and MASTER_KEY";

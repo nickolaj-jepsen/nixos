@@ -14,7 +14,7 @@
     target = "127.0.0.1:${toString config.services.postgresql.settings.port}";
     stateDir = "/var/lib/grafana-pdc-agent";
   in {
-    config = lib.mkIf (cfg.enable && cfg.grafana-pdc.enable) {
+    config = lib.mkIf cfg.enable {
       age.secrets.grafana-pdc-env = {
         file = ./grafana-pdc-env.age;
         description = "Grafana Cloud's private data source connect: GCLOUD_PDC_SIGNING_TOKEN (scope pdc-signing:write), GCLOUD_HOSTED_GRAFANA_ID and GCLOUD_PDC_CLUSTER";

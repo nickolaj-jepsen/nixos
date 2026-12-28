@@ -9,10 +9,10 @@
     domain = "jellyfin.${cfg.domain}";
     jf = config.services.jellyfin;
     libraries = ["movie" "radarr" "sonarr" "music"];
-    plugins = lib.optionals cfg.jellyfinPlugins.enable (import ./_plugins.nix {
+    plugins = import ./_plugins.nix {
       inherit lib pkgs;
       jellyfin = jf.package;
-    });
+    };
     playback = builtins.toJSON {inherit (jf) hardwareAcceleration transcoding;};
   in {
     config = lib.mkIf cfg.enable {

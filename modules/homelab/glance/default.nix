@@ -31,6 +31,39 @@
     homePage = import ./_home-page.nix {inherit cfg fpLib lib templates;};
     workPage = import ./_work-page.nix {inherit templates;};
   in {
+    options.fireproof.homelab.dashboard.monitors = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options = {
+          title = lib.mkOption {type = lib.types.str;};
+          url = lib.mkOption {
+            type = lib.types.str;
+            description = "Link opened from the dashboard; also probed unless checkUrl is set.";
+          };
+          icon = lib.mkOption {
+            type = lib.types.str;
+            example = "sh:jellyfin";
+          };
+          group = lib.mkOption {
+            type = lib.types.enum ["home" "media" "downloads" "infra"];
+            description = "Dashboard section; the renderer orders sections and sorts by title within each.";
+          };
+          # SSO-gated sites need a loopback check-url; the public URL only reaches the SSO login.
+          checkUrl = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "URL Glance probes instead of url.";
+          };
+          altStatusCodes = lib.mkOption {
+            type = lib.types.listOf lib.types.int;
+            default = [];
+            description = "Extra HTTP status codes that count as up.";
+          };
+        };
+      });
+      default = {};
+      description = "Glance home-page monitor entries, set by each service leaf.";
+    };
+
     config = lib.mkIf config.fireproof.homelab.enable {
       age.secrets.glance-env = {
         file = ./glance-env.age;

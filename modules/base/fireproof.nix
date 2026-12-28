@@ -55,7 +55,6 @@ let
           enable = c config.fireproof.desktop.enable "Enable the Chromium browser";
           work.enable = c (config.fireproof.desktop.chromium.enable && config.fireproof.work.enable) "Enable a separate chromium-work instance (own profile, runs alongside the personal one)";
         };
-        obsidian-livesync.enable = c config.fireproof.desktop.enable "Sync Obsidian vaults with the homelab's CouchDB (needs its per-device secret)";
       };
 
       herdr-core.enable = c config.fireproof.desktop.enable "herdr-core and its `hc` CLI, so agents run in terminals that outlive the client and Herdr can reach this host as a machine";
@@ -123,12 +122,7 @@ let
           description = "full includes heavy/desktop dev tools (Rust/kache, tilt, mdfried, Antigravity, pi agent-browser); lean keeps core CLI and agents for constrained hosts.";
         };
         clickhouse.enable = lib.mkEnableOption "ClickHouse client and envsubst";
-        k8s.enable = c (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable kubectl and the AO kube configs";
-        scaleway.enable = c (config.fireproof.dev.enable && config.fireproof.work.enable) "Enable the Scaleway CLI (scw) and its b2c-devenv/b2c-production profiles";
-        mcp = {
-          enable = c config.fireproof.dev.enable "Enable MCP servers";
-          homelab.enable = c (config.fireproof.dev.mcp.enable && config.fireproof.trusted) "Enable the homelab Grafana MCP server and its token secret";
-        };
+        mcp.enable = c config.fireproof.dev.enable "Enable MCP servers";
         pi.enable = c (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
         pi.roam.enable = lib.mkEnableOption "Pi Roam, a Pi server for this user that is reached from a browser. On a homelab host it gets a vhost behind the SSO gate";
         llm = {
@@ -154,34 +148,10 @@ let
         Defaults to dev.enable; override off to keep the editor lean.
       '';
 
-      docker = {
-        enable = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-          description = "Docker engine and CLI (Colima on darwin, which also needs dev.enable); homelab's oci-containers run on it";
-        };
-        colima = {
-          autoStart = lib.mkOption {
-            type = lib.types.bool;
-            default = true;
-            description = "Start the Colima VM automatically at login on darwin.";
-          };
-          cpus = lib.mkOption {
-            type = lib.types.int;
-            default = 8;
-            description = "Number of CPUs allocated to the Colima VM on darwin.";
-          };
-          memory = lib.mkOption {
-            type = lib.types.int;
-            default = 8;
-            description = "Memory in GiB allocated to the Colima VM on darwin.";
-          };
-          rosetta = lib.mkOption {
-            type = lib.types.bool;
-            default = true;
-            description = "Enable Rosetta 2 x86_64 emulation inside the Colima vz VM on darwin.";
-          };
-        };
+      docker.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Docker engine and CLI (Colima on darwin, which also needs dev.enable); homelab's oci-containers run on it";
       };
       wsl.enable = lib.mkEnableOption "WSL configuration";
 
@@ -283,7 +253,6 @@ let
     options.fireproof = {
       desktop = {
         autologin.enable = lib.mkEnableOption "signing in without a greeter even when no LUKS passphrase was typed at boot. Only for hosts where every disk unlock needs a human (no TPM-only slot)";
-        boot-splash.enable = c config.fireproof.desktop.enable "the themed boot chain: the Plymouth hex dump and a handoff into the greeter or umbriel with no text console in between";
         sunshine.enable = lib.mkEnableOption "Sunshine, which streams this desktop and its games to Moonlight clients on the tailnet";
       };
 
@@ -294,7 +263,6 @@ let
 
       hardware = {
         physical = c (!config.fireproof.wsl.enable && !config.fireproof.pocketnix.enable) "Whether this is a physical machine (not WSL/VM). Gates baseline hardware hygiene for physical machines.";
-        zram = c config.fireproof.hardware.physical "Enable compressed RAM swap (zram) for memory-pressure headroom without writing to disk.";
       };
 
       homelab = {
@@ -303,85 +271,6 @@ let
           type = lib.types.str;
           default = "nickolaj@fireproof.website";
           description = "Contact email registered with the ACME provider.";
-        };
-        jellyfinPlugins.enable = c config.fireproof.homelab.enable "Manage Jellyfin plugins with Nix.";
-        phoenix.enable = lib.mkEnableOption "Arize Phoenix LLM tracing and evaluation server";
-        grafana-pdc.enable = lib.mkEnableOption "the outbound tunnel through which Grafana Cloud queries the metrics database. Its secret needs a token from Grafana Cloud first";
-        tangled = {
-          enable = lib.mkEnableOption "a Tangled knot: git hosting for repositories on tangled.org";
-          spindle.enable = c config.fireproof.homelab.tangled.enable "a Tangled spindle: CI for those repositories, in KVM microVMs";
-          owner = lib.mkOption {
-            type = lib.types.str;
-            default = "did:plc:fmio36f4p2yebfvfagq3rmca";
-            description = "DID of the tangled.org account (fireproof.tngl.sh) that owns the knot and spindle.";
-          };
-        };
-        pds.enable = lib.mkEnableOption "a Tranquil AT Protocol PDS at pds.fireproof.website, for the owner's own accounts";
-        # Checked by modules/homelab/exposure.nix: anything reachable that is not listed here fails the build.
-        exposure = {
-          ports = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = {};
-            example = {"tcp/443" = "nginx";};
-            description = "Firewall openings and why: \"<proto>/<port>\", or \"<interface>:<proto>/<port>\" for one interface.";
-          };
-          publicVhosts = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = {};
-            description = "nginx vhosts served without the SSO gate, and why.";
-          };
-          ungatedLocations = lib.mkOption {
-            type = lib.types.attrsOf (lib.types.attrsOf lib.types.str);
-            default = {};
-            example = {"radarr.example.com"."/api" = "API-key clients";};
-            description = "Locations that switch the gate off inside an SSO-gated vhost, and why: vhost, then location.";
-          };
-          tunnels = lib.mkOption {
-            type = lib.types.attrsOf (lib.types.submodule {
-              options = {
-                target = lib.mkOption {
-                  type = lib.types.str;
-                  example = "127.0.0.1:5432";
-                  description = "The one address the other end can reach.";
-                };
-                reason = lib.mkOption {type = lib.types.str;};
-              };
-            });
-            default = {};
-            description = "Services that connect out and let the other end in, past the firewall: systemd service, then what it reaches and why.";
-          };
-        };
-        dashboard.monitors = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule {
-            options = {
-              title = lib.mkOption {type = lib.types.str;};
-              url = lib.mkOption {
-                type = lib.types.str;
-                description = "Link opened from the dashboard; also probed unless checkUrl is set.";
-              };
-              icon = lib.mkOption {
-                type = lib.types.str;
-                example = "sh:jellyfin";
-              };
-              group = lib.mkOption {
-                type = lib.types.enum ["home" "media" "downloads" "infra"];
-                description = "Dashboard section; the renderer orders sections and sorts by title within each.";
-              };
-              # SSO-gated sites need a loopback check-url; the public URL only reaches the SSO login.
-              checkUrl = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = "URL Glance probes instead of url.";
-              };
-              altStatusCodes = lib.mkOption {
-                type = lib.types.listOf lib.types.int;
-                default = [];
-                description = "Extra HTTP status codes that count as up.";
-              };
-            };
-          });
-          default = {};
-          description = "Glance home-page monitor entries, set by each service leaf.";
         };
       };
     };

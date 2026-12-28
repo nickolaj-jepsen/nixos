@@ -19,7 +19,7 @@
       {
         programs.mcp.enable = true;
       }
-      (lib.mkIf config.fireproof.dev.mcp.homelab.enable {
+      (lib.mkIf config.fireproof.trusted {
         age.secrets.grafana-homelab-env = {
           file = ./grafana-homelab-env.age;
           description = "Homelab Grafana URL and service-account token";

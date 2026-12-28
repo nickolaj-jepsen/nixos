@@ -6,7 +6,7 @@
     options,
     ...
   }: let
-    splash = config.fireproof.desktop.boot-splash.enable;
+    splash = config.fireproof.desktop.enable;
   in {
     config = lib.mkIf config.fireproof.hardware.nvidia.enable {
       hardware.graphics.enable = true;

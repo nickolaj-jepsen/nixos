@@ -43,7 +43,7 @@
       mv _meteorjson_orjson/orjson "$out/orjson"
     '';
   in {
-    config = lib.mkIf (cfg.enable && cfg.phoenix.enable) {
+    config = lib.mkIf cfg.enable {
       # Initial UI login: admin@localhost plus the password in this file. Keep
       # PHOENIX_SECRET stable: changing it invalidates sessions/API keys and
       # makes stored provider credentials unreadable. Backups contain trace content.

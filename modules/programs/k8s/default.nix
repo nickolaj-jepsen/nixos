@@ -9,7 +9,7 @@
   }: let
     inherit (config.home) homeDirectory;
   in {
-    config = lib.mkIf config.fireproof.dev.k8s.enable {
+    config = lib.mkIf (config.fireproof.dev.enable && config.fireproof.work.enable) {
       home.packages = [
         pkgs.kubectl
         (pkgs.writeShellApplication {

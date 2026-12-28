@@ -115,10 +115,8 @@
           {
             printf 'homelab_jellyfin_trickplay_bytes %s\n' "''${size%%[[:space:]]*}"
             snapshot jellyfin jellyfin.db
-            ${lib.optionalString config.fireproof.homelab.jellyfinPlugins.enable ''
             snapshot playback_reporting playback_reporting.db
             snapshot intro_skipper introskipper/introskipper-v2.db
-          ''}
           } > "$out.tmp"
           mv "$out.tmp" "$out"
         '';

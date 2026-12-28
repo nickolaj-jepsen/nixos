@@ -4,7 +4,7 @@
     lib,
     ...
   }: {
-    config = lib.mkIf config.fireproof.hardware.zram {
+    config = lib.mkIf config.fireproof.hardware.physical {
       # No disk swap on these hosts; zram restores oomd's PSI handling without writing to the SSD.
       zramSwap = {
         enable = true;
