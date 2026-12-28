@@ -105,68 +105,68 @@
     '';
   in {
     config = lib.mkIf config.fireproof.desktop.enable {
-        boot.plymouth = {
-          enable = true;
-          theme = "fireproof";
-          themePackages = [theme];
-          font = font.regularFile;
-        };
-        boot.initrd.systemd.storePaths = [sprites];
-
-        boot.consoleLogLevel = 3;
-        boot.kernelParams =
-          [
-            "quiet"
-            "rd.udev.log_level=3"
-            "udev.log_level=3"
-            "rd.systemd.show_status=false"
-            "systemd.show_status=false"
-            "vt.global_cursor_default=0"
-          ]
-          ++ map videoParam modedMonitors;
-
-        # Colour 0 is the console background, so any console that does show is the same Flexoki.
-        console.colors = [c.bg c.red c.green c.yellow c.blue c.magenta c.cyan c.fg c.muted c.red c.green c.yellow c.blue c.magenta c.cyan c.whiteAlt];
-
-        # Hide the menu on normal boots; holding Space opens it, and reboot-windows uses BootNext.
-        boot.loader.timeout = 0;
-        boot.loader.systemd-boot.consoleMode = lib.mkDefault "max";
-        boot.lanzaboote.settings.log-level = lib.mkIf config.boot.lanzaboote.enable (lib.mkDefault "err");
-
-        # GDM's handoff: deactivate before the greeter starts, quit --retain-splash once the
-        # compositor has drawn. Plymouth's own quit units would hide the splash or hold multi-user.target.
-        services.greetd.greeterManagesPlymouth = true;
-        systemd.services.plymouth-quit.wantedBy = lib.mkForce [];
-        systemd.services.plymouth-quit-wait.wantedBy = lib.mkForce [];
-        systemd.services.greetd = {
-          serviceConfig = {
-            ExecStartPre = ["-${handoffStart}"];
-            # idle holds the greeter until every boot job is dispatched (up to 5 s, usually
-            # network-online); it only keeps status lines off a text console, which isn't shown.
-            Type = lib.mkForce "simple";
-          };
-          wants = ["plymouth-handoff.service"];
-          onFailure = ["plymouth-quit.service"];
-        };
-        systemd.services.plymouth-handoff = {
-          description = "Hand the Plymouth splash to the compositor";
-          after = ["greetd.service"];
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = handoffFinish;
-          };
-        };
-
-        # greetd puts its VT in text mode, which lets the console draw between Plymouth and the compositor.
-        # Every greeter here is graphical, so graphics mode, as GDM does.
-        services.greetd.package = pkgs.greetd.overrideAttrs (old: {
-          postPatch =
-            (old.postPatch or "")
-            + ''
-              substituteInPlace greetd/src/session/worker.rs \
-                --replace-fail "kd_setmode(terminal::KdMode::Text)" "kd_setmode(terminal::KdMode::Graphics)"
-            '';
-        });
+      boot.plymouth = {
+        enable = true;
+        theme = "fireproof";
+        themePackages = [theme];
+        font = font.regularFile;
       };
+      boot.initrd.systemd.storePaths = [sprites];
+
+      boot.consoleLogLevel = 3;
+      boot.kernelParams =
+        [
+          "quiet"
+          "rd.udev.log_level=3"
+          "udev.log_level=3"
+          "rd.systemd.show_status=false"
+          "systemd.show_status=false"
+          "vt.global_cursor_default=0"
+        ]
+        ++ map videoParam modedMonitors;
+
+      # Colour 0 is the console background, so any console that does show is the same Flexoki.
+      console.colors = [c.bg c.red c.green c.yellow c.blue c.magenta c.cyan c.fg c.muted c.red c.green c.yellow c.blue c.magenta c.cyan c.whiteAlt];
+
+      # Hide the menu on normal boots; holding Space opens it, and reboot-windows uses BootNext.
+      boot.loader.timeout = 0;
+      boot.loader.systemd-boot.consoleMode = lib.mkDefault "max";
+      boot.lanzaboote.settings.log-level = lib.mkIf config.boot.lanzaboote.enable (lib.mkDefault "err");
+
+      # GDM's handoff: deactivate before the greeter starts, quit --retain-splash once the
+      # compositor has drawn. Plymouth's own quit units would hide the splash or hold multi-user.target.
+      services.greetd.greeterManagesPlymouth = true;
+      systemd.services.plymouth-quit.wantedBy = lib.mkForce [];
+      systemd.services.plymouth-quit-wait.wantedBy = lib.mkForce [];
+      systemd.services.greetd = {
+        serviceConfig = {
+          ExecStartPre = ["-${handoffStart}"];
+          # idle holds the greeter until every boot job is dispatched (up to 5 s, usually
+          # network-online); it only keeps status lines off a text console, which isn't shown.
+          Type = lib.mkForce "simple";
+        };
+        wants = ["plymouth-handoff.service"];
+        onFailure = ["plymouth-quit.service"];
+      };
+      systemd.services.plymouth-handoff = {
+        description = "Hand the Plymouth splash to the compositor";
+        after = ["greetd.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = handoffFinish;
+        };
+      };
+
+      # greetd puts its VT in text mode, which lets the console draw between Plymouth and the compositor.
+      # Every greeter here is graphical, so graphics mode, as GDM does.
+      services.greetd.package = pkgs.greetd.overrideAttrs (old: {
+        postPatch =
+          (old.postPatch or "")
+          + ''
+            substituteInPlace greetd/src/session/worker.rs \
+              --replace-fail "kd_setmode(terminal::KdMode::Text)" "kd_setmode(terminal::KdMode::Graphics)"
+          '';
+      });
+    };
   };
 }
