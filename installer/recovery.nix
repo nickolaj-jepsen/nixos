@@ -10,8 +10,8 @@
     fileset = lib.fileset.unions [
       ../docs
       ../hosts/_templates/disko
-      ../hosts/desktop/filesystems.nix
-      ../hosts/homelab/disks.nix
+      ../hosts/desktop/disk-configuration.nix
+      ../hosts/homelab/disk-configuration.nix
       ../hosts/laptop/disk-configuration.nix
       ../hosts/work/disk-configuration.nix
       ../hosts/minilab/disk-configuration.nix
