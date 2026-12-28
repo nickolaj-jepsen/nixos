@@ -68,6 +68,31 @@ let
       ctx = 114688;
       args = kvQ4 ++ ["--ubatch-size 256"];
     };
+  # KV stays f16: only 13 of the 52 layers cache past a 2k window, ~13 MiB per
+  # 1k ctx. No DFlash draft: it garbles tool calls (ggml-org/llama.cpp#35393) and
+  # crashes CUDA on long prompts (#36051). ubatch 256, not 512: CUDA flash attention
+  # loses recall past ~32k, more so with a larger ubatch (#35562).
+  # The template has no thinking off switch, only low to xhigh. Hard coding tasks
+  # solved: high 9/10, medium 12/16, low 10/16.
+  glimmer15 = {
+    name = "Muse Glimmer 1.5 30B";
+    weights = {
+      file = "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf";
+      url = "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf";
+    };
+    ctx = 131072;
+    args = ["--ubatch-size 256" "--top-k 64" "--reasoning-effort high"];
+  };
+  # Drafts from text already in the context: 1.4-2x on edits, 4x on rewrites, new text
+  # unchanged. As exact as plain decoding up to ~58k ctx, hence the cap; at ~117k it
+  # copied 5 of 9 methods exactly against 8 of 9, too few to clear it for long contexts.
+  glimmer15-edit =
+    glimmer15
+    // {
+      name = "Muse Glimmer 1.5 30B (fast edits)";
+      ctx = 57344;
+      args = glimmer15.args ++ ["--spec-type ngram-mod"];
+    };
 in {
   # desktop, RTX 5070 Ti. The desktop holds 1.1–1.6 GiB, and the model is capped
   # at ~13.7 GiB so the compositor keeps ~1 GiB of headroom: a failed display
@@ -82,23 +107,8 @@ in {
       args = kvQ4 ++ mtp ++ ["--ubatch-size 256"];
     };
 
-    # KV stays f16: only 13 of the 52 layers cache past a 2k window, ~13 MiB per
-    # 1k ctx. No DFlash draft: it garbles tool calls (ggml-org/llama.cpp#35393) and
-    # crashes CUDA on long prompts (#36051). ubatch 256, not 512: CUDA flash attention
-    # loses recall past ~32k, more so with a larger ubatch (#35562).
-    # The template has no thinking off switch, only low to xhigh. Hard coding tasks
-    # solved: high 9/10, medium 12/16, low 10/16.
-    # No --spec-type ngram-mod either: 1.4-2x on edits and as exact up to ~60k ctx, but at
-    # ~117k it dropped code while copying (5 of 9 exact, 8 of 9 without).
-    "muse-glimmer-1.5-30b" = {
-      name = "Muse Glimmer 1.5 30B";
-      weights = {
-        file = "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf";
-        url = "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf";
-      };
-      ctx = 131072;
-      args = ["--ubatch-size 256" "--top-k 64" "--reasoning-effort high"];
-    };
+    "muse-glimmer-1.5-30b" = glimmer15;
+    "muse-glimmer-1.5-30b-edit" = glimmer15-edit;
 
     "bonsai-2.5-27b" = bonsai25;
     "bonsai-2.5-27b-long" = bonsai25-long;
