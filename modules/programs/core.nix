@@ -1,5 +1,8 @@
-{
+{inputs, ...}: {
   flake.modules.nixos.core = {pkgs, ...}: {
+    imports = [inputs.nix-index-database.nixosModules.nix-index];
+    programs.nix-index-database.comma.enable = true;
+
     environment.enableAllTerminfo = true;
 
     # Fundamental system utilities that should stay system-level
@@ -13,9 +16,20 @@
       lshw
     ];
   };
-  flake.modules.homeManager.core = {pkgs, ...}: {
+  flake.modules.darwin.core = _: {
+    imports = [inputs.nix-index-database.darwinModules.nix-index];
+    programs.nix-index-database.comma.enable = true;
+  };
+  flake.modules.homeManager.core = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: {
     programs = {
       fzf.enable = true;
+      fd.enable = true;
+      zoxide.enable = true;
       tmux.enable = true;
       ripgrep.enable = true;
       jq.enable = true;
@@ -31,18 +45,35 @@
       };
     };
 
-    home.packages = with pkgs; [
-      man-pages
-      man-pages-posix
-      curl
-      wget
-      whois
-      rsync
-      tree
-      zip
-      unzip
-      gzip
-      xz
-    ];
+    home.packages =
+      (with pkgs; [
+        man-pages
+        man-pages-posix
+        curl
+        wget
+        whois
+        rsync
+        tree
+        zip
+        unzip
+        gzip
+        xz
+        dust
+        unstable.just
+      ])
+      # `just try` sandboxes one program under an overlay of $HOME; bubblewrap is Linux-only.
+      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.bubblewrap]
+      ++ lib.optionals config.fireproof.dev.enable [
+        pkgs.unstable.natscli
+        pkgs.postgresql
+      ]
+      ++ lib.optionals (config.fireproof.dev.enable && config.fireproof.dev.profile == "full") [
+        pkgs.unstable.tilt
+      ]
+      ++ lib.optionals config.fireproof.dev.clickhouse.enable [
+        # Stable: unstable's clickhouse often lags on Hydra, and a source build blows CI's 2h timeout.
+        pkgs.clickhouse
+        pkgs.unstable.envsubst
+      ];
   };
 }
