@@ -248,7 +248,7 @@
                 # Syntax — the design system's, as in vscode/_syntax-theme.nix
                 syntax = let
                   color = name: "#${config.fireproof.theme.syntax.${name}}";
-                  sAttribute = color "tag";
+                  sAttribute = color "text";
                   sComment = color "comment";
                   sConstant = color "number";
                   sFunction = color "function";
@@ -262,7 +262,7 @@
                   sVariable = color "text";
                 in {
                   attribute = {color = sAttribute;};
-                  boolean = {color = sConstant;};
+                  boolean = {color = sKeyword;};
                   comment = {
                     color = sComment;
                     font_style = "italic";

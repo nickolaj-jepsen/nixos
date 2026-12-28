@@ -20,9 +20,9 @@
     tokenColors = [
       (rule "comment" ["comment" "punctuation.definition.comment"])
       (rule "punctuation" ["keyword.operator" "punctuation" "meta.brace"])
-      (rule "keyword" ["keyword" "keyword.control" "storage" "storage.type" "variable.language"])
+      (rule "keyword" ["keyword" "keyword.control" "storage" "storage.type" "variable.language" "constant.language"])
       (rule "string" ["string" "string.quoted" "punctuation.definition.string" "markup.inline.raw"])
-      (rule "number" ["constant.numeric" "constant.language" "constant.character" "support.constant"])
+      (rule "number" ["constant.numeric" "constant.character" "support.constant"])
       (rule "function" [
         "entity.name.function"
         "support.function"
@@ -43,14 +43,14 @@
         "variable.other.property"
         "variable.css"
       ])
-      (rule "tag" ["entity.name.tag" "entity.other.attribute-name" "variable.parameter"])
+      (rule "tag" ["entity.name.tag"])
       (lib.recursiveUpdate (rule "text" ["markup.heading" "markup.bold"]) {settings.fontStyle = "bold";})
       {
         scope = ["markup.italic"];
         settings.fontStyle = "italic";
       }
       (rule "invalid" ["markup.deleted" "invalid"])
-      (rule "keyword" ["markup.inserted"])
+      (rule "string" ["markup.inserted"])
     ];
   };
 

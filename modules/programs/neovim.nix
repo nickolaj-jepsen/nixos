@@ -81,7 +81,7 @@
           paint = color: groups: lib.genAttrs groups (_: {fg = "#${config.fireproof.theme.syntax.${color}}";});
         in
           lib.mergeAttrsList [
-            (paint "text" ["TSVariable" "TSNamespace"])
+            (paint "text" ["TSAttribute" "TSNamespace" "TSParameter" "TSParameterReference" "TSVariable"])
             (paint "comment" ["Comment" "TSComment"])
             (paint "punctuation" [
               "Delimiter"
@@ -94,6 +94,7 @@
               "TSTagDelimiter"
             ])
             (paint "keyword" [
+              "Boolean"
               "Conditional"
               "Define"
               "Exception"
@@ -106,7 +107,9 @@
               "Statement"
               "StorageClass"
               "Structure"
+              "TSBoolean"
               "TSConditional"
+              "TSConstBuiltin"
               "TSException"
               "TSInclude"
               "TSKeyword"
@@ -120,12 +123,9 @@
             (paint "function" ["Function" "TSFuncBuiltin" "TSFuncMacro" "TSFunction" "TSMethod"])
             (paint "type" ["TSConstructor" "TSType" "TSTypeBuiltin" "Type" "Typedef"])
             (paint "number" [
-              "Boolean"
               "Constant"
               "Float"
               "Number"
-              "TSBoolean"
-              "TSConstBuiltin"
               "TSConstMacro"
               "TSConstant"
               "TSFloat"
@@ -133,7 +133,7 @@
               "TSStringEscape"
             ])
             (paint "variable" ["Identifier" "TSField" "TSProperty"])
-            (paint "tag" ["TSAttribute" "TSParameter" "TSParameterReference" "TSTag" "Tag"])
+            (paint "tag" ["TSTag" "Tag"])
           ];
 
         lsp = {
