@@ -187,11 +187,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798413711,
-        "narHash": "sha256-VePkTU11YB4qtVAXFrJzNmxy9f6+CIxn6ZGOanmVtQg=",
+        "lastModified": 1798416690,
+        "narHash": "sha256-XkvS4F1CYiePR8WTPgPzXSieQMxrUWVHYOyYwVgiNZc=",
         "owner": "nickolaj-jepsen",
         "repo": "fireproof-design",
-        "rev": "7d5810eeafe14397da671e02360867d55347b6b8",
+        "rev": "e24ce1beed7c35f77052901d6c2bd2bdcad62a13",
         "type": "github"
       },
       "original": {
