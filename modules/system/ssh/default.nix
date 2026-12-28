@@ -195,52 +195,88 @@ in {
             ProxyCommand = "tailscale nc %h %p";
           };
         }
-        // lib.optionalAttrs workEnabled {
+        // lib.optionalAttrs workEnabled (let
+          route = config.fireproof.work.sshRoute;
+          viaTailnet = device: alias: {
+            HostName = "${device}.tailb0b287.ts.net";
+            HostKeyAlias = alias;
+          };
+        in {
           "bastion.ao" =
             {
               User = "nij";
-              HostName = lib.mkDefault "62.199.221.53";
+              HostName =
+                if lib.elem route ["office" "on-dev-ao"]
+                then "192.168.2.6"
+                else "62.199.221.53";
             }
+            // lib.optionalAttrs (route == "homelab-jump") {ProxyJump = "homelab";}
             // aoIdentity;
           "clickhouse.ao" =
             {
               User = "ubuntu";
               HostName = "51.158.205.48";
             }
+            // lib.optionalAttrs (route == "office") {ProxyJump = "bastion.ao";}
+            // lib.optionalAttrs (route == "tailnet") {ProxyJump = "scw.ao";}
             // aoIdentity;
           "flex.ao" =
             {
               User = "nij";
-              HostName = "192.168.2.5";
-              ProxyJump = "bastion.ao";
             }
+            // (
+              if route == "tailnet"
+              then viaTailnet "flex-app-v01" "192.168.2.5"
+              else
+                {HostName = "192.168.2.5";}
+                // lib.optionalAttrs (route == "on-dev-ao") {ProxyJump = "none";}
+                // lib.optionalAttrs (lib.elem route ["bastion" "homelab-jump"]) {ProxyJump = "bastion.ao";}
+            )
             // aoIdentity;
           "scw.ao" =
             {
               User = "nij";
-              HostName = "51.15.81.1";
-              ProxyJump = lib.mkDefault "dev.ao";
             }
+            // (
+              if route == "tailnet"
+              # The tailnet device named "bastion" is scw.ao, not bastion.ao.
+              then viaTailnet "bastion" "51.15.81.1"
+              else
+                {HostName = "51.15.81.1";}
+                // lib.optionalAttrs (route == "on-dev-ao") {ProxyJump = "none";}
+                // lib.optionalAttrs (route != "on-dev-ao") {ProxyJump = "dev.ao";}
+            )
             // aoIdentity;
           "dev.ao" =
             {
               User = "nij";
-              HostName = "192.168.2.28";
-              ProxyJump = lib.mkDefault "bastion.ao";
             }
+            // (
+              if route == "tailnet"
+              then viaTailnet "dev-01" "192.168.2.28"
+              else
+                {HostName = "192.168.2.28";}
+                // lib.optionalAttrs (route != "office") {ProxyJump = "bastion.ao";}
+            )
             // aoIdentity;
           "staging.ao" =
             {
               User = "staging";
-              HostName = "172.16.2.102";
-              ProxyJump = lib.mkDefault "bastion.ao";
             }
+            // (
+              if route == "tailnet"
+              then viaTailnet "staging-v01" "172.16.2.102"
+              else {
+                HostName = "172.16.2.102";
+                ProxyJump = "bastion.ao";
+              }
+            )
             // aoIdentity;
           "mac.ao" = {
             User = "it";
             HostName = "b2c-mac-mini";
           };
-        };
+        });
     };
 
     # Linux gets a home-manager ssh-agent on %t/ssh-agent (sets SSH_AUTH_SOCK for

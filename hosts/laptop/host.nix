@@ -6,12 +6,7 @@
     fireproof.dev.enable = true;
     fireproof.dev.clickhouse.enable = true;
     fireproof.work.enable = true;
+    fireproof.work.sshRoute = "homelab-jump";
     fireproof.hardware.laptop = true;
-  };
-
-  homeManager = {
-    programs.ssh.settings."bastion.ao" = {
-      ProxyJump = "homelab";
-    };
   };
 }

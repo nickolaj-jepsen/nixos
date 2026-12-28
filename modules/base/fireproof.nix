@@ -37,6 +37,11 @@ let
       work = {
         enable = lib.mkEnableOption "work-related applications and tools";
         sshKey.enable = c (config.fireproof.work.enable && config.fireproof.trusted) "Decrypt the shared AO SSH key and load it into ssh-agent";
+        sshRoute = lib.mkOption {
+          type = lib.types.enum ["bastion" "office" "tailnet" "homelab-jump" "on-dev-ao"];
+          default = "bastion";
+          description = "How this host reaches *.ao work hosts over SSH.";
+        };
       };
 
       # Enabling a host needs `just secret rekey` — the body is a secret.

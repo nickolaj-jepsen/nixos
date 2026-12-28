@@ -23,7 +23,7 @@ with this repo.
 ## 1. Install
 
 1. Put in the disks. If the system disks changed, set their new
-   `/dev/disk/by-id` names in `hosts/homelab/disks.nix`. **Those two disks are
+   `/dev/disk/by-id` names in `hosts/homelab/disk-configuration.nix`. **Those two disks are
    formatted.** The names under `/mnt/data-disk` must stay as they are.
 2. Boot any Linux with root SSH (the installer image, for example), then:
 
@@ -34,7 +34,7 @@ with this repo.
    It makes new host keys and rekeys the secrets for them. Commit what it staged.
 
 3. On new hardware also run `just factor homelab <user@target>` and look at
-   `hosts/homelab/configuration.nix`, which is written for its GPU and BIOS boot.
+   `hosts/homelab/system.nix`, which is written for its GPU and BIOS boot.
 4. If the public address changed, point the DNS records in Cloudflare at it.
 
 ## 2. Stop the backup before it runs

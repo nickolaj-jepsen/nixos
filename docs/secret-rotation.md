@@ -363,7 +363,7 @@ not managed here.
 **`luks-password.age`**
 
 On each encrypted host (laptop, minilab, work: `/dev/disk/by-partlabel/disk-main-luks`;
-desktop: the device in `hosts/desktop/filesystems.nix`):
+desktop: the device in `hosts/desktop/disk-configuration.nix`):
 
 ```bash
 sudo cryptsetup luksChangeKey <device>     # asks for the old, then the new passphrase

@@ -6,6 +6,7 @@
     fireproof.dev.enable = true;
     fireproof.dev.clickhouse.enable = true;
     fireproof.work.enable = true;
+    fireproof.work.sshRoute = "office";
     fireproof.hardware.nvidia.enable = true;
     fireproof.dev.llm = {
       enable = true;
@@ -22,22 +23,6 @@
     programs.firefox.profiles.default.settings."browser.startup.homepage" =
       lib.mkForce "https://glance.nickolaj.com/work";
 
-    programs.ssh.settings = {
-      "dev.ao" = {
-        ProxyJump = lib.mkForce null;
-      };
-      "flex.ao" = {
-        ProxyJump = lib.mkForce null;
-      };
-      "bastion.ao" = {
-        HostName = "192.168.2.6";
-      };
-      "clickhouse.ao" = {
-        ProxyJump = "bastion.ao";
-      };
-      homelab = {
-        ProxyJump = "bastion.ao";
-      };
-    };
+    programs.ssh.settings.homelab.ProxyJump = "bastion.ao";
   };
 }

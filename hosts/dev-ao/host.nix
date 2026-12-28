@@ -16,6 +16,7 @@
     fireproof.neovim.full.enable = false;
     fireproof.work.enable = true;
     fireproof.work.sshKey.enable = true; # *.ao hops use the AO key here too
+    fireproof.work.sshRoute = "on-dev-ao";
     fireproof.claude-code.work.enable = true;
     fireproof.herdr-core.enable = true; # reachable from Herdr as a machine
   };
@@ -29,12 +30,8 @@
     # The box's existing key: the fallback for non-*.ao hosts.
     boxKey = "${config.home.homeDirectory}/.ssh/id_rsa";
   in {
-    programs.ssh.settings = {
-      "*".IdentityFile = lib.mkForce boxKey;
-      # dev-01 sits on the AO network: flex and scw are reachable without a jump (staging is not).
-      "flex.ao".ProxyJump = lib.mkForce "none";
-      "scw.ao".ProxyJump = "none";
-      "bastion.ao".HostName = "192.168.2.6";
+    programs.ssh.settings."*" = {
+      IdentityFile = lib.mkForce boxKey;
     };
     # keys/ssh.pub is the box's RSA key; don't plant it under an ed25519 name.
     home.file.".ssh/id_ed25519.pub".enable = false;
