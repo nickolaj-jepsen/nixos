@@ -84,13 +84,12 @@ let
     args = ["--ubatch-size 256" "--top-k 64" "--reasoning-effort high"];
   };
   # Drafts from text already in the context: 1.4-2x on edits, 4x on rewrites, new text
-  # unchanged. As exact as plain decoding up to ~58k ctx, hence the cap; at ~117k it
-  # copied 5 of 9 methods exactly against 8 of 9, too few to clear it for long contexts.
+  # unchanged, no extra VRAM. Copies code as exactly as plain decoding: 25/30 against
+  # 19/30 at ~52k ctx, 24/30 on both at ~117k.
   glimmer15-edit =
     glimmer15
     // {
       name = "Muse Glimmer 1.5 30B (fast edits)";
-      ctx = 57344;
       args = glimmer15.args ++ ["--spec-type ngram-mod"];
     };
 in {
