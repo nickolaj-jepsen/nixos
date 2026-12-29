@@ -46,6 +46,8 @@
             --set GALLIUM_DRIVER zink
         '';
       })
+      # Discord refuses to start once it is too old, and nixpkgs disables its updater.
+      pkgs.unstable.discord
       pkgs.jellyfin-media-player
       pkgs.pengvin
     ];
