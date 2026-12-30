@@ -25,6 +25,10 @@
       '';
     };
 
+    # It runs for weeks between reboots. At the default 7 days, the last system that booted is
+    # gone from the GRUB menu when a new kernel first gets tried.
+    programs.nh.clean.extraArgs = lib.mkForce "--keep-since 30d";
+
     # Containers here are all declarative, so an unused image is a leftover from a removed or upgraded service.
     virtualisation.docker.autoPrune = {
       enable = true;
