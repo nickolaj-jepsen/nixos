@@ -34,10 +34,28 @@
         group = "downloads";
       };
 
+      # Shelfmark's nixpkgs wrapper forces the external bypasser. OceanofPDF sits
+      # behind Cloudflare and its turnstile takes ~75-80s, so the default 60s
+      # timeout always loses the challenge. Loopback only; openFirewall stays off.
+      services.flaresolverr.enable = true;
+
       services.shelfmark = {
         enable = true;
         environment = {
           FLASK_HOST = "127.0.0.1";
+          # Anna's Archive shut down 2026-12-16. OceanofPDF is the only remaining
+          # direct-download provider that searches on its own; empty AA mirrors
+          # disable the dead provider instead of querying it first. ENV wins over
+          # /var/lib/shelfmark/plugins/*.json, so this survives a wiped config dir.
+          DIRECT_DOWNLOAD_ENABLED = "true";
+          AA_MIRROR_URLS = "";
+          OCEANOFPDF_MIRROR_URLS = "https://oceanofpdf.com";
+          # OrderableListField parses env as JSON, not CSV, and a saved list
+          # without an oceanofpdf entry counts as off.
+          SOURCE_PRIORITY = ''[{"id": "aa-slow-nowait", "enabled": true}, {"id": "aa-slow-wait", "enabled": true}, {"id": "welib", "enabled": true}, {"id": "zlib", "enabled": true}, {"id": "oceanofpdf", "enabled": true}]'';
+          USING_EXTERNAL_BYPASSER = "true";
+          EXT_BYPASSER_URL = "http://127.0.0.1:8191";
+          EXT_BYPASSER_TIMEOUT = "120000";
           FLASK_PORT = port;
           INGEST_DIR = library;
           # Unset, audiobooks go to the ebook library. The template is the folder layout
