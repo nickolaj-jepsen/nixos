@@ -2,6 +2,7 @@
   flake.modules.nixos.shelfmark = {
     config,
     lib,
+    pkgs,
     ...
   }: let
     cfg = config.fireproof.homelab;
@@ -9,6 +10,10 @@
     port = 8084;
     library = "/mnt/data/books";
     audiobooks = "/mnt/data/audiobooks";
+    # SABnzbd's 640 files keep their mode when imported, and Grimmory reads the library as "other".
+    makeReadable = pkgs.writeShellScript "shelfmark-make-readable" ''
+      exec ${pkgs.coreutils}/bin/chmod -R a+rX -- "$1"
+    '';
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       services.restic.backups.homelab.paths = [config.services.shelfmark.environment.CONFIG_DIR];
@@ -40,7 +45,23 @@
           DESTINATION_AUDIOBOOK = audiobooks;
           FILE_ORGANIZATION_AUDIOBOOK = "organize";
           TEMPLATE_AUDIOBOOK_ORGANIZE = "{Author}/{Series}/{SeriesPosition - }{(Year) - }{Title}/{Title}{ - Part PartNumber}";
+          # Loopback: the public vhost answers API calls with the SSO redirect.
+          PROWLARR_URL = "http://127.0.0.1:${toString config.services.prowlarr.settings.server.port}";
+          # Empty searches every enabled indexer, so ids can't go stale when Prowlarr changes.
+          PROWLARR_INDEXERS = "";
+          CUSTOM_SCRIPT = "${makeReadable}";
         };
+      };
+
+      # The category Shelfmark files its jobs under.
+      services.sabnzbd.settings.categories.books = {
+        name = "books";
+        order = 0;
+        pp = "";
+        script = "Default";
+        dir = "";
+        newzbin = "";
+        priority = -100;
       };
 
       systemd.services.shelfmark.unitConfig.RequiresMountsFor = ["/mnt/data"];
@@ -49,7 +70,8 @@
         DynamicUser = lib.mkForce false;
         User = "media";
         Group = "media";
-        ReadWritePaths = [library audiobooks];
+        # SABnzbd's complete_dir: Shelfmark deletes a job there once it is imported.
+        ReadWritePaths = [library audiobooks "/mnt/data/complete"];
         PrivateUsers = lib.mkForce false;
         UMask = lib.mkForce "0022";
       };
