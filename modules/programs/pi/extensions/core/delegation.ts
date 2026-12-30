@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { isLocal } from "./local-models.ts";
 
 export const DELEGATION_POLICY = `
 Keep small tasks and planning with the main agent. Delegate only when independent work,
@@ -43,7 +44,8 @@ a missing, capped or failed report is not success.
 `.trim();
 
 export default function delegation(pi: ExtensionAPI) {
-  pi.on("before_agent_start", (event) => {
+  pi.on("before_agent_start", (event, ctx) => {
+    if (isLocal(ctx.model)) return;
     event.systemPromptOptions.sections.delegation = DELEGATION_POLICY;
   });
 }
