@@ -108,4 +108,19 @@
       };
     };
   };
+
+  # A containerised client (the artex compose stack) reaches the loopback-only
+  # llama-swap through its own proxy bound on the stack's bridge, br-artex
+  # (pinned in that compose file's default network). Only that bridge is opened.
+  flake.modules.nixos.llm = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: {
+    config = lib.mkIf (config.fireproof.dev.llm.enable && pkgs.stdenv.hostPlatform.isLinux) {
+      networking.firewall.interfaces."br-artex".allowedTCPPorts = [9292];
+      fireproof.homelab.exposure.ports."br-artex:tcp/9292" = "the artex panel reaches this host's llama-swap";
+    };
+  };
 }
