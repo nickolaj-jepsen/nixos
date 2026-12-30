@@ -49,6 +49,32 @@
         checkOpts = ["--read-data-subset=2%"];
       };
 
+      # A second copy in the house, for when B2 or its key is unusable. Not for losing the machine.
+      # Straight on one disk, as the mergerfs pool needs both. No smartd long test on Saturdays.
+      services.restic.backups.local = {
+        inherit (config.services.restic.backups.homelab) paths exclude passwordFile extraBackupArgs;
+        repository = "/mnt/data-disk/1/restic";
+        initialize = true;
+        timerConfig = {
+          OnCalendar = "Sat 03:00"; # after the nightly run, whose dumps it reuses
+          Persistent = true;
+        };
+        pruneOpts = [
+          "--group-by host"
+          "--keep-weekly 5"
+          "--keep-monthly 6"
+        ];
+        checkOpts = ["--read-data-subset=5%"];
+      };
+      systemd.services.restic-backups-local = {
+        # Else `initialize` makes a new repository on the root disk when the mount is missing.
+        unitConfig.RequiresMountsFor = ["/mnt/data-disk/1"];
+        serviceConfig = {
+          Nice = 19;
+          IOSchedulingClass = "idle";
+        };
+      };
+
       # "Last successful backup" gauge for node_exporter's textfile collector.
       # ExecStartPost runs only on success, so a stale gauge means a backup that
       # silently didn't run — that's what the BackupStale alert (../alerts) watches.

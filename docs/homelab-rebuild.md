@@ -6,6 +6,11 @@ configuration and the live machine on 2026-12-21, but the whole has never been
 run. Loading the database dumps into empty servers is tested every week by
 `media-restore-verify`.
 
+A second restic repository, written on Saturdays, is on the first data disk:
+`/mnt/data-disk/1/restic`. If that disk survived, it restores faster than B2 but is
+up to a week older. Everywhere below, `restic-local` then takes the place of
+`restic-homelab`.
+
 ## What comes back
 
 - **In restic, nightly:** every service's state and database dumps, Immich and
@@ -43,7 +48,7 @@ At midnight the empty machine would be backed up, and `latest` would mean that
 snapshot. Do this first:
 
 ```bash
-sudo systemctl mask --runtime --now restic-backups-homelab.timer media-restore-verify.timer
+sudo systemctl mask --runtime --now restic-backups-{homelab,local}.timer media-restore-verify.timer
 sudo restic-homelab snapshots --host homelab --latest 3   # pick the last good one
 snap=<id>
 ```
