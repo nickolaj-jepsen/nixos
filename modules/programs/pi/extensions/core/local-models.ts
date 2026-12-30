@@ -1,11 +1,11 @@
 /**
- * Keeps a session on a `local/*` model from reaching other providers: no subagents,
- * Exa or Claude peers, and a prompt before each MCP call. A guardrail, not a sandbox:
- * bash and codemode's `models` still have the network.
+ * Keeps a session on a `local/*` model from reaching other model providers: no subagents
+ * or Claude peers, and a prompt before each MCP call. Exa stays, for web search. A
+ * guardrail, not a sandbox: bash and codemode's `models` still have the network.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-const HOSTED_TOOL = /^(agent_|exa_)|^(list_agents|send_message)$/;
+const HOSTED_TOOL = /^agent_|^(list_agents|send_message)$/;
 // Same test as pi's isMcpToolName, which it does not export.
 const MCP_TOOL = /^mcp__|^(list_mcp_resources|list_mcp_resource_templates|read_mcp_resource)$/;
 const MAX_ARGS = 600;
