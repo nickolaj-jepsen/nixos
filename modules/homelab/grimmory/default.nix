@@ -88,7 +88,7 @@
       '';
 
       virtualisation.oci-containers.containers.grimmory = {
-        image = "grimmory/grimmory:v3.6.0@sha256:d410bb532922f0487af68e3d8f120906411d746d4b6b8e0b7e7811783f286f77";
+        image = "grimmory/grimmory:v3.7.0@sha256:aab055e8fe7ab34d5821b7ab3ad7b2b118f9aa8dfdd7e74764f9ea3aa35cc241";
         environment = {
           USER_ID = toString uid;
           GROUP_ID = toString gid;
@@ -99,6 +99,8 @@
           # never touch the files (keeps KOReader content hashes stable).
           DISK_TYPE = "NETWORK";
           SWAGGER_ENABLED = "false";
+          # Defaults to any origin, for CORS and the websocket.
+          ALLOWED_ORIGINS = "https://${domain}";
         };
         environmentFiles = [envFile]; # DATABASE_PASSWORD
         volumes = [
@@ -132,7 +134,7 @@
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
         websockets = true;
-        # GHSA-g6j8-cfr8-wcqj: Komga ignores library permissions through 3.6.0.
+        # GHSA-g6j8-cfr8-wcqj: Komga ignores library permissions through 3.7.0.
         # KOReader uses OPDS and kosync, not this compatibility API.
         extraLocations."/komga".return = "404";
         extraLocations."/api/v1/opds" = {
