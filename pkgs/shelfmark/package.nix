@@ -17,6 +17,13 @@
       sourceRoot = "${src.name}/src/frontend";
       hash = "sha256-fnb/mIhhlS5ZGMQC9etE6jiNEOSIIy5RPXiroLR+4dw=";
     };
+    # 1.9.1 drops source_url from the direct-download payload, so OceanofPDF
+    # downloads fail with "has no book page URL". Fixed upstream in #1949; drop
+    # this once a release includes it.
+    postPatch = ''
+      sed -i '/source_id: book.id,/a\    source_url: book.source_url,' src/utils/requestPayload.ts
+      sed -i '/^  source_id: string;$/a\  source_url?: string;' src/services/api.ts
+    '';
   };
 in
   unstable.shelfmark.overrideAttrs (old: {
