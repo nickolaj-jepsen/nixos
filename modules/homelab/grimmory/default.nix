@@ -40,7 +40,12 @@
         public = true;
         displayName = "Grimmory";
         imageFile = fpLib.selfhstIcon pkgs "grimmory" "sha256-CQpBtbk2scdLidzvoPOALdkY2E8ZOhM6EbDUjLwvMEI=";
-        originUrl = ["https://${domain}/oauth2-callback" "grimmory://oauth2-callback"];
+        # An app's redirect must also be in Grimmory's own list of mobile redirect URIs, in the same settings.
+        originUrl = [
+          "https://${domain}/oauth2-callback"
+          "grimmory://oauth2-callback"
+          "is.schmitzkr.grimreader://oidc-callback" # GrimReader (Android)
+        ];
         originLanding = "https://${domain}";
         # Grimmory always asks for groups and offline_access too, and Kanidm refuses the
         # whole request when one scope is not granted.
