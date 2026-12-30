@@ -10,7 +10,7 @@
         home.packages = [
           pkgs.unstable.nodejs
           pkgs.unstable.pnpm
-          pkgs.unstable.turbo
+          pkgs.turbo
         ];
       }
       # The key nickolaj-jepsen/agents' CI signs its turbo remote cache with; that repo's .envrc
