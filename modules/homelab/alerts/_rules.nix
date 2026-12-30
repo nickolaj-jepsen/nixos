@@ -42,6 +42,44 @@ in {
     summary = "Homelab server is down";
   };
 
+  # HostDownHomelab needs ten minutes of silence, and a reset is over in two.
+  HostRebooted = {
+    uid = "homelab-host-rebooted";
+    severity = "info";
+    panel = "hl-home/2";
+    expr = "time() - max(node_boot_time_seconds{instance=\"homelab\"})";
+    below = 1800;
+    for = "1m";
+    summary = "The homelab has rebooted";
+    description = "If nobody asked for it, journalctl -b -1 -e on homelab shows what ran last. A power cut or hardware reset leaves no message there.";
+  };
+
+  # The only check from outside: metrics are pushed out, so HostDownHomelab stays green without inbound traffic.
+  SitesUnreachable = {
+    uid = "homelab-sites-unreachable";
+    severity = "urgent";
+    panel = "hl-sites/1";
+    # Two runs of the five-minute probe, so a single failed one does not count.
+    expr = "max(max_over_time(probe_success{job=\"Nextcloud\"}[11m]))";
+    below = 1;
+    for = "5m";
+    window = 900;
+    summary = "The homelab cannot be reached from the internet";
+    description = "The probe from Frankfurt gets no answer from Nextcloud. If other sites open from outside, it is Nextcloud; else check the router's port forward, DNS and nginx.";
+  };
+
+  SiteFailing = {
+    uid = "homelab-site-failing";
+    severity = "info";
+    panel = "hl-sites/3";
+    expr = "sum by (vhost) (increase(homelab_nginx_requests_total{instance=\"homelab\",class=\"5xx\"}[15m])) / sum by (vhost) (increase(homelab_nginx_requests_total{instance=\"homelab\"}[15m]))";
+    above = 0.5;
+    for = "15m";
+    window = 900;
+    summary = "{{ $labels.vhost }} answers mostly with errors";
+    description = "More than half of its requests got a 5xx. A 502 means the app behind nginx is not listening; its unit can still be active.";
+  };
+
   # The rules treat missing data as fine, so a dead exporter would keep its own ones green.
   MetricsTargetDown = {
     uid = "homelab-metrics-target-down";
@@ -185,6 +223,19 @@ in {
     description = ''
       {{ $labels.name }} on {{ $labels.instance }} is in failed state
         VALUE = {{ $value }}'';
+  };
+
+  # Most units wait longer between restarts than the start limit counts, so a crash loop never reaches "failed".
+  ServiceRestartLoop = {
+    uid = "homelab-service-restart-loop";
+    severity = "info";
+    panel = "hl-home/3";
+    expr = "increase(node_systemd_service_restart_total{instance=\"homelab\"}[1h])";
+    above = 5;
+    for = "5m";
+    window = 3600;
+    summary = "{{ $labels.name }} keeps restarting";
+    description = "systemd restarted it more than five times in an hour. Check its journal on homelab.";
   };
 
   MailNotDelivered = {

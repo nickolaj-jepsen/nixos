@@ -68,7 +68,7 @@
       prometheus.relabel "node" {
         rule {
           source_labels = ["__name__"]
-          regex         = "up|homelab_.*|node_(boot_time_seconds|btrfs_.*|filesystem_(avail|size|free)_bytes|filesystem_(device_error|readonly)|hwmon_temp_(celsius|crit_celsius)|load1|md_.*|network_(receive|transmit)_bytes_total|network_speed_bytes|pressure_.*|systemd_timer_last_trigger_seconds|textfile_.*|uname_info|vmstat_(oom_kill|pswpin|pswpout))"
+          regex         = "up|homelab_.*|node_(boot_time_seconds|btrfs_.*|filesystem_(avail|size|free)_bytes|filesystem_(device_error|readonly)|hwmon_temp_(celsius|crit_celsius)|load1|md_.*|network_(receive|transmit)_bytes_total|network_speed_bytes|pressure_.*|systemd_service_restart_total|systemd_timer_last_trigger_seconds|textfile_.*|uname_info|vmstat_(oom_kill|pswpin|pswpout))"
           target_label  = "__tmp_keep"
           replacement   = "1"
         }

@@ -44,6 +44,7 @@
             "--collector.netclass.ignored-devices=^(veth.*|br-.*|docker.*|lo)$"
             # The subvolumes repeat /, and each repeat was one more disk-full alert.
             "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|home|nix|var/lib/docker)($|/)"
+            "--collector.systemd.enable-restarts-metrics"
             "--web.disable-exporter-metrics"
             "--collector.textfile.directory=/var/lib/node-exporter-textfile"
           ];
