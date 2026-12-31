@@ -18,6 +18,8 @@
     fireproof.dev.enable = true;
     fireproof.work.enable = true;
     fireproof.work.sshRoute = "tailnet";
+    # Logged in by hand, and to the work tailnet for the route above.
+    fireproof.tailscale.autoLogin = false;
     fireproof.claude-code.work.enable = true;
 
     # chromium: Linux-only here; the Mac browser-extra is google-chrome's cask.

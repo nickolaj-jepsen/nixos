@@ -170,31 +170,35 @@ in {
               UseKeychain = "yes";
             };
         }
-        // lib.optionalAttrs config.fireproof.trusted {
+        // lib.optionalAttrs config.fireproof.trusted (let
+          # Tailscale resolves the tailnet name even with MagicDNS off (macOS uses the CLI shim from ../tailscale).
+          tailnetProxy.ProxyCommand = "tailscale nc %h %p";
+          # Over the tailnet these work without the homelab. A host that logs in by hand may be
+          # on another tailnet, so it keeps the LAN route.
+          peer = lan:
+            {User = "nickolaj";}
+            // (
+              if config.fireproof.tailscale.autoLogin
+              # The alias keeps the known_hosts entries made under the LAN address.
+              then tailnetProxy // {HostKeyAlias = lan.HostName;}
+              else lan
+            );
+        in {
           homelab = {
             HostName = "x.nickolaj.com";
             User = "nickolaj";
           };
-          minilab = {
+          minilab = peer {
             HostName = "10.0.0.7";
-            User = "nickolaj";
             ProxyJump = "homelab";
           };
-          desktop = {
+          desktop = peer {
             HostName = "10.0.0.20";
-            User = "nickolaj";
             ProxyJump = "homelab";
           };
-          macbook = {
-            HostName = "10.0.2.101";
-            User = "nickolaj";
-          };
-          # Tailscale resolves the tailnet name even with MagicDNS off (macOS uses the CLI shim from tailscale.nix).
-          phone-vm = {
-            User = "nickolaj";
-            ProxyCommand = "tailscale nc %h %p";
-          };
-        }
+          macbook = peer {HostName = "10.0.2.101";};
+          phone-vm = tailnetProxy // {User = "nickolaj";};
+        })
         // lib.optionalAttrs workEnabled (let
           route = config.fireproof.work.sshRoute;
           viaTailnet = device: alias: {
