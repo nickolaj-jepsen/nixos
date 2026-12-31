@@ -25,6 +25,13 @@
       '';
     };
 
+    # For looking into app databases, disks and certificates by hand.
+    environment.systemPackages = with pkgs; [
+      sqlite
+      smartmontools
+      openssl
+    ];
+
     # It runs for weeks between reboots, so the 7-day clean-up would drop the system that last booted,
     # the one to fall back to when a new kernel fails. A longer window overflows the 500 MB /boot,
     # which holds 8 kernel and initrd pairs. nh goes by the link's own date, so renew that.
