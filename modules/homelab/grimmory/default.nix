@@ -1,5 +1,5 @@
-# Grimmory (maintained community fork of BookLore): EPUB/PDF library with a web
-# reader, OPDS, and a native KOReader kosync endpoint for two-way read-progress
+# Grimmory (maintained community fork of BookLore): EPUB/PDF and audiobook library with
+# a web reader, OPDS, and a native KOReader kosync endpoint for two-way read-progress
 # sync.
 #
 # Docker-only upstream (Spring Boot), so the app runs as an OCI container. It only
@@ -14,6 +14,15 @@
 # path, so the "Shelfmark integration" is just the shared library. It files several
 # books per author folder, so the Grimmory library (a setting in its database) must be
 # "Book per file": "Book per folder" merges them all into one book.
+#
+# /mnt/data/audiobooks is a second library, also "Book per file" (a folder with two or
+# more audio files is one book), with only the audiobook format allowed.
+# - Leave its "watch" off: for a new author or series the watcher files the top folder as
+#   the book, which then has no tracks. The nightly rescan adds new books correctly.
+# - The rescan ignores the library's mode (LibraryProcessingService.rescanLibrary, still so
+#   in 3.7.0) and splits a folder into one book per track if an ebook lies beside the audio,
+#   or if its m4a/m4b names differ once "NN - ", "Part N" and trailing numbers are removed.
+#   Keep ebooks in a subfolder, and write "01 - Title", not "01 Title".
 {fpLib, ...}: {
   flake.modules.nixos.grimmory = {
     config,
@@ -25,6 +34,7 @@
     domain = "grimmory.${cfg.domain}";
     port = 6060;
     library = "/mnt/data/books";
+    audiobooks = "/mnt/data/audiobooks";
     stateDir = "/var/lib/grimmory";
     db = "grimmory";
     # Dedicated, pinned id for the container process; only owns stateDir. /books is
@@ -111,6 +121,7 @@
         volumes = [
           "${stateDir}/data:/app/data"
           "${library}:/books:ro"
+          "${audiobooks}:/audiobooks:ro"
         ];
         ports = ["127.0.0.1:${toString port}:${toString port}"];
         # Resolve the host (running MariaDB) from inside the default bridge.
