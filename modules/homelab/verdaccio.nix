@@ -59,7 +59,7 @@
       systemd.tmpfiles.rules = ["d ${stateDir} 0750 ${toString uid} ${toString gid} -"];
 
       virtualisation.oci-containers.containers.verdaccio = {
-        image = "verdaccio/verdaccio:6.11.2";
+        image = "verdaccio/verdaccio:6.11.6@sha256:c6b0554b572ab2a4a31c15858912cbe84dab5969f7613b96bd65ec038468fa93";
         environment.VERDACCIO_PUBLIC_URL = "https://${domain}";
         volumes = [
           "${settings}:/verdaccio/conf/config.yaml:ro"
