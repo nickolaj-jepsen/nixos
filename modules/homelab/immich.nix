@@ -57,7 +57,11 @@
         package = pkgs.unstable.immich;
         host = "127.0.0.1";
         inherit port;
-        machine-learning.enable = true;
+        machine-learning = {
+          enable = true;
+          # The v2 models run at half precision, which the GTX 970 can't: every search fails.
+          environment.MACHINE_LEARNING_MODEL_REVISION = "main";
+        };
         accelerationDevices = [
           "/dev/nvidia0"
           "/dev/nvidiactl"
