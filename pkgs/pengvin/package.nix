@@ -4,7 +4,11 @@
   pkgs = import inputs.nixpkgs-unstable {system = "x86_64-linux";};
   inherit (pkgs) lib;
 
-  upstream = inputs.pengvin.packages.x86_64-linux.default;
+  # The launcher links AWS-LC. Upstream's flake doesn't provide it, and nixpkgs' Rust hooks
+  # refuse the vendored copy. Taken from upstream's Nixpkgs, which builds the rest.
+  upstream = inputs.pengvin.packages.x86_64-linux.default.overrideAttrs (old: {
+    buildInputs = old.buildInputs ++ [inputs.pengvin.inputs.nixpkgs.legacyPackages.x86_64-linux.aws-lc];
+  });
   rev = builtins.substring 0 12 inputs.pengvin.rev;
   version = "${upstream.version}-unstable-${rev}";
 
