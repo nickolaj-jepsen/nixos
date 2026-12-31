@@ -25,9 +25,14 @@
       '';
     };
 
-    # It runs for weeks between reboots. At the default 7 days, the last system that booted is
-    # gone from the GRUB menu when a new kernel first gets tried.
-    programs.nh.clean.extraArgs = lib.mkForce "--keep-since 30d";
+    # It runs for weeks between reboots, so the 7-day clean-up would drop the system that last booted,
+    # the one to fall back to when a new kernel fails. A longer window overflows the 500 MB /boot,
+    # which holds 8 kernel and initrd pairs. nh goes by the link's own date, so renew that.
+    systemd.services.nh-clean.preStart = ''
+      for link in /nix/var/nix/profiles/system-*-link; do
+        if [ "$link" -ef /run/booted-system ]; then touch -h "$link"; fi
+      done
+    '';
 
     # Containers here are all declarative, so an unused image is a leftover from a removed or upgraded service.
     virtualisation.docker.autoPrune = {
