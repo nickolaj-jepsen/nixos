@@ -102,6 +102,7 @@ switch hostname='' target='' *ARGS="":
             exit 1
         fi
         nixos-rebuild switch --flake ".#$name" --use-substitutes --target-host '{{ target }}' --sudo {{ ARGS }}
+        just fleet '{{ target }}' || true
         exit 0
     fi
     if [ "$name" != "$this" ]; then
@@ -360,6 +361,32 @@ drift:
     trap 'rm -f "$manifest"' EXIT
     {{ nixcmd }} eval --json ".#$root.fireproof.drift.manifest" >"$manifest"
     {{ nixcmd }} run .#drift -- "$manifest"
+
+[arg('hosts', pattern='[a-zA-Z0-9._@: +-]*')]
+[doc('What this machine and others (ssh names) run: nixpkgs date, last switch, pending reboot, failed units')]
+[group('maintenance')]
+[script]
+fleet *hosts='homelab minilab':
+    # Sent to the others as text, so it must not use anything from this recipe.
+    probe() {
+        [ -e /etc/NIXOS ] || { echo "$(uname -n): not NixOS"; return; }
+        . /etc/os-release
+        switched=$(stat -c %y /nix/var/nix/profiles/system)
+        reboot=""
+        # The same parts as `just drift`.
+        for part in kernel kernel-modules; do
+            booted=/run/booted-system/$part current=/run/current-system/$part
+            # WSL has neither.
+            if [ -e "$booted" ] && [ -e "$current" ] && ! [ "$booted" -ef "$current" ]; then reboot="  reboot pending"; fi
+        done
+        failed=$({ systemctl --failed --no-legend --plain; systemctl --user --failed --no-legend --plain; } 2>/dev/null | awk '{print $1}' | paste -sd' ' || true)
+        printf '%-8s nixpkgs %s  switched %s  failed units: %s%s\n' "$(uname -n)" "${BUILD_ID#*.*.}" "${switched%% *}" "${failed:-none}" "$reboot"
+    }
+    probe
+    for host in {{ hosts }}; do
+        # NIX_SSHOPTS as in nixos-rebuild: phone-vm is deployed to a port on localhost.
+        { declare -f probe; echo probe; } | timeout 20 ssh ${NIX_SSHOPTS:-} -o BatchMode=yes -o ConnectTimeout=5 "$host" bash -s || echo "$host: not reachable"
+    done
 
 [doc('What fills the disk, biggest first, with the command that clears each; deletes nothing')]
 [group('maintenance')]
