@@ -95,11 +95,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797949780,
-        "narHash": "sha256-XwF3dhY89Ztg4EbR8qpMmMKSh+DkQxdv7xvbB/QtM/w=",
+        "lastModified": 1798698284,
+        "narHash": "sha256-QAeC6HlmUwsCD/99BMtaN+iAP7cKx+dgJThEjwyKbn0=",
         "owner": "nix-community",
         "repo": "disko",
-        "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
+        "rev": "8eca3aab851775a085ffac33064f23d25af1ae5d",
         "type": "github"
       },
       "original": {
@@ -138,10 +138,10 @@
       },
       "locked": {
         "dir": "pkgs/firefox-addons",
-        "lastModified": 1798603366,
-        "narHash": "sha256-qzhyEfn1cKGQIatL2mHv4y3/eiC8HXnZsqJs67DJISg=",
+        "lastModified": 1798689760,
+        "narHash": "sha256-xZc7hKmoD9fKQ2YmLSnQyZhHa4NCy4Gke0cWGHEI990=",
         "ref": "refs/heads/master",
-        "rev": "84b8bceed65384d33c5bc09eedd6858942c3755b",
+        "rev": "80182ba396a4f957a73f8f68d1a44dba3bfa7abd",
         "shallow": true,
         "type": "git",
         "url": "https://gitlab.com/rycee/nur-expressions.git"
@@ -388,11 +388,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1798673370,
-        "narHash": "sha256-KKlBBhlU3aEwdSN0sQ0Qb2my5ONPX2O3LypqNJ/xMHY=",
+        "lastModified": 1798693772,
+        "narHash": "sha256-yCqDQwiLCJCcY3nLBeYTTsWDJXB43lSPBLRwr3qMpqw=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "4ccf1a359b29fc9c842d563d0342a3c5490f9646",
+        "rev": "f867bdeb98936a208238b0a12d6adb33ad478030",
         "type": "github"
       },
       "original": {
@@ -404,11 +404,11 @@
     "homebrew-core": {
       "flake": false,
       "locked": {
-        "lastModified": 1798677016,
-        "narHash": "sha256-RyfHPOCSqmAeQcv1nSKe5ueCbz23+Gz4ZsFVPBJceZE=",
+        "lastModified": 1798699316,
+        "narHash": "sha256-yL4eqxgtu8lcBIs7twJXluB57+p5iG+Pjb0aSKM7DtE=",
         "owner": "homebrew",
         "repo": "homebrew-core",
-        "rev": "861fe058e6cffbebaf301d7df6b8648c25679339",
+        "rev": "28b5e807fc755154ce1756551064f34afbd513ab",
         "type": "github"
       },
       "original": {
@@ -667,11 +667,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798609729,
-        "narHash": "sha256-QUcEwqCQAhKmqShXTLPACAvq4e8ZHhXNG0BLm6XCG+I=",
+        "lastModified": 1798696163,
+        "narHash": "sha256-TTdV4IwAt4lq9yNdW9gTdy5sL5ZnSg8hflCc/GTOlE0=",
         "owner": "nix-community",
         "repo": "nix-vscode-extensions",
-        "rev": "3620d945ddb3403c063a6edecb6cf43c7d14153a",
+        "rev": "145611b0b816a6bff1317716e2010e14a74e6fef",
         "type": "github"
       },
       "original": {
@@ -974,11 +974,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798671953,
-        "narHash": "sha256-abOFjcvhrV+/E0T0xnyGS6jUHtlbY4DdiQTEsUfMMOI=",
+        "lastModified": 1798673813,
+        "narHash": "sha256-7eIe1J3uGJsqPXamCE4s12ZVRu0mip78U+df+NX4DX8=",
         "ref": "refs/namespaces/z6MkkqggdCL9gzKmDcrEYVjT4NW5TbB8E6jmkrnW34sj9oih/refs/heads/unstable",
-        "rev": "10e2413d3b4159d68a4b4497e6795e607386d3b1",
-        "revCount": 171,
+        "rev": "ac9e7b35b07dc25f406bd75d5c9d18049b75a7f1",
+        "revCount": 172,
         "type": "git",
         "url": "https://iris.radicle.network/z2K8fticzSEZb5PF9YDFk2GHY3V3b.git"
       },
