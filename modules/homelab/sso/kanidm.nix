@@ -217,6 +217,10 @@
                 policy)}
             '')
             accountPolicy)}
+          # A sign-in lasts a week. Set on the group that holds every account: it always has an
+          # expiry (a day), and the shortest among a user's groups wins. Not in accountPolicy,
+          # because Kanidm refuses `enable` on a built-in group.
+          kanidm group account-policy auth-expiry idm_all_accounts ${toString (7 * 24 * 3600)} -D idm_admin
           kanidm group add-members idm_admins ${lib.escapeShellArgs admins} -D idm_admin
           ${lib.concatMapStrings (client: ''
               kanidm system oauth2 disable-consent-prompt ${client} -D idm_admin

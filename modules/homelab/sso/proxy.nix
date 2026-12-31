@@ -45,7 +45,7 @@
           secretFile = config.age.secrets.oauth2-proxy-cookie.path;
           # Kanidm's access tokens last 15 min and its refresh tokens 16 h. Each refresh
           # asks Kanidm again, so a sign-out or a lost group ends the session here within
-          # 14 min, and it lasts no longer than the Kanidm login behind it (a day, by default).
+          # 14 min, and it lasts no longer than the Kanidm login behind it (a week, set in sso/kanidm.nix).
           refresh = "14m";
           expire = "16h";
         };
