@@ -28,7 +28,14 @@
           mode = "0600";
         };
 
-        programs.mcp.servers.grafana.command = toString (grafanaMcpWrapper "homelab" config.age.secrets.grafana-homelab-env.path);
+        programs.mcp.servers.grafana = {
+          command = toString (grafanaMcpWrapper "homelab" config.age.secrets.grafana-homelab-env.path);
+          # The server's default list plus `sql`; the flag has no way to only add one.
+          args = [
+            "--enabled-tools"
+            "search,datasource,incident,prometheus,loki,alerting,dashboard,folder,oncall,asserts,pyroscope,navigation,tempo,annotations,rendering,snapshot,plugin,api,config,provisioning,docs,user,sql"
+          ];
+        };
       })
       # Work-owned servers go to the work profiles' own config rather than
       # programs.mcp.servers, which every agent reads. Also keeps the tokens off
