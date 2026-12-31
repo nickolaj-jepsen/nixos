@@ -254,13 +254,14 @@
             };
           };
 
-          # province is a case-insensitive regex on the alert's area name; tighten the alternation
-          # once a real warning shows DMI's exact name for the Aarhus area.
+          # EMMA_ID of the Aarhus area. A name must match DMI's whole area name; a pattern never does.
+          # Home Assistant imports this once per province: after a change, delete the old MeteoAlarm
+          # entry in the UI, or the new sensor gets another entity id.
           binary_sensor = [
             {
               platform = "meteoalarm";
               country = "denmark";
-              province = "Østjylland|East Jutland|Midtjylland";
+              province = "DK004";
               language = "da-DK";
             }
           ];
