@@ -200,6 +200,9 @@
           enable = true;
           # SAB strips execute bits from files. Keep imports readable to Jellyfin via group media.
           settings.misc.permissions = "750";
+          # Fail a release that was already downloaded (3 = move to History), so the arr blocklists it
+          # instead of grabbing it again at every RSS check when the import scores below its name.
+          settings.misc.no_dupes = 3;
           configFile = null;
         };
         radarr = {
