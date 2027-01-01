@@ -9,7 +9,7 @@
 
   # Units whose failure has a rule of its own below; ServiceDown takes all the others.
   ownRule = {
-    dump = "postgresqlBackup.service|mysql-backup.service|backup-vaultwarden.service";
+    dump = "postgresqlBackup.service|mysql-backup.service|hass-db-backup.service";
     scrub = "btrfs-scrub.*";
     restic = "restic-backups-homelab.service";
     recyclarr = "recyclarr.service";
@@ -55,17 +55,30 @@ in {
   };
 
   # The only check from outside: metrics are pushed out, so HostDownHomelab stays green without inbound traffic.
+  # Compatible while only Nextcloud exists; once Kanidm and PDS probes are added, fires only when all core probes fail.
   SitesUnreachable = {
     uid = "homelab-sites-unreachable";
     severity = "urgent";
     panel = "hl-sites/1";
     # Two runs of the five-minute probe, so a single failed one does not count.
-    expr = "max(max_over_time(probe_success{job=\"Nextcloud\"}[11m]))";
+    expr = "max(max_over_time(probe_success{job=~\"Nextcloud|Kanidm|PDS\"}[11m]))";
     below = 1;
     for = "5m";
     window = 900;
     summary = "The homelab cannot be reached from the internet";
-    description = "The probe from Frankfurt gets no answer from Nextcloud. If other sites open from outside, it is Nextcloud; else check the router's port forward, DNS and nginx.";
+    description = "No core external probe (Nextcloud, Kanidm, PDS) answers from outside. Check the router's port forward, DNS and nginx.";
+  };
+
+  ExternalSiteDown = {
+    uid = "homelab-external-site-down";
+    severity = "info";
+    panel = "hl-sites/1";
+    expr = "min by (job) (max_over_time(probe_success[11m]))";
+    below = 1;
+    for = "5m";
+    window = 900;
+    summary = "{{ $labels.job }} cannot be reached from outside";
+    description = "The Grafana Cloud synthetic probe for {{ $labels.job }} failed for two consecutive runs. If SitesUnreachable is not firing, check this service and its nginx vhost.";
   };
 
   SiteFailing = {
@@ -349,7 +362,7 @@ in {
     severity = "urgent";
     panel = "hl-storage/9";
     source = "loki";
-    expr = "sum by (unit) (count_over_time({host=\"homelab\",unit=~\"(prowlarr|sonarr|radarr|lidarr|bazarr|sabnzbd|jellyfin|arr-db-dump)[.]service\"} |~ \"(?i)database disk image is malformed|SQLITE_CORRUPT|SQLite integrity check failed\" [5m]))";
+    expr = "sum by (unit) (count_over_time({host=\"homelab\",unit=~\"(prowlarr|sonarr|radarr|lidarr|bazarr|sabnzbd|jellyfin|arr-db-dump|home-assistant|hass-db-backup)[.]service\"} |~ \"(?i)database disk image is malformed|SQLITE_CORRUPT|SQLite integrity check failed\" [5m]))";
     summary = "SQLite corruption detected in {{ $labels.unit }}";
     description = "Check the homelab journal and verify an offline database copy before restoring a backup.";
   };

@@ -80,7 +80,7 @@
         environment.CMS_URL = "http://bm-cms:3000";
         environmentFiles = [config.age.secrets.bm-preview-env.path];
         ports = ["127.0.0.1:${toString port}:8080"];
-        extraOptions = ["--network=${network}"];
+        extraOptions = ["--network=${network}" "--cap-drop=ALL" "--security-opt=no-new-privileges"];
       };
 
       virtualisation.oci-containers.containers.bm-cms = {
@@ -95,6 +95,7 @@
         serviceConfig = {
           Restart = lib.mkForce "always";
           RestartSec = "15s";
+          MemoryMax = "512M";
         };
       };
       systemd.services.docker-bm-cms = {

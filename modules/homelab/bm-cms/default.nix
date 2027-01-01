@@ -56,6 +56,7 @@
         environmentFiles = [envFile];
         ports = ["127.0.0.1:${toString port}:${toString port}"];
         volumes = ["/run/postgresql:/run/postgresql"];
+        extraOptions = ["--cap-drop=ALL" "--security-opt=no-new-privileges"];
       };
 
       # Retries: can still start before postgresql-setup finishes the role password.
@@ -65,6 +66,7 @@
         serviceConfig = {
           Restart = lib.mkForce "always";
           RestartSec = "15s";
+          MemoryMax = "1G";
         };
       };
 

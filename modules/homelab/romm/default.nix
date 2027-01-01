@@ -120,7 +120,7 @@
           "/run/postgresql:/run/postgresql"
         ];
         ports = ["127.0.0.1:${toString port}:8080"];
-        extraOptions = ["--user=${toString uid}:${toString gid}"];
+        extraOptions = ["--user=${toString uid}:${toString gid}" "--cap-drop=ALL" "--security-opt=no-new-privileges"];
       };
 
       systemd.services.docker-romm = {

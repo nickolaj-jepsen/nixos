@@ -66,7 +66,10 @@
           "${stateDir}:/verdaccio/storage"
         ];
         ports = ["127.0.0.1:${toString port}:4873"];
+        extraOptions = ["--cap-drop=ALL" "--security-opt=no-new-privileges"];
       };
+
+      systemd.services.docker-verdaccio.serviceConfig.MemoryMax = "512M";
 
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {
         inherit port;
