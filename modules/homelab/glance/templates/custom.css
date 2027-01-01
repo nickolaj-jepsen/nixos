@@ -45,7 +45,12 @@
   width: 100%;
 }
 
-/* The link covers the tile, so the icon opens the app too. */
+/* So that eight names fit beside each other at 1366 px. */
+.pinned-apps .monitor-site a {
+  font-size: var(--font-size-h5);
+}
+
+/* The link covers the tile, so the icon opens the app too. The status text stays above it for its tooltip. */
 .pinned-apps .monitor-site a::after {
   content: "";
   position: absolute;
@@ -56,19 +61,30 @@
   justify-content: center;
 }
 
-/* The response time, which would wrap under the error. */
+.pinned-apps .monitor-site li[title] {
+  position: relative;
+}
+
+/* The response time, which would wrap under the error, and the bullet before it. */
 .pinned-apps .monitor-site li + li {
   display: none;
 }
 
+.pinned-apps .monitor-site li::after {
+  content: none;
+}
+
 .pinned-apps .monitor-site-status-icon {
+  pointer-events: none;
   position: absolute;
   top: 0;
   right: 20%;
 }
 
 /* Only a failing app shows its status; glance marks the state nowhere but in the icon's colour. */
-.pinned-apps .monitor-site:has(svg[fill="var(--color-positive)"]) :is(ul, .monitor-site-status-icon) {
+.pinned-apps
+  .monitor-site:has(svg[fill="var(--color-positive)"])
+  :is(ul, .monitor-site-status-icon) {
   display: none;
 }
 
