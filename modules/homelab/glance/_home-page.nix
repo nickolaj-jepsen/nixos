@@ -41,6 +41,11 @@ in {
           url = "${cfg.internalStatus.baseUrl}/storage.json";
           template = templates.storage-status;
         }
+      ];
+    }
+    {
+      size = "full";
+      widgets = [
         {
           type = "bookmarks";
           title = "Links";
@@ -130,11 +135,6 @@ in {
             }
           ];
         }
-      ];
-    }
-    {
-      size = "full";
-      widgets = [
         {
           type = "monitor";
           title = "Applications";
