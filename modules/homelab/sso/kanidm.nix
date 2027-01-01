@@ -185,8 +185,9 @@
       systemd.services.kanidm-settings = {
         description = "Apply the Kanidm settings provisioning cannot";
         wantedBy = ["kanidm.service"];
+        # A switch starts this one first, and `after` alone does not wait for a start not yet queued.
+        requires = ["kanidm.service"];
         after = ["kanidm.service"];
-        partOf = ["kanidm.service"];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
