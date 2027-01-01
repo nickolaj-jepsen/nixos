@@ -26,18 +26,6 @@
   white-space: nowrap;
 }
 
-/* All four groups in one row; glance gives this width three columns. */
-@container widget (min-width: 850px) {
-  .compact-links .dynamic-columns {
-    --columns-per-row: 4;
-  }
-
-  .compact-links .dynamic-columns > :nth-child(4) {
-    padding-left: var(--widget-content-horizontal-padding);
-    border-left: 1px solid var(--color-separator);
-  }
-}
-
 /* Home's app row: icon over name, as many tiles as fit. */
 .pinned-apps .dynamic-columns {
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));

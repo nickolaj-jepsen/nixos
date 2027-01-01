@@ -48,7 +48,7 @@
       storage-status = builtins.readFile ./templates/storage-status.tpl;
     };
 
-    homePage = import ./_home-page.nix {inherit cfg fpLib lib templates;};
+    homePage = import ./_home-page.nix {inherit cfg lib templates;};
     workPage = import ./_work-page.nix {inherit templates;};
   in {
     options.fireproof.homelab.dashboard.monitors = lib.mkOption {

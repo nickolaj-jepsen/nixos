@@ -1,6 +1,5 @@
 {
   cfg,
-  fpLib,
   lib,
   templates,
 }: let
@@ -116,19 +115,6 @@ in {
                   title = "DR TV";
                   url = "https://dr.dk/tv";
                   icon = "mdi:television";
-                  same-tab = true;
-                }
-              ];
-            }
-            {
-              title = "Account";
-              links = [
-                {
-                  # Kanidm has no logout endpoint an app can call: oauth2-proxy drops its
-                  # own session, then sends the browser on to Kanidm's logout page.
-                  title = "Sign out";
-                  url = "https://oauth2-proxy.${cfg.domain}/oauth2/sign_out?rd=${lib.escapeURL "${(fpLib.kanidm cfg.domain).origin}/ui/logout"}";
-                  icon = "mdi:logout";
                   same-tab = true;
                 }
               ];
