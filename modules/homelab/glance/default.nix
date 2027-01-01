@@ -28,7 +28,7 @@
         <p class="color-negative">${source} answered {{ $status }}{{ with $message }}: {{ . }}{{ end }}</p>
       {{ else }}
         {{ if $message }}<p class="color-negative margin-bottom-10">${source}: {{ $message }}</p>{{ end }}
-        {{ if .JSON.Exists "${list}" }}
+        {{ if or (.JSON.Exists "${list}.0") (and (not $message) (.JSON.Exists "${list}")) }}
           ${builtins.readFile file}
         {{ else if not $message }}
           <p class="color-negative">${source} answered without a list</p>

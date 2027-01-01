@@ -38,7 +38,14 @@ in {
             {
               # Review requests have their own widget on this page.
               notifications(first: 50, filter: {type: {nin: ["pullRequestReviewRequested", "pullRequestReviewRerequested"]}}) {
-                nodes { title subtitle inboxUrl createdAt readAt snoozedUntilAt actor { displayName } }
+                nodes {
+                  title subtitle inboxUrl createdAt readAt snoozedUntilAt actor { displayName }
+                  ... on IssueNotification { issueId }
+                  ... on PullRequestNotification { pullRequestId }
+                  ... on ProjectNotification { projectId }
+                  ... on DocumentNotification { documentId }
+                  ... on InitiativeNotification { initiativeId }
+                }
               }
             }
           ''
@@ -211,12 +218,12 @@ in {
         }
         (githubQuery ''
             {
-              search(query: "is:pr is:open archived:false review-requested:@me", type: ISSUE, first: 30) {
+              search(query: "is:pr is:open archived:false review-requested:@me sort:created-asc", type: ISSUE, first: 30) {
                 nodes {
                   ... on PullRequest {
                     title url number isDraft mergeable createdAt additions deletions changedFiles
                     author { login avatarUrl(size: 32) }
-                    repository { name }
+                    repository { name url }
                     viewerLatestReview { state }
                     timelineItems(itemTypes: REVIEW_REQUESTED_EVENT, last: 30) {
                       nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } }
@@ -238,10 +245,10 @@ in {
                 nodes {
                   ... on PullRequest {
                     title url number mergeable updatedAt
-                    repository { name }
-                    reviewRequests { totalCount }
+                    repository { name url }
+                    reviewRequests(first: 20) { totalCount nodes { requestedReviewer { ... on User { login } } } }
                     # reviewDecision is empty where the repository doesn't require a review.
-                    latestOpinionatedReviews(first: 10) { nodes { state } }
+                    latestOpinionatedReviews(first: 20) { nodes { state author { login } } }
                     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
                   }
                 }
