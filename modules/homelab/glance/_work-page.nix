@@ -2,7 +2,8 @@
   # One GraphQL call per widget; statusCheckRollup includes Actions check runs, which REST /status omits.
   prSearch = query: {
     type = "custom-api";
-    cache = "10m";
+    # Short, so a finished review leaves the list.
+    cache = "110s";
     url = "https://api.github.com/graphql";
     headers.Authorization = "Bearer \${GITHUB_TOKEN}";
     body.query = ''
@@ -23,7 +24,7 @@
   };
   linearQuery = query: {
     type = "custom-api";
-    cache = "5m";
+    cache = "290s";
     url = "https://api.linear.app/graphql";
     # Personal API keys go in raw; Linear rejects them with a Bearer prefix.
     headers.Authorization = "\${LINEAR_API_KEY}";
@@ -58,7 +59,7 @@ in {
           // {
             title = "Inbox";
             title-url = "https://linear.app/inbox";
-            cache = "2m";
+            cache = "110s";
             template = templates.linear-notifications;
           })
         {
@@ -193,6 +194,7 @@ in {
             }
             {
               type = "rss";
+              cache = "890s";
               collapse-after = 10;
               title-url = "https://www.inoreader.com/all_articles";
               feeds = [
@@ -213,7 +215,7 @@ in {
           type = "custom-api";
           title = "Recent Repos";
           title-url = "https://github.com";
-          cache = "10m";
+          cache = "590s";
           url = "https://api.github.com/user/repos?sort=pushed&per_page=15&affiliation=owner,collaborator,organization_member";
           headers = {
             Authorization = "Bearer \${GITHUB_TOKEN}";

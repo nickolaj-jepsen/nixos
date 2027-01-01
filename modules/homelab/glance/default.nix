@@ -128,6 +128,44 @@
         };
       };
 
+      # Glance fetches only while a page load waits for it, so ask before a person does.
+      # Widgets whose cache ends just before a whole minute are fresh again at the next tick.
+      # One process, not a timer: every run of a unit logs lines that go to Loki.
+      systemd.services.glance-warm = {
+        description = "Keep the Glance pages fetched";
+        wantedBy = ["multi-user.target"];
+        after = ["glance.service"];
+        serviceConfig = {
+          ExecStart = lib.getExe (pkgs.writeShellApplication {
+            name = "glance-warm";
+            runtimeInputs = [pkgs.coreutils pkgs.curl];
+            text = ''
+              warm() {
+                curl -sf -o /dev/null --max-time 50 "http://127.0.0.1:${toString port}/api/pages/$1/content/" || true
+              }
+              while true; do
+                warm home
+                read -r day hour < <(date '+%u %-H')
+                if [ "$day" -le 5 ] && [ "$hour" -ge 7 ] && [ "$hour" -lt 17 ]; then
+                  warm work
+                fi
+                sleep 60
+              done
+            '';
+          });
+          Restart = "always";
+          RestartSec = "30s";
+          DynamicUser = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          PrivateDevices = true;
+          NoNewPrivileges = true;
+          CapabilityBoundingSet = "";
+          IPAddressDeny = "any";
+          IPAddressAllow = "localhost";
+        };
+      };
+
       services.oauth2-proxy.nginx.virtualHosts."${domain}".allowed_groups = ["default"];
 
       services.nginx.virtualHosts."${domain}" = fpLib.mkVirtualHost {

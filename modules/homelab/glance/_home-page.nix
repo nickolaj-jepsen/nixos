@@ -33,7 +33,7 @@ in {
           type = "custom-api";
           title = "Storage";
           title-url = "https://fireproof.grafana.net/d/hl-storage/storage";
-          cache = "1m";
+          cache = "50s";
           # Written by storage-status.service.
           url = "${cfg.internalStatus.baseUrl}/storage.json";
           template = templates.storage-status;
@@ -133,7 +133,7 @@ in {
         }
         {
           type = "monitor";
-          cache = "5m";
+          cache = "290s";
           sites = monitorSites;
         }
         {
@@ -146,6 +146,7 @@ in {
             }
             {
               type = "rss";
+              cache = "890s";
               style = "detailed-list";
               title-url = "https://www.inoreader.com/all_articles";
               feeds = [
