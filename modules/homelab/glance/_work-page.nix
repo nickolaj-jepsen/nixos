@@ -1,26 +1,12 @@
 {templates}: let
   # One GraphQL call per widget; statusCheckRollup includes Actions check runs, which REST /status omits.
-  prSearch = query: {
+  githubQuery = query: {
     type = "custom-api";
     # Short, so a finished review leaves the list.
     cache = "110s";
     url = "https://api.github.com/graphql";
     headers.Authorization = "Bearer \${GITHUB_TOKEN}";
-    body.query = ''
-      {
-        search(query: "${query}", type: ISSUE, first: 15) {
-          nodes {
-            ... on PullRequest {
-              title url number isDraft mergeable createdAt updatedAt
-              author { login avatarUrl(size: 32) }
-              repository { nameWithOwner }
-              reviewRequests { totalCount }
-              commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-            }
-          }
-        }
-      }
-    '';
+    body.query = query;
   };
   linearQuery = query: {
     type = "custom-api";
@@ -223,13 +209,43 @@ in {
           };
           template = templates.recent-repos;
         }
-        (prSearch "is:pr is:open review-requested:@me"
+        (githubQuery ''
+            {
+              search(query: "is:pr is:open archived:false review-requested:@me", type: ISSUE, first: 30) {
+                nodes {
+                  ... on PullRequest {
+                    title url number isDraft mergeable createdAt additions deletions changedFiles
+                    author { login avatarUrl(size: 32) }
+                    repository { name }
+                    viewerLatestReview { state }
+                    timelineItems(itemTypes: REVIEW_REQUESTED_EVENT, last: 30) {
+                      nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } }
+                    }
+                    commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+                  }
+                }
+              }
+            }
+          ''
           // {
             title = "PRs Awaiting Review";
             title-url = "https://github.com/pulls/review-requested";
             template = templates.prs-awaiting-review;
           })
-        (prSearch "is:pr is:open author:@me sort:updated-desc"
+        (githubQuery ''
+            {
+              search(query: "is:pr is:open author:@me sort:updated-desc", type: ISSUE, first: 15) {
+                nodes {
+                  ... on PullRequest {
+                    title url number isDraft mergeable updatedAt
+                    repository { nameWithOwner }
+                    reviewRequests { totalCount }
+                    commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+                  }
+                }
+              }
+            }
+          ''
           // {
             title = "My Pull Requests";
             title-url = "https://github.com/pulls";
