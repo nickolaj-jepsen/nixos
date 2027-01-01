@@ -74,7 +74,7 @@ let
       claude-code.work.enable =
         lib.mkEnableOption "claude-work wrapper sharing the personal claude-code config via ~/.claude-work";
       claude-code.usage-report.enable =
-        lib.mkEnableOption "sending the token totals of this machine's Claude Code transcripts to the homelab every hour. For one machine: a second one's hours would replace the first's";
+        lib.mkEnableOption "sending the token totals of this machine's Claude Code transcripts to the homelab every hour, keyed by host";
 
       # Registry: leaves register skills next to the feature they document; third-party
       # skills are referenced from their upstream source.
@@ -129,7 +129,10 @@ let
         clickhouse.enable = lib.mkEnableOption "ClickHouse client and envsubst";
         mcp.enable = c config.fireproof.dev.enable "Enable MCP servers";
         pi.enable = c (config.fireproof.dev.enable && config.fireproof.trusted) "Enable the pi coding agent with the lazypi extension roster";
-        pi.roam.enable = lib.mkEnableOption "Pi Roam, a Pi server for this user that is reached from a browser. On a homelab host it gets a vhost behind the SSO gate";
+        pi.roam = {
+          enable = lib.mkEnableOption "Pi Roam, a Pi server for this user that is reached from a browser";
+          remoteProxy = lib.mkEnableOption "listen on all interfaces for a reverse proxy on another host (firewalled to the tailnet) and load the Kanidm OIDC plugin";
+        };
         llm = {
           enable = lib.mkEnableOption ''
             local LLM serving (llama-swap + CUDA llama.cpp).
@@ -276,6 +279,11 @@ let
           type = lib.types.str;
           default = "nickolaj@fireproof.website";
           description = "Contact email registered with the ACME provider.";
+        };
+        roam.upstream = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = "minilab";
+          description = "Tailnet host running Pi Roam behind the homelab's SSO gate (\"127.0.0.1\" when local, null to disable).";
         };
       };
     };
