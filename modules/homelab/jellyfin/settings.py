@@ -101,7 +101,12 @@ for library in ("Movies", "Shows", "Music"):
         continue
     settings = {"SaveSubtitlesWithMedia": False}
     if library != "Music":
-        settings.update(SaveTrickplayWithMedia=False, ExtractTrickplayImagesDuringLibraryScan=False)
+        settings.update(
+            SaveTrickplayWithMedia=False,
+            ExtractTrickplayImagesDuringLibraryScan=False,
+            # 0 never asks again: new episodes keep their release-day placeholder title and no description.
+            AutomaticRefreshIntervalDays=90,
+        )
         if library == "Movies" or movies_done:
             settings["EnableTrickplayImageExtraction"] = True
     configure(options, "LibraryOptions", **settings)
