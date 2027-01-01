@@ -31,6 +31,7 @@ in {
           title = "Weather";
           location = "\${WEATHER_LOCATION}";
           units = "metric";
+          hour-format = "24h";
         }
         {
           type = "server-stats";
@@ -44,7 +45,7 @@ in {
         {
           type = "custom-api";
           title = "Storage";
-          title-url = "https://fireproof.grafana.net/alerting/list";
+          title-url = "https://fireproof.grafana.net/d/hl-storage/storage";
           cache = "1m";
           # Written by storage-status.service.
           url = "${cfg.internalStatus.baseUrl}/storage.json";

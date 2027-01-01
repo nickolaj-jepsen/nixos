@@ -30,7 +30,7 @@
         title = "Shelfmark";
         url = "https://${domain}";
         checkUrl = "http://127.0.0.1:${toString port}";
-        icon = "sh:calibre-web-automated-book-downloader";
+        icon = "sh:shelfmark";
         group = "downloads";
       };
 

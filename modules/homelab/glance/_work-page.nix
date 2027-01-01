@@ -45,6 +45,7 @@ in {
           title = "Weather";
           location = "\${WEATHER_LOCATION}";
           units = "metric";
+          hour-format = "24h";
         }
         (linearQuery ''
             {

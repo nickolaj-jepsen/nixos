@@ -39,6 +39,14 @@
         '';
       };
 
+      fireproof.homelab.dashboard.monitors.immich = {
+        title = "Immich";
+        url = "https://${domain}";
+        checkUrl = "http://127.0.0.1:${toString port}/api/server/ping";
+        icon = "sh:immich";
+        group = "media";
+      };
+
       # Immich logs nothing for a failed login, so they are read from nginx.
       services.fail2ban.jails.immich-login = {
         filter.Definition.failregex = ''^<HOST> \S+ \S+ \[[^]]*\] "POST /api/auth/login\S* HTTP/[^"]+" 401 .* "${lib.escapeRegex domain}"$'';

@@ -77,7 +77,7 @@
       # Grafana Cloud has no leaf here to own its entry.
       fireproof.homelab.dashboard.monitors.grafana = {
         title = "Grafana";
-        url = "https://fireproof.grafana.net/a/grafana-setupguide-app/home";
+        url = "https://fireproof.grafana.net/d/hl-home/home";
         icon = "si:grafana";
         group = "infra";
       };

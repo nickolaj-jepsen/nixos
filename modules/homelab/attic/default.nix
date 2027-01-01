@@ -31,7 +31,7 @@
       fireproof.homelab.dashboard.monitors.attic = {
         title = "Attic";
         url = "https://${domain}";
-        icon = "sh:nix";
+        icon = "sh:nixos";
         group = "infra";
         altStatusCodes = [404];
       };
