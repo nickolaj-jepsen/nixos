@@ -23,24 +23,11 @@ in {
       size = "small";
       widgets = [
         {
-          type = "calendar";
-          first-day-of-week = "monday";
-        }
-        {
           type = "weather";
           title = "Weather";
           location = "\${WEATHER_LOCATION}";
           units = "metric";
           hour-format = "24h";
-        }
-        {
-          type = "server-stats";
-          servers = [
-            {
-              type = "local";
-              name = "Home Server";
-            }
-          ];
         }
         {
           type = "custom-api";
