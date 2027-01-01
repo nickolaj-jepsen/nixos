@@ -75,5 +75,19 @@ in
       manifestMd5 = "a09e829c3fd2cf088b323c807e8b4403";
     })
 
+    (mkPlugin {
+      name = "TheTVDB";
+      guid = "a677c0da-fac5-4cde-941a-7134223f14c8";
+      owner = "jellyfin";
+      category = "MoviesAndShows";
+      version = "24.0.0.0";
+      targetAbi = "12.0.0.0";
+      timestamp = "2026-09-09T22:18:22Z";
+      description = "Get TV metadata from TheTvdb";
+      url = "https://repo.jellyfin.org/files/plugin/thetvdb/thetvdb_24.0.0.0.zip";
+      hash = "sha256-YwL7o4V73ejRht0Jn6wJykMkcEH1MaUooseIrdcKUxk=";
+      manifestMd5 = "4ed207018366e6711ce6b5f440bcb18f";
+    })
+
     (import ./_metrics.nix {inherit pkgs jellyfin serverAbi;})
   ]

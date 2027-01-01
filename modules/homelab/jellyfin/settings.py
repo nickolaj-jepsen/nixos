@@ -34,6 +34,26 @@ def configure(path: Path, tag: str, **settings: object) -> None:
     replace(path, ET.tostring(root, encoding="utf-8", xml_declaration=True))
 
 
+def disable_for_people(path: Path, source: str) -> None:
+    root = ET.parse(path).getroot()
+    types = root.find("MetadataOptions")
+    # Jellyfin writes its defaults here on the first run; a list we create would replace them.
+    if types is None:
+        return
+    person = next((entry for entry in types if entry.findtext("ItemType") == "Person"), None)
+    if person is None:
+        person = ET.SubElement(types, "MetadataOptions")
+        ET.SubElement(person, "ItemType").text = "Person"
+    for tag in ("DisabledMetadataFetchers", "DisabledImageFetchers"):
+        node = person.find(tag)
+        if node is None:
+            node = ET.SubElement(person, tag)
+        if all(item.text != source for item in node):
+            ET.SubElement(node, "string").text = source
+    ET.indent(root)
+    replace(path, ET.tostring(root, encoding="utf-8", xml_declaration=True))
+
+
 config = Path("config")
 playback = json.loads(sys.argv[1])
 transcoding = playback["transcoding"]
@@ -74,6 +94,9 @@ configure(
     # Keyframes only: same image count at ~1/50 the CPU; the GTX 970's NVDEC rejects these files anyway.
     TrickplayOptions__EnableKeyFrameOnlyExtraction=True,
 )
+# People belong to no library, so an installed source is on for them by default. TheTVDB looks
+# cast and crew up by name, takes the first hit and can rename them to someone else.
+disable_for_people(config / "system.xml", "TheTVDB")
 
 # Jellyfin 12's RefreshTrickplayImages task: 03:00–06:00 local, not an
 # unbounded initial scan. Task filenames are GUIDs derived from the .NET type.
