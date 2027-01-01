@@ -261,7 +261,7 @@
                       "editorMode": "code",
                       "format": "table",
                       "rawQuery": true,
-                      "rawSql": "with a as (select *, case when source like 'claude%' and measured_by = 'transcripts' then 1 when source like 'claude%' then 2 when source = 'pi' then 3 else 4 end as n from agent_cost),\nk (n, name, part) as (values (1, 'Claude on this desktop', 'claude transcripts'), (2, 'Claude on other machines', 'agents'), (3, 'pi', 'agents'), (4, 'Apps that call a model', 'agents')),\ns as (select n, sum(usd) as usd, sum(calls) as calls, coalesce(sum(calls) filter (where unpriced), 0) as unpriced, sum(usd) filter (where subagent) / nullif(sum(usd), 0) as sub from a where $__timeFilter(hour) group by 1),\nh as (select n, min(hour) filter (where not subagent) as since from a group by 1)\nselect k.name as \"Agent\", nullif(round(s.usd), 0) as \"Cost counted\",\n  case when s.calls is null and h.since > $__timeTo()::timestamptz then 'Everything: not recorded yet in this period'\n    when s.calls is null then 'No calls in this period'\n    when k.n = 1 and h.since > $__timeFrom()::timestamptz then 'The main agents before ' || to_char(h.since at time zone 'Europe/Copenhagen', 'FMDD FMMonth YYYY') || ': only their subagents were kept'\n    when k.n = 2 then 'Their subagents' || coalesce('. On this desktop those are ' || round(100 * (select sub from s where n = 1)) || '% of the cost', '')\n    when s.unpriced = s.calls then 'All of it: none of the ' || s.calls || ' calls has a list price'\n    when s.unpriced > 0 then round(100.0 * s.unpriced / s.calls) || '% of the calls have no list price'\n    else 'Nothing that we know of' end as \"What is missing\",\n  h.since as \"Counted since\", f.newest as \"Loaded up to\"\nfrom k left join s using (n) left join h using (n) left join freshness f using (part) order by k.n"
+                      "rawSql": "with a as (select *, case when source like 'claude%' and measured_by = 'transcripts' then 1 when source like 'claude%' then 2 when source = 'pi' then 3 else 4 end as n from agent_cost),\nk (n, name, part) as (values (1, 'Claude (from transcripts)', 'claude transcripts'), (2, 'Claude (Phoenix only)', 'agents'), (3, 'pi', 'agents'), (4, 'Apps that call a model', 'agents')),\ns as (select n, sum(usd) as usd, sum(calls) as calls, coalesce(sum(calls) filter (where unpriced), 0) as unpriced, sum(usd) filter (where subagent) / nullif(sum(usd), 0) as sub from a where $__timeFilter(hour) group by 1),\nh as (select n, min(hour) filter (where not subagent) as since from a group by 1)\nselect k.name as \"Agent\", nullif(round(s.usd), 0) as \"Cost counted\",\n  case when s.calls is null and h.since > $__timeTo()::timestamptz then 'Everything: not recorded yet in this period'\n    when s.calls is null then 'No calls in this period'\n    when k.n = 1 and h.since > $__timeFrom()::timestamptz then 'The main agents before ' || to_char(h.since at time zone 'Europe/Copenhagen', 'FMDD FMMonth YYYY') || ': only their subagents were kept'\n    when k.n = 2 then 'Their subagents' || coalesce('. From transcripts those are ' || round(100 * (select sub from s where n = 1)) || '% of the cost', '')\n    when s.unpriced = s.calls then 'All of it: none of the ' || s.calls || ' calls has a list price'\n    when s.unpriced > 0 then round(100.0 * s.unpriced / s.calls) || '% of the calls have no list price'\n    else 'Nothing that we know of' end as \"What is missing\",\n  h.since as \"Counted since\", f.newest as \"Loaded up to\"\nfrom k left join s using (n) left join h using (n) left join freshness f using (part) order by k.n"
                     },
                     "version": "v0"
                   },
@@ -273,7 +273,7 @@
             "transformations": []
           }
         },
-        "description": "All of it comes in once an hour, Claude on this desktop only while the desktop is on. The full list price is higher by what is missing.",
+        "description": "All of it comes in once an hour from reporting machines while they are on. The full list price is higher by what is missing.",
         "id": 9,
         "links": [],
         "title": "What these numbers miss",
@@ -409,7 +409,7 @@
             "transformations": []
           }
         },
-        "description": "With the subagents of Claude on this desktop. The newest hour or two can still be empty.",
+        "description": "With the subagents of Claude from reporting machines. The newest hour or two can still be empty.",
         "id": 8,
         "links": [],
         "title": "When the agents work: calls to a model per 2 hours",
@@ -664,7 +664,7 @@
             "transformations": []
           }
         },
-        "description": "pi, and Claude on this desktop; the subagents are on the Cost tab. Calls and cost are complete, but times and context come from the calls that Phoenix recorded, about 1 in 3 of Claude's; 1 call in 20 is above slow answer and large context.",
+        "description": "pi, and Claude from reporting machines; the subagents are on the Cost tab. Calls and cost are complete, but times and context come from the calls that Phoenix recorded, about 1 in 3 of Claude's; 1 call in 20 is above slow answer and large context.",
         "id": 7,
         "links": [],
         "title": "Main agents: speed, context and cost per call, by model",
@@ -1409,7 +1409,7 @@
             "transformations": []
           }
         },
-        "description": "Claude on this desktop, at API list price. The price of one call says little: since 18 December 2026 an Opus agent makes about 20 heavy calls in place of 70 light ones, for about the same cost.",
+        "description": "Claude from reporting machines, at API list price. The price of one call says little: since 18 December 2026 an Opus agent makes about 20 heavy calls in place of 70 light ones, for about the same cost.",
         "id": 11,
         "links": [],
         "title": "Subagents: cost per day, by model",

@@ -12,6 +12,7 @@ import argparse
 import csv
 import json
 import re
+import socket
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator
@@ -22,11 +23,12 @@ from typing import Any, TextIO
 
 HOUR = timedelta(hours=1)
 # facts.claude_usage has the same patterns as CHECKs; one row that fails them stops the whole load.
+HOST = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
 MODEL = re.compile(r"[a-z0-9][a-z0-9./-]{1,59}")
 REPO = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
 SESSION_TAIL = re.compile(r"[0-9a-f]{12}")
 REMOTE = re.compile(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$")
-KEY = ["hour", "source", "session_tail", "repo", "model", "subagent"]
+KEY = ["host", "hour", "source", "session_tail", "repo", "model", "subagent"]
 SUMS = [
     "calls",
     "input_tokens",
@@ -178,7 +180,9 @@ class Repositories:
         return self.labels[cwd] or ("work" if source in self.work_sources else "other")
 
 
-def total(calls: Iterable[Call], repositories: Repositories) -> list[dict[str, Any]]:
+def total(calls: Iterable[Call], repositories: Repositories, host: str = "desktop") -> list[dict[str, Any]]:
+    if not HOST.fullmatch(host):
+        raise ValueError(f"invalid host name: {host!r}")
     rows: dict[tuple[Any, ...], dict[str, Any]] = {}
     for call in calls:
         tail = call.session[-12:]
@@ -186,6 +190,7 @@ def total(calls: Iterable[Call], repositories: Repositories) -> list[dict[str, A
             continue
         hour = call.at.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
         key = (
+            host,
             hour.isoformat(),
             call.source,
             tail,
@@ -216,8 +221,21 @@ def moment(text: str) -> datetime:
     return at.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
 
 
+def host_name(text: str) -> str:
+    value = text.lower()
+    if not HOST.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"invalid host name: {text!r}")
+    return value
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--host",
+        type=host_name,
+        default=socket.gethostname().split(".")[0].lower(),
+        help="machine name to tag rows with (default: short hostname)",
+    )
     parser.add_argument("--since", type=moment, default="", help="leave out what is older; empty for everything")
     parser.add_argument("--own", required=True, help="GitHub account whose repositories go by name")
     parser.add_argument("--work", required=True, help="GitHub organization whose repositories all go as `work`")
@@ -226,7 +244,7 @@ def main() -> None:
     home = Path.home()
     profiles = [("claude-code", home / ".claude/projects"), ("claude-work", home / ".claude-work/projects")]
     calls = collect([(source, folder) for source, folder in profiles if folder.is_dir()], args.since)
-    write(total(calls, Repositories(home, args.own, args.work, {"claude-work"})), sys.stdout)
+    write(total(calls, Repositories(home, args.own, args.work, {"claude-work"}), args.host), sys.stdout)
 
 
 if __name__ == "__main__":

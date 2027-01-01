@@ -7,6 +7,7 @@
     fireproof.dev.profile = "lean";
     fireproof.work.enable = true;
     fireproof.wsl.enable = true;
+    fireproof.claude-code.usage-report.enable = true;
     fireproof.herdr-core.enable = true; # the Windows Herdr app runs its terminals in here
     fireproof.herdr-core.windowsHome = "/mnt/c/Users/nicko";
 

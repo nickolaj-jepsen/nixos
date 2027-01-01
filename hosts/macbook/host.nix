@@ -21,6 +21,7 @@
     # Logged in by hand, and to the work tailnet for the route above.
     fireproof.tailscale.autoLogin = false;
     fireproof.claude-code.work.enable = true;
+    fireproof.claude-code.usage-report.enable = true;
 
     # chromium: Linux-only here; the Mac browser-extra is google-chrome's cask.
     fireproof.desktop.chromium.enable = false;

@@ -39,8 +39,8 @@ class Usage(unittest.TestCase):
         for i, url in enumerate(remotes):
             subprocess.run(["git", "-C", folder, "remote", "add", f"r{i}", url], check=True)
 
-    def rows(self, since=ALWAYS, source="claude-code"):
-        return cu.total(cu.collect([(source, self.projects)], since), self.repositories)
+    def rows(self, since=ALWAYS, source="claude-code", host="desktop"):
+        return cu.total(cu.collect([(source, self.projects)], since), self.repositories, host=host)
 
     def test_an_answer_counts_once(self):
         self.transcript(
@@ -113,11 +113,16 @@ class Usage(unittest.TestCase):
             line(id="msg_3", session="SECRET title"),
         )
         out = io.StringIO()
-        cu.write(self.rows(), out)
+        cu.write(self.rows(host="laptop"), out)
         self.assertNotIn("SECRET", out.getvalue())
         [row] = csv.DictReader(io.StringIO(out.getvalue()))
         self.assertEqual(list(row), cu.COLUMNS)
-        self.assertEqual((row["repo"], row["calls"]), ("other", "1"))
+        self.assertEqual((row["host"], row["repo"], row["calls"]), ("laptop", "other", "1"))
+
+    def test_host_validation(self):
+        self.assertEqual(cu.host_name("Work-Box"), "work-box")
+        with self.assertRaises(ValueError):
+            self.rows(host="bad/host")
 
 
 if __name__ == "__main__":

@@ -5,8 +5,8 @@
 #   facts-load phoenix            model calls, tool calls, working hours, sessions, prices
 #   facts-load cache              the Nix binary cache
 #   facts-load media <dir>        from sonarr.sql, radarr.sql, jellyfin.db and recycle.csv in <dir>
-#   facts-load claude             the desktop's transcript totals, CSV on stdin
-#   facts-load claude-since       from when the desktop should send them; empty for everything
+#   facts-load claude             a machine's transcript totals, CSV on stdin
+#   facts-load claude-since [h]   from when host h should send them; empty for everything
 #   facts-load import <dir>       <table>.csv files saved from Phoenix before it forgot them
 
 # sqlstate: an error message can quote the row, and the journal goes to Loki.
@@ -68,8 +68,14 @@ case ${1:-} in
 
   claude) into claude_usage ;;
 
-  # A day is enough: answers do not change, but the desktop may have been cut off half-way through one.
-  claude-since) sql -d metrics -c "select date_trunc('hour', max(hour) - interval '1 day') from facts.claude_usage" ;;
+  # A day is enough: answers do not change, but a machine may have been cut off half-way through one.
+  claude-since)
+    if [ -n "${2:-}" ]; then
+      sql -d metrics -v "host=$2" -c "select date_trunc('hour', max(hour) - interval '1 day') from facts.claude_usage where host = :'host'"
+    else
+      sql -d metrics -c "select date_trunc('hour', max(hour) - interval '1 day') from facts.claude_usage"
+    fi
+    ;;
 
   import)
     for table in llm_call tool_call agent_hour llm_session_day; do

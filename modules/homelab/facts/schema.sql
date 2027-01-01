@@ -44,8 +44,9 @@ create table if not exists facts.model_price (
   model text primary key check (model ~ '^claude-[a-z0-9.-]{1,52}$'),
   input_usd numeric(12,6) not null, cache_read_usd numeric(12,6), cache_write_usd numeric(12,6), output_usd numeric(12,6) not null);
 
--- From the desktop's transcripts (pkgs/claude-usage): the only place that counts Claude's subagents.
+-- From reporting machines' transcripts (pkgs/claude-usage): the only place that counts Claude's subagents.
 create table if not exists facts.claude_usage (
+  host text not null check (host ~ '^[a-z0-9][a-z0-9._-]{0,39}$'),
   hour timestamptz not null check (hour = date_trunc('hour', hour)),
   source text not null check (source in ('claude-code','claude-work')),
   session_tail text not null check (session_tail ~ '^[0-9a-f]{12}$'),
@@ -54,8 +55,23 @@ create table if not exists facts.claude_usage (
   subagent boolean not null, calls int not null,
   input_tokens bigint not null, cache_read_tokens bigint not null, cache_write_5m_tokens bigint not null,
   cache_write_1h_tokens bigint not null, output_tokens bigint not null, max_context_tokens int not null,
-  primary key (hour, source, session_tail, repo, model, subagent));
+  primary key (host, hour, source, session_tail, repo, model, subagent));
+-- Existing installs ran single-host (desktop) before `host` was added; migrate in place once.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'facts' and table_name = 'claude_usage' and column_name = 'host'
+  ) then
+    alter table facts.claude_usage
+      add column host text not null default 'desktop' check (host ~ '^[a-z0-9][a-z0-9._-]{0,39}$');
+    alter table facts.claude_usage alter column host drop default;
+    alter table facts.claude_usage drop constraint claude_usage_pkey;
+    alter table facts.claude_usage add primary key (host, hour, source, session_tail, repo, model, subagent);
+  end if;
+end $$;
 create index if not exists claude_usage_session on facts.claude_usage (session_tail);
+create index if not exists claude_usage_host_hour on facts.claude_usage (host, hour);
 
 -- From the nightly dumps.
 create table if not exists facts.media_import (

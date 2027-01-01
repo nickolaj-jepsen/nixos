@@ -16,12 +16,12 @@ create view report.tool_call as select hour, source, tool, failed, seconds from 
 create view report.agent_hour as select hour, source, turns_started, busy_minutes, max_parallel from facts.agent_hour;
 
 -- What the agents cost, each session once. Claude's transcripts win over Phoenix, which has no subagents;
--- Phoenix fills in pi and the Claude sessions of other machines, whose repository nobody recorded.
+-- Phoenix fills in pi and any Claude sessions on machines that do not report transcripts.
 create view report.agent_cost as
 select u.hour, u.source, u.model, u.subagent, u.repo, 'transcripts' as measured_by, u.calls,
   u.input_tokens, u.cache_read_tokens, u.cache_write_5m_tokens + u.cache_write_1h_tokens as cache_write_tokens, u.output_tokens,
   p.model is null as unpriced, c.input_usd, c.cache_read_usd, c.cache_write_usd, c.output_usd,
-  c.input_usd + c.cache_read_usd + c.cache_write_usd + c.output_usd as usd
+  c.input_usd + c.cache_read_usd + c.cache_write_usd + c.output_usd as usd, u.host
 from facts.claude_usage u left join facts.model_price p using (model)
 cross join lateral (select
   coalesce(u.input_tokens * p.input_usd, 0) / 1e6 as input_usd,
@@ -32,7 +32,7 @@ union all
 select l.hour, l.source, l.model, l.subagent, 'not recorded', 'phoenix', 1,
   l.input_tokens, l.cache_read_tokens, l.cache_write_tokens, l.output_tokens,
   l.input_usd is null and l.cache_read_usd is null and l.output_usd is null, c.input_usd, c.cache_read_usd, c.cache_write_usd, c.output_usd,
-  c.input_usd + c.cache_read_usd + c.cache_write_usd + c.output_usd
+  c.input_usd + c.cache_read_usd + c.cache_write_usd + c.output_usd, 'not recorded'
 from facts.llm_call l
 cross join lateral (select
   coalesce(l.input_usd, 0) as input_usd, coalesce(l.cache_read_usd, 0) as cache_read_usd,
@@ -45,7 +45,8 @@ where l.source not like 'claude%' or not exists (select from facts.claude_usage 
 create view report.agent_session as
 with t as (
   select (u.hour at time zone 'Europe/Copenhagen')::date as day, u.source, u.session_tail,
-    min(u.repo) as repo, count(distinct u.repo) as repos, sum(u.calls)::int as calls,
+    min(u.repo) as repo, count(distinct u.repo) as repos, min(u.host) as host, count(distinct u.host) as hosts,
+    sum(u.calls)::int as calls,
     max(u.max_context_tokens) filter (where not u.subagent) as max_context_tokens,
     sum(c.usd) as usd, coalesce(sum(c.usd) filter (where u.subagent), 0) as subagent_usd
   from facts.claude_usage u left join facts.model_price p using (model)
@@ -53,11 +54,12 @@ with t as (
     + u.cache_write_1h_tokens * 2 * p.input_usd + u.output_tokens * p.output_usd, 0) / 1e6 as usd) c
   group by 1, 2, 3)
 select t.day, t.source, t.session_tail, case when t.repos = 1 then t.repo else 'several' end as repo, 'transcripts' as measured_by,
-  s.turns, s.turn_minutes, t.calls, t.max_context_tokens, t.usd, t.subagent_usd
+  s.turns, s.turn_minutes, t.calls, t.max_context_tokens, t.usd, t.subagent_usd,
+  case when t.hosts = 1 then t.host else 'several' end as host
 from t left join facts.llm_session_day s using (day, source, session_tail)
 union all
 select s.day, s.source, s.session_tail, 'not recorded', 'phoenix', s.turns, s.turn_minutes, s.cost_rows, s.max_context_tokens,
-  s.usd + case when s.source like 'claude%' then 0.6 * s.cache_write_usd else 0 end, null
+  s.usd + case when s.source like 'claude%' then 0.6 * s.cache_write_usd else 0 end, null, 'not recorded'
 from facts.llm_session_day s
 where s.source not like 'claude%' or not exists (select from facts.claude_usage u where u.session_tail = s.session_tail);
 

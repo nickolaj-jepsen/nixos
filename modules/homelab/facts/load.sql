@@ -13,10 +13,10 @@ from pg_attribute where attrelid = format('facts.%I', :'table')::regclass and at
 \endif
 
 -- A session can move to another key (a repository gets its name), which would leave the old row to
--- count twice. The transcripts are always complete, so whole hours are replaced.
+-- count twice. Each machine's transcripts are complete for its own hours, so replace per (host, hour).
 select :'table' = 'claude_usage' as whole_hours \gset
 \if :whole_hours
-delete from facts.claude_usage where hour in (select hour from incoming);
+delete from facts.claude_usage where (host, hour) in (select host, hour from incoming);
 \endif
 
 -- coalesce: some values are only known on the day itself, and a later load must not empty them.
