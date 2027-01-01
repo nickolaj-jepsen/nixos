@@ -19,12 +19,32 @@
       ${builtins.readFile ./templates/custom.css}
     '';
 
+    # A refused token still answers with JSON, which a list template reads as an empty list.
+    # `list` is the path that only a real answer has.
+    apiTemplate = source: list: file: ''
+      {{ $status := .Response.StatusCode }}
+      {{ $message := or (.JSON.String "message") (.JSON.String "errors.0.message") }}
+      {{ if ne $status 200 }}
+        <p class="color-negative">${source} answered {{ $status }}{{ with $message }}: {{ . }}{{ end }}</p>
+      {{ else }}
+        {{ if $message }}<p class="color-negative margin-bottom-10">${source}: {{ $message }}</p>{{ end }}
+        {{ if .JSON.Exists "${list}" }}
+          ${builtins.readFile file}
+        {{ else if not $message }}
+          <p class="color-negative">${source} answered without a list</p>
+        {{ end }}
+      {{ end }}
+    '';
+
     templates = {
-      recent-repos = builtins.readFile ./templates/recent-repos.tpl;
-      prs-awaiting-review = builtins.readFile ./templates/prs-awaiting-review.tpl;
-      my-pull-requests = builtins.readFile ./templates/my-pull-requests.tpl;
-      linear-overview = builtins.readFile ./templates/linear-overview.tpl;
-      linear-notifications = builtins.readFile ./templates/linear-notifications.tpl;
+      recent-repos = apiTemplate "GitHub" "@this" ./templates/recent-repos.tpl;
+      prs-awaiting-review = apiTemplate "GitHub" "data.search.nodes" ./templates/prs-awaiting-review.tpl;
+      my-pull-requests = apiTemplate "GitHub" "data.search.nodes" ./templates/my-pull-requests.tpl;
+      linear-overview =
+        # A define can't sit inside the if that apiTemplate adds.
+        builtins.readFile ./templates/priority-icon.tpl
+        + apiTemplate "Linear" "data.viewer.assignedIssues.nodes" ./templates/linear-overview.tpl;
+      linear-notifications = apiTemplate "Linear" "data.notifications.nodes" ./templates/linear-notifications.tpl;
       storage-status = builtins.readFile ./templates/storage-status.tpl;
     };
 
