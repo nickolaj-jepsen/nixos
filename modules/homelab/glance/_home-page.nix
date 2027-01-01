@@ -4,6 +4,8 @@
   lib,
   templates,
 }: let
+  # The tiles on the first screen, in order: names from fireproof.homelab.dashboard.monitors.
+  pinned = ["jellyfin" "immich" "radarr" "nextcloud" "grimmory" "home-assistant" "sonarr" "phoenix"];
   groupOrder = ["home" "media" "downloads" "infra"];
   toSite = m:
     {
@@ -12,9 +14,10 @@
     }
     // lib.optionalAttrs (m.checkUrl != null) {check-url = m.checkUrl;}
     // lib.optionalAttrs (m.altStatusCodes != []) {alt-status-codes = m.altStatusCodes;};
-  monitorSites = lib.concatMap (group:
+  pinnedSites = map (name: toSite cfg.dashboard.monitors.${name}) pinned;
+  otherSites = lib.concatMap (group:
     map toSite (lib.sort (a: b: lib.toLower a.title < lib.toLower b.title)
-      (lib.filter (m: m.group == group) (lib.attrValues cfg.dashboard.monitors))))
+      (lib.filter (m: m.group == group) (lib.attrValues (removeAttrs cfg.dashboard.monitors pinned)))))
   groupOrder;
 in {
   name = "Home";
@@ -38,14 +41,10 @@ in {
           url = "${cfg.internalStatus.baseUrl}/storage.json";
           template = templates.storage-status;
         }
-      ];
-    }
-    {
-      size = "full";
-      widgets = [
         {
           type = "bookmarks";
-          title = "Applications";
+          title = "Links";
+          css-class = "compact-links";
           groups = [
             {
               title = "Social";
@@ -131,23 +130,32 @@ in {
             }
           ];
         }
+      ];
+    }
+    {
+      size = "full";
+      widgets = [
         {
           type = "monitor";
+          title = "Applications";
+          css-class = "pinned-apps";
           cache = "290s";
-          sites = monitorSites;
+          sites = pinnedSites;
         }
         {
-          type = "group";
+          type = "split-column";
           widgets = [
             {
               type = "hacker-news";
-              collapse-after = 10;
               limit = 30;
+              collapse-after = 15;
             }
             {
               type = "rss";
+              title = "Feeds";
               cache = "890s";
               style = "detailed-list";
+              collapse-after = 7;
               title-url = "https://www.inoreader.com/all_articles";
               feeds = [
                 {
@@ -157,6 +165,13 @@ in {
               ];
             }
           ];
+        }
+        {
+          type = "monitor";
+          title = "Other services";
+          style = "compact";
+          cache = "290s";
+          sites = otherSites;
         }
       ];
     }

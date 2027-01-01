@@ -16,6 +16,62 @@
   width: 100%;
 }
 
+.compact-links .bookmarks-group li > div {
+  margin-top: 2px;
+  font-size: 1em;
+}
+
+.compact-links .bookmarks-group li a {
+  padding: 4px 0;
+}
+
+/* Home's first row: icon over name, as many tiles as fit. */
+.pinned-apps .dynamic-columns {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.pinned-apps .dynamic-columns.list-with-separator > .monitor-site {
+  position: relative;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  text-align: center;
+}
+
+.pinned-apps .monitor-site > .grow {
+  width: 100%;
+}
+
+/* The link covers the tile, so the icon opens the app too. */
+.pinned-apps .monitor-site a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.pinned-apps .monitor-site ul {
+  justify-content: center;
+}
+
+/* The response time, which would wrap under the error. */
+.pinned-apps .monitor-site li + li {
+  display: none;
+}
+
+.pinned-apps .monitor-site-status-icon {
+  position: absolute;
+  top: 0;
+  right: 20%;
+}
+
+/* Only a failing app shows its status; glance marks the state nowhere but in the icon's colour. */
+.pinned-apps .monitor-site:has(svg[fill="var(--color-positive)"]) :is(ul, .monitor-site-status-icon) {
+  display: none;
+}
+
 /* Linear tab: drop the widget frame so the template's two boxes stand alone. */
 .linear-overview > .widget-content {
   background: none;
