@@ -49,7 +49,8 @@ in {
         }
         (linearQuery ''
             {
-              notifications(first: 50) {
+              # Review requests have their own widget on this page.
+              notifications(first: 50, filter: {type: {nin: ["pullRequestReviewRequested", "pullRequestReviewRerequested"]}}) {
                 nodes { title subtitle inboxUrl createdAt readAt snoozedUntilAt actor { displayName } }
               }
             }
