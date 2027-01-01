@@ -63,7 +63,7 @@ Stop whatever writes to what is about to be replaced:
 sudo systemctl stop nextcloud-cron.timer arr-health.timer recyclarr.timer 'docker-*.service' \
   atticd tranquil-pds immich-server immich-machine-learning phpfpm-nextcloud kanidm oauth2-proxy \
   jellyfin sonarr radarr lidarr prowlarr bazarr sabnzbd qbittorrent audiobookshelf navidrome shelfmark \
-  home-assistant zigbee2mqtt mosquitto vaultwarden knot-rs spindle
+  home-assistant zigbee2mqtt mosquitto knot-rs spindle
 sudo restic-homelab restore "$snap" --target / --ownership-by-name
 ```
 
@@ -117,8 +117,9 @@ load sabnzbd  /var/lib/sabnzbd/admin/history1.db
 sudo rm -f /var/lib/jellyfin/data/*.db* /var/lib/jellyfin/data/introskipper/*.db*
 sudo cp -a /var/backup/jellyfin/. /var/lib/jellyfin/data/
 
-# Vaultwarden (retired, reachable from the host only)
-sudo cp -a /var/backup/vaultwarden/. /var/lib/vaultwarden/
+# Home Assistant
+sudo rm -f /var/lib/hass/home-assistant_v2.db*
+sudo cp -a /var/backup/hass/home-assistant_v2.db /var/lib/hass/home-assistant_v2.db
 ```
 
 ## 5. Start and check

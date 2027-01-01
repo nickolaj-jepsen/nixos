@@ -35,7 +35,7 @@
     postgresDump = "${config.services.postgresqlBackup.location}/all.sql.gz";
     mysqlDumps = config.services.mysqlBackup.location;
     kanidmBackups = config.services.kanidm.server.settings.online_backup.path;
-    vaultwarden = config.services.vaultwarden.backupDir;
+    hassDump = "/var/backup/hass/home-assistant_v2.db";
   in {
     config = lib.mkIf config.fireproof.homelab.enable {
       systemd.services.media-restore-verify = {
@@ -69,7 +69,7 @@
           rm -rf "$scratch"
           restic --retry-lock 45m restore latest --host ${config.networking.hostName} \
             --target "$scratch" --include /var/backup/jellyfin --include /var/backup/arr \
-            --include ${vaultwarden}/db.sqlite3 --include ${mysqlDumps} --include ${kanidmBackups}
+            --include ${hassDump} --include ${mysqlDumps} --include ${kanidmBackups}
           cd "$scratch"
 
           # Go on after a failure, so one broken dump doesn't hide another.
@@ -89,7 +89,7 @@
           for app in radarr sonarr lidarr bazarr prowlarr sabnzbd; do
             sqlite "var/backup/arr/$app.sql"
           done
-          sqlite .${vaultwarden}/db.sqlite3
+          sqlite .${hassDump}
 
           for db in ${lib.escapeShellArgs config.services.mysqlBackup.databases}; do
             ${sandbox} ${lib.getExe checks.mariadb} "$db" < ".${mysqlDumps}/$db.gz" || fail "mariadb $db"

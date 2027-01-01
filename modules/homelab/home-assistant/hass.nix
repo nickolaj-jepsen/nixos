@@ -71,7 +71,7 @@
         restartServices = ["home-assistant"];
       };
 
-      services.restic.backups.homelab.paths = [configDir];
+      # Backed up (with a consistent SQLite snapshot) in ./backup.nix.
 
       # No secret: the component recommends a public client, and PKCE covers it.
       services.kanidm.provision.systems.oauth2.home-assistant = {

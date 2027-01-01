@@ -13,7 +13,7 @@
     dumps = pkgs.writeText "dumps.json" (builtins.toJSON {
       postgres = "${config.services.postgresqlBackup.location}/all.sql.gz";
       mariadb = "${config.services.mysqlBackup.location}/grimmory.gz";
-      vaultwarden = "${config.services.vaultwarden.backupDir}/db.sqlite3";
+      hass = "/var/backup/hass/home-assistant_v2.db";
       # Kanidm dates the file name and keeps seven; the newest one counts.
       kanidm = "${config.services.kanidm.server.settings.online_backup.path}/backup-*.json.gz";
     });
