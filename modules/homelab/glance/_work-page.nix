@@ -3,14 +3,14 @@
   githubQuery = query: {
     type = "custom-api";
     # Short, so a finished review leaves the list.
-    cache = "110s";
+    cache = "2m";
     url = "https://api.github.com/graphql";
     headers.Authorization = "Bearer \${GITHUB_TOKEN}";
     body.query = query;
   };
   linearQuery = query: {
     type = "custom-api";
-    cache = "290s";
+    cache = "5m";
     url = "https://api.linear.app/graphql";
     # Personal API keys go in raw; Linear rejects them with a Bearer prefix.
     headers.Authorization = "\${LINEAR_API_KEY}";
@@ -45,7 +45,7 @@ in {
           // {
             title = "Inbox";
             title-url = "https://linear.app/inbox";
-            cache = "110s";
+            cache = "2m";
             template = templates.linear-notifications;
           })
         {
@@ -180,7 +180,7 @@ in {
             }
             {
               type = "rss";
-              cache = "890s";
+              cache = "15m";
               collapse-after = 10;
               title-url = "https://www.inoreader.com/all_articles";
               feeds = [
@@ -201,7 +201,7 @@ in {
           type = "custom-api";
           title = "Recent Repos";
           title-url = "https://github.com";
-          cache = "590s";
+          cache = "10m";
           url = "https://api.github.com/user/repos?sort=pushed&per_page=15&affiliation=owner,collaborator,organization_member";
           headers = {
             Authorization = "Bearer \${GITHUB_TOKEN}";

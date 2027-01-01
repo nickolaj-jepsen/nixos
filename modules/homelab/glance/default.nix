@@ -129,7 +129,7 @@
       };
 
       # Glance fetches only while a page load waits for it, so ask before a person does.
-      # Widgets whose cache ends just before a whole minute are fresh again at the next tick.
+      # A tick starts a little over a minute after the last, so a cache of whole minutes has just ended.
       # One process, not a timer: every run of a unit logs lines that go to Loki.
       systemd.services.glance-warm = {
         description = "Keep the Glance pages fetched";
@@ -143,6 +143,9 @@
               warm() {
                 curl -sf -o /dev/null --max-time 50 "http://127.0.0.1:${toString port}/api/pages/$1/content/" || true
               }
+              # Apps that are still starting would show as down until the monitor cache ends.
+              read -r up _ </proc/uptime
+              [ "''${up%.*}" -ge 180 ] || sleep 180
               while true; do
                 warm home
                 read -r day hour < <(date '+%u %-H')
