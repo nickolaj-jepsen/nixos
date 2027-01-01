@@ -234,16 +234,19 @@ in {
           })
         (githubQuery ''
             {
-              search(query: "is:pr is:open author:@me sort:updated-desc", type: ISSUE, first: 15) {
+              open: search(query: "is:pr is:open archived:false author:@me -user:@me draft:false sort:updated-desc", type: ISSUE, first: 50) {
                 nodes {
                   ... on PullRequest {
-                    title url number isDraft mergeable updatedAt
-                    repository { nameWithOwner }
+                    title url number mergeable updatedAt
+                    repository { name }
                     reviewRequests { totalCount }
+                    # reviewDecision is empty where the repository doesn't require a review.
+                    latestOpinionatedReviews(first: 10) { nodes { state } }
                     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
                   }
                 }
               }
+              drafts: search(query: "is:pr is:open archived:false author:@me -user:@me draft:true", type: ISSUE) { issueCount }
             }
           ''
           // {

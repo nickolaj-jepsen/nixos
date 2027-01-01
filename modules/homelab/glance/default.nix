@@ -39,7 +39,7 @@
     templates = {
       recent-repos = apiTemplate "GitHub" "@this" ./templates/recent-repos.tpl;
       prs-awaiting-review = apiTemplate "GitHub" "data.search.nodes" ./templates/prs-awaiting-review.tpl;
-      my-pull-requests = apiTemplate "GitHub" "data.search.nodes" ./templates/my-pull-requests.tpl;
+      my-pull-requests = apiTemplate "GitHub" "data.open.nodes" ./templates/my-pull-requests.tpl;
       linear-overview =
         # A define can't sit inside the if that apiTemplate adds.
         builtins.readFile ./templates/priority-icon.tpl

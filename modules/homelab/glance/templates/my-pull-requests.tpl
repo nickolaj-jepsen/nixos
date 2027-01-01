@@ -1,28 +1,45 @@
-{{ $items := .JSON.Array "data.search.nodes" }}
-{{ if eq (len $items) 0 }}
-  <p class="color-subdue" style="text-align: center;">No open pull requests</p>
-{{ else }}
-  <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
-    {{ range $i, $pr := $items }}
-      {{ $url := $pr.String "url" }}
-      {{ $repoPath := $pr.String "repository.nameWithOwner" }}
-      {{ $state := $pr.String "commits.nodes.0.commit.statusCheckRollup.state" }}
-      {{ $reviewCount := $pr.Int "reviewRequests.totalCount" }}
-      <li{{ if ge $i 5 }} class="collapsible-item" style="animation-delay: {{ mul (sub $i 5) 20 }}ms;"{{ end }}>
-        <div style="display: flex; gap: 8px; align-items: flex-start;">
-          {{ if $state }}<a href="{{ $url }}/checks" style="flex-shrink: 0; font-size: 1.2em; line-height: 1; text-decoration: none;">{{ if eq $state "SUCCESS" }}✅{{ else if eq $state "FAILURE" }}❌{{ else if eq $state "ERROR" }}⚠️{{ else if eq $state "PENDING" }}🔄{{ else }}⏳{{ end }}</a>{{ end }}
-          <div style="min-width: 0; flex: 1;">
-            <a href="{{ $url }}" class="color-highlight" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3;">{{ if $pr.Bool "isDraft" }}📝 {{ end }}{{ $pr.String "title" }}</a>
-            <div style="font-size: 0.85em; margin-top: 2px;" class="color-subdue">
-              <a href="https://github.com/{{ $repoPath }}" class="color-subdue">{{ $repoPath }}</a>
-              <a href="{{ $url }}" class="color-subdue">#{{ $pr.Int "number" }}</a>
-              · <span {{ $pr.String "updatedAt" | parseTime "rfc3339" | toRelativeTime }}></span>
-              {{ if gt $reviewCount 0 }}· <a href="{{ $url }}" class="color-subdue">👀 {{ $reviewCount }}</a>{{ end }}
-              {{ if eq ($pr.String "mergeable") "CONFLICTING" }}· ⚠️ conflicts{{ end }}
-            </div>
-          </div>
+{{ $items := .JSON.Array "data.open.nodes" }}
+{{ $drafts := .JSON.Int "data.drafts.issueCount" }}
+{{ $shown := 0 }}
+{{/* Three groups: approved, broken, the rest. Broken wins, as an approval doesn't help a red one. */}}
+{{ range $group := 3 }}
+  {{ $inGroup := 0 }}
+  {{ range $items }}
+    {{ $ci := .String "commits.nodes.0.commit.statusCheckRollup.state" }}
+    {{ $red := or (eq $ci "FAILURE") (eq $ci "ERROR") }}
+    {{ $conflicts := eq (.String "mergeable") "CONFLICTING" }}
+    {{ $changes := .Exists "latestOpinionatedReviews.nodes.#(state==\"CHANGES_REQUESTED\")" }}
+    {{ $approved := .Exists "latestOpinionatedReviews.nodes.#(state==\"APPROVED\")" }}
+    {{ $is := 2 }}
+    {{ if or $red $conflicts $changes }}{{ $is = 1 }}{{ else if $approved }}{{ $is = 0 }}{{ end }}
+    {{ if eq $is $group }}
+      {{ if eq $inGroup 0 }}
+        <div class="size-h6 color-subdue" style="text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;{{ if gt $shown 0 }} margin-top: 15px;{{ end }}">{{ if eq $group 0 }}Approved, merge it{{ else if eq $group 1 }}Needs a fix{{ else }}Open{{ end }}</div>
+        <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
+      {{ end }}
+      {{ $inGroup = add $inGroup 1 }}
+      {{ $shown = add $shown 1 }}
+      {{ $url := .String "url" }}
+      {{ $reviewers := .Int "reviewRequests.totalCount" }}
+      <li>
+        <a href="{{ $url }}" class="color-highlight" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3;">{{ .String "title" }}</a>
+        <div style="font-size: 0.85em; margin-top: 2px;" class="color-subdue">
+          {{ if $red }}<a href="{{ $url }}/checks" class="color-negative">CI failed</a> · {{ end }}
+          {{ if $conflicts }}<span class="color-negative">conflicts</span> · {{ end }}
+          {{ if $changes }}<span class="color-negative">changes requested</span> · {{ end }}
+          {{ .String "repository.name" }} #{{ .Int "number" }}
+          · <span {{ .String "updatedAt" | parseTime "rfc3339" | toRelativeTime }}></span>
+          {{ if or (eq $ci "PENDING") (eq $ci "EXPECTED") }}· CI running{{ end }}
+          {{ if gt $reviewers 0 }}· waiting on {{ $reviewers }} reviewer{{ if ne $reviewers 1 }}s{{ end }}{{ end }}
         </div>
       </li>
     {{ end }}
-  </ul>
+  {{ end }}
+  {{ if gt $inGroup 0 }}</ul>{{ end }}
+{{ end }}
+{{ if eq $shown 0 }}
+  <p class="color-subdue" style="text-align: center;">No open pull requests</p>
+{{ end }}
+{{ if gt $drafts 0 }}
+  <p class="size-h6 margin-top-10"><a href="https://github.com/pulls?q=is%3Apr+is%3Aopen+archived%3Afalse+author%3A%40me+-user%3A%40me+draft%3Atrue" class="color-subdue">{{ $drafts }} draft{{ if ne $drafts 1 }}s{{ end }}</a></p>
 {{ end }}
