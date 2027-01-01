@@ -16,16 +16,6 @@
   width: 100%;
 }
 
-.compact-links .bookmarks-group li > div {
-  margin-top: 2px;
-  font-size: 1em;
-}
-
-.compact-links .bookmarks-group li a {
-  padding: 4px 0;
-  white-space: nowrap;
-}
-
 /* Home's app row: icon over name, as many tiles as fit. */
 .pinned-apps .dynamic-columns {
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));

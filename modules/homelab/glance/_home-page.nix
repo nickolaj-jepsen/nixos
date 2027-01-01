@@ -48,7 +48,6 @@ in {
         {
           type = "bookmarks";
           title = "Links";
-          css-class = "compact-links";
           groups = [
             {
               title = "Social";
