@@ -34,6 +34,22 @@ def configure(path: Path, tag: str, **settings: object) -> None:
     replace(path, ET.tostring(root, encoding="utf-8", xml_declaration=True))
 
 
+def set_sources(path: Path, item_type: str, sources: list[str]) -> None:
+    root = ET.parse(path).getroot()
+    for options in root.iterfind("TypeOptions/TypeOptions"):
+        if options.findtext("Type") != item_type:
+            continue
+        for tag in ("MetadataFetchers", "MetadataFetcherOrder"):
+            node = options.find(tag)
+            if node is None:
+                node = ET.SubElement(options, tag)
+            node.clear()
+            for source in sources:
+                ET.SubElement(node, "string").text = source
+    ET.indent(root)
+    replace(path, ET.tostring(root, encoding="utf-8", xml_declaration=True))
+
+
 def disable_for_people(path: Path, source: str) -> None:
     root = ET.parse(path).getroot()
     types = root.find("MetadataOptions")
@@ -133,3 +149,7 @@ for library in ("Movies", "Shows", "Music"):
         if library == "Movies" or movies_done:
             settings["EnableTrickplayImageExtraction"] = True
     configure(options, "LibraryOptions", **settings)
+    if library == "Shows":
+        # The first source with a title wins. TheTVDB before TMDb would retitle every show; after OMDb it
+        # would leave the titles OMDb gets wrong, such as Kitchen Nightmares from season 7.
+        set_sources(options, "Episode", ["TheMovieDb", "TheTVDB", "The Open Movie Database"])
