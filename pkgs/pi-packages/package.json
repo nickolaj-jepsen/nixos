@@ -2,12 +2,12 @@
   "name": "pi-packages",
   "private": true,
   "dependencies": {
-    "@amaster.ai/pi-telemetry": "0.1.49",
+    "@amaster.ai/pi-telemetry": "0.1.50",
     "@commandcode/pi-commandcode-provider": "0.3.0",
     "@opentelemetry/core": "3.2.0",
     "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
     "@opentelemetry/otlp-exporter-base": "0.303.0",
     "@opentelemetry/sdk-trace-base": "2.12.0",
-    "pi-agents": "0.49.0"
+    "pi-agents": "0.50.0"
   }
 }
